@@ -943,7 +943,8 @@ img { max-width: 100%; display: block; }
   .abas a[aria-current="page"]::after { transform: scaleY(1); }
 
   /* Hoje em duas colunas: destaque à esquerda, o resto à direita */
-  .hoje-grade { display: grid; grid-template-columns: 1.25fr 1fr; gap: 24px; align-items: start; }
+  .hoje-grade { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 24px; align-items: start; }
+  .hoje-grade > * { min-width: 0; } /* sem isso, os carrosséis esticavam a coluna da direita (iPad deitado, 28/11) */
   .hoje-grade .secao:first-child { margin-top: 0; }
   .capa { min-height: 460px; }
   .grade-regioes { grid-template-columns: repeat(3, 1fr); }
