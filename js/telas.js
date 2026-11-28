@@ -394,6 +394,38 @@ export function trocaCaderno(atual, cadernos = null) {
     </div>`;
 }
 
+// ---------- Fotos e vídeos ----------
+// O vídeo aparece só como capa (a imagem do YouTube) com o play; ele só
+// carrega quando a pessoa toca (assim a tela fica leve e não gasta dados).
+
+/** Capa de vídeo do YouTube que vira o vídeo ao tocar. */
+export function videoLeve(v, { grande = false } = {}) {
+  if (!v?.id) return '';
+  const en = emIngles();
+  return `
+    <button class="video-leve${grande ? ' grande' : ''}" type="button" data-video="${esc(v.id)}" aria-label="${en ? 'Play video' : 'Ver o vídeo'}: ${esc(v.titulo)}">
+      <img src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">
+      <span class="play" aria-hidden="true"></span>
+      <span class="video-info"><strong>${esc(v.titulo)}</strong><small>${esc(v.canal)}${v.publicado ? ` · ${tempoRelativo(v.publicado)}` : ''}</small></span>
+    </button>`;
+}
+
+/** Seção "Fotos e vídeo": os vídeos e uma galeria (toque na foto para ver grande). */
+export function blocoMidia(midia, fotosDasMaterias = [], { cor = 'var(--acento)', titulo = '' } = {}) {
+  const en = emIngles();
+  const videos = midia?.videos || [];
+  const fotos = [...fotosDasMaterias, ...(midia?.fotos || [])].filter((f, i, a) => f?.url && a.findIndex((x) => x.url === f.url) === i).slice(0, 10);
+  if (!videos.length && !fotos.length) return '';
+  return `
+    <section class="cartao-parte bloco-midia" style="--cor:${cor}">
+      <div class="bloco-cabeca">${iconeParte('olho', cor)}<h2>${titulo || (en ? 'Photos and video' : 'Fotos e vídeo')}</h2></div>
+      ${videos.map((v, i) => videoLeve(v, { grande: i === 0 })).join('')}
+      ${fotos.length ? `<div class="galeria">${fotos.map((f) => `
+        <figure><button type="button" class="foto-botao" data-foto="${esc(f.url)}" data-legenda="${esc(f.legenda || '')}" data-credito="${esc(f.credito || '')}"><img src="${esc(f.url)}" alt="${esc(f.legenda || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()"></button>
+          <figcaption>${f.legenda ? `${esc(f.legenda)} · ` : ''}${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.credito)}</a>` : esc(f.credito || '')}</figcaption></figure>`).join('')}</div>` : ''}
+    </section>`;
+}
+
 /** Resumo sem restos de HTML (alguns feeds mandam pedaços de tag no resumo). */
 const resumoLimpo = (s) => String(s || '')
   .replace(/<\/?[a-zA-Z][^>]*>?/g, ' ')
@@ -503,7 +535,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
         </div>
         ${o.credito ? `<span class="credito">${en ? 'Photo' : 'Foto'}: ${esc(o.credito)}</span>` : ''}
       </a>
-      ${o.fotos?.length > 1 ? `<div class="heroi-galeria">${o.fotos.slice(1, 4).map((f) => `<a href="${o.href}"><img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"></a>`).join('')}<a class="mais-fotos" href="${o.href}"><strong>${o.fotos.length}</strong>${en ? 'photos' : 'fotos'}</a></div>` : ''}
+      ${o.fotos?.length > 1 || o.video ? `<div class="heroi-galeria">${o.video ? `<a class="heroi-video" href="${o.href}"><img src="https://i.ytimg.com/vi/${esc(o.video.id)}/mqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer"><span class="play" aria-hidden="true"></span></a>` : ''}${(o.fotos || []).slice(1, o.video ? 3 : 4).map((f) => `<a href="${o.href}"><img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"></a>`).join('')}<a class="mais-fotos" href="${o.href}"><strong>${(o.fotos || []).length}</strong>${en ? 'photos' : 'fotos'}</a></div>` : ''}
       ${o.pontos?.length ? `<ol class="heroi-pontos">${o.pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
       <div class="heroi-acoes">
         <a class="botao principal" href="${o.href}">${o.botao} <span class="icone i-seta" aria-hidden="true"></span></a>
@@ -513,11 +545,11 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   const destaque = dc ? heroi({
     area: dc.area, href: '#destaque', imagem: dc.imagem, credito: dc.credito, chapeu: en ? 'Story of the day' : 'Destaque do dia',
     titulo: dc.titulo, frase: dc.emUmaFrase, fontes: (dc.fontesUsadas || []).map((f) => f.fonte), total: dc.fontes,
-    fotos: dc.fotos, pontos: dc.pontos, botao: en ? 'Read the story' : 'Ler o destaque', ouvir: 'caderno',
+    fotos: [...(dc.fotos || []), ...(dc.midia?.fotos || [])], video: dc.midia?.videos?.[0], pontos: dc.pontos, botao: en ? 'Read the story' : 'Ler o destaque', ouvir: 'caderno',
   }) : geo ? heroi({
     area: 'geopolitica', href: '#analise', imagem: geo.imagem, credito: geo.credito, chapeu: t('Destaque do dia'),
     titulo: geo.titulo, frase: geo.emUmaFrase, fontes: (geo.fontesUsadas || []).map((f) => f.fonte), selo: seloMini(geo.checagem),
-    botao: t('Ler a análise completa'), ouvir: 'analise',
+    fotos: [{ url: geo.imagem }, ...(geo.midia?.fotos || [])].filter((f) => f.url), video: geo.midia?.videos?.[0], botao: t('Ler a análise completa'), ouvir: 'analise',
   }) : '';
 
   // 3. GEOPOLÍTICA DO DIA (quando o destaque é de outro caderno)
@@ -629,7 +661,7 @@ export function telaDestaqueCaderno(dc, dados) {
       </div>
       <div class="uma-frase"><p class="rotulo ouro">${t('Em uma frase')}</p><p>${esc(dc.emUmaFrase)}</p></div>
       <div class="manchete-acoes" style="margin-top:12px">${botaoOuvir('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Open section' : 'Abrir o caderno'} ${esc(nomeCaixa(dc.area))}</a></div>
-      ${dc.fotos?.length > 1 ? `<div class="galeria">${dc.fotos.map((f) => `<figure><img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"><figcaption>${esc(f.credito)}</figcaption></figure>`).join('')}</div>` : ''}
+      ${blocoMidia(dc.midia, dc.fotos, { cor })}
       ${dc.pontos?.length ? `<div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('lampada', cor)}<h2>${en ? 'Understand fast' : 'Para entender rápido'}</h2></div><ul class="farol-pontos">${dc.pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
       ${fr && (fr.onde || fr.quando || fr.quem) ? `<div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('mapa', cor)}<h2>${en ? 'Quick facts' : 'Fatos rápidos'}</h2></div>${fatosRapidos([{ rotulo: en ? 'Where' : 'Onde', valor: fr.onde }, { rotulo: en ? 'When' : 'Quando', valor: fr.quando }, { rotulo: en ? 'Who' : 'Quem', valor: fr.quem }])}</div>` : ''}
       <div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('noticia', cor)}<h2>${t('O que aconteceu')}</h2></div>${dobrado(dc.oQueAconteceu, { mostrar: 1 })}</div>
@@ -974,6 +1006,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         </div>
         ${ondeFoi}
       </div>
+      ${blocoMidia(d.midia)}
       <div class="leitura">
         ${menuPartes(partes.map(([id, , curto]) => [id, curto]))}
         <div class="leitura-corpo">${partes.map(([id, titulo, , corpo], i) => bloco(i + 1, titulo, corpo, id)).join('')}</div>
@@ -1272,6 +1305,11 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
   // 4. Fatos rápidos + holograma
   if (tema.fatosRapidos?.length || tema.holograma) {
     cartao(en ? 'Quick facts' : 'Fatos rápidos', 'mapa', 'var(--acento)', `${fatosRapidos(tema.fatosRapidos || [])}${holograma(tema.holograma)}`);
+  }
+
+  // 4b. Em imagens: fotos livres do Wikimedia Commons e um vídeo sobre o tema
+  if (tema.midia?.videos?.length || tema.midia?.fotos?.length) {
+    cartao(en ? 'In pictures' : 'Em imagens', 'olho', '#E07A5F', blocoMidia(tema.midia, [], { cor: '#E07A5F' }));
   }
 
   // 5. Palavras-chave: peças que viram ao tocar

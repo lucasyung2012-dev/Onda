@@ -957,7 +957,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -982,6 +982,32 @@ document.addEventListener('click', (e) => {
       recarregarConteudo().then(() => desenhar({ animar: false })); // análise e tema no idioma novo
     }
     desenhar({ animar: false });
+  } else if (alvo.dataset.video) {
+    // Vídeo: troca a capa pelo vídeo do YouTube (versão sem cookies), já tocando
+    const quadro = document.createElement('div');
+    quadro.className = 'video-quadro';
+    // (montado peça por peça, sem innerHTML: os textos vêm de fora)
+    const iframe = document.createElement('iframe');
+    iframe.src = `https://www.youtube-nocookie.com/embed/${encodeURIComponent(alvo.dataset.video)}?autoplay=1&playsinline=1&rel=0`;
+    iframe.title = alvo.getAttribute('aria-label') || 'Vídeo';
+    iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    iframe.allowFullscreen = true;
+    quadro.append(iframe);
+    alvo.replaceWith(quadro);
+  } else if (alvo.dataset.foto) {
+    // Foto em tela cheia, com a legenda e o crédito; toque para fechar
+    const visor = document.createElement('div');
+    visor.className = 'visor';
+    const img = document.createElement('img');
+    img.src = alvo.dataset.foto;
+    img.alt = alvo.dataset.legenda || '';
+    img.referrerPolicy = 'no-referrer';
+    const texto = document.createElement('p');
+    texto.textContent = [alvo.dataset.legenda, alvo.dataset.credito].filter(Boolean).join(' · ');
+    visor.append(img, texto);
+    document.body.append(visor);
+  } else if (alvo.classList.contains('visor')) {
+    alvo.remove();
   } else if (alvo.dataset.ouvir) {
     ouvirTipo(alvo.dataset.ouvir);
   } else if (alvo.dataset.aulaIr) {

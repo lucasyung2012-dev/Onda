@@ -49,10 +49,12 @@ export async function montarApp() {
     const en = await maisRecente(`data/${pasta}-en`);
     if (en) {
       const copia = { ...en };
-      const mapa = alvoDoMapa(pasta, pt)?.holograma;
-      if (mapa && en.dataReferencia === pt.dataReferencia) {
-        if (pasta === 'analises') copia.destaque = { ...copia.destaque, holograma: mapa };
-        else copia.holograma = mapa;
+      const alvo = alvoDoMapa(pasta, pt);
+      if (alvo && en.dataReferencia === pt.dataReferencia) {
+        // O mapa e as fotos e vídeos não são traduzidos: vêm do português
+        const extra = { ...(alvo.holograma ? { holograma: alvo.holograma } : {}), ...(alvo.midia ? { midia: alvo.midia } : {}) };
+        if (pasta === 'analises') copia.destaque = { ...copia.destaque, ...extra };
+        else Object.assign(copia, extra);
       }
       saida[`${nome}-en.json`] = copia;
     }
