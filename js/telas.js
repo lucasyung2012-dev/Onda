@@ -609,14 +609,20 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         <div class="etiquetas">${etiquetaRegiao(regiao, dados)}${etiquetaTema(d.temas[0], dados)}</div>
         <h1>${esc(d.titulo)}</h1>
       </div>
-      ${notas(d.notas)}
-      ${seloChecagem(d.checagem, d.revisao)}
-      ${gaveta(en ? 'Why these scores?' : 'Por que essas notas?', notasDetalhe)}
-      ${opcoes.botao || ''}
-      ${resumo30}
-      ${ondeFoi}
-      ${menuPartes(partes.map(([id, , curto]) => [id, curto]))}
-      ${partes.map(([id, titulo, , corpo], i) => bloco(i + 1, titulo, corpo, id)).join('')}
+      <div class="leitura-topo">
+        <div>
+          ${notas(d.notas)}
+          ${seloChecagem(d.checagem, d.revisao)}
+          ${gaveta(en ? 'Why these scores?' : 'Por que essas notas?', notasDetalhe)}
+          ${opcoes.botao || ''}
+          ${resumo30}
+        </div>
+        ${ondeFoi}
+      </div>
+      <div class="leitura">
+        ${menuPartes(partes.map(([id, , curto]) => [id, curto]))}
+        <div class="leitura-corpo">${partes.map(([id, titulo, , corpo], i) => bloco(i + 1, titulo, corpo, id)).join('')}</div>
+      </div>
 
       ${opcoes.comOutros && analise.tambemImporta?.length ? `
         <section class="secao">
@@ -944,20 +950,28 @@ export function telaTema(tema, temasAnteriores = []) {
         </div>
         ${tema.imagem ? `<a class="credito" href="${esc(tema.imagem.link)}" target="_blank" rel="noopener noreferrer">Imagem: ${esc(tema.imagem.credito)}</a>` : ''}
       </div>
-      <div class="uma-frase"><p class="rotulo ouro">${t('A resposta em uma frase')}</p><p>${esc(tema.emUmaFrase)}</p></div>
-      ${seloChecagem(null, tema.revisao, { tema: true })}
+      <div class="leitura-topo">
+      <div>
+        <div class="uma-frase"><p class="rotulo ouro">${t('A resposta em uma frase')}</p><p>${esc(tema.emUmaFrase)}</p></div>
+        ${seloChecagem(null, tema.revisao, { tema: true })}
+      </div>
       ${tema.fatosRapidos?.length || tema.holograma ? `
         <div class="cartao-parte onde-foi" style="--cor:var(--acento)">
           <div class="bloco-cabeca">${iconeParte('mapa', 'var(--acento)')}<h2>${en ? 'Quick facts' : 'Fatos rápidos'}</h2></div>
           ${fatosRapidos(tema.fatosRapidos || [])}
           ${holograma(tema.holograma)}
         </div>` : ''}
+      </div>
+      <div class="leitura">
       ${menuPartes(blocos.map((b, i) => [`bloco-${i}`, `${i + 1} ${b.curto}`]))}
+      <div class="leitura-corpo">
       ${blocos.map((b, i) => `
         <section class="bloco cartao-parte" id="bloco-${i}" style="--cor:${b.cor}">
           <div class="bloco-cabeca">${iconeParte(b.icone, b.cor)}<h2>${b.titulo}</h2></div>${b.corpo}
         </section>`).join('')}
       ${tema.paraPensar ? `<div class="uma-frase" style="margin-top:24px"><p class="rotulo ouro">${t('Para pensar')}</p><p>${esc(tema.paraPensar)}</p></div>` : ''}
+      </div>
+      </div>
       <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${esc(tema.ia?.aviso || '')} Gerada em ${dataHora(tema.geradoEm)}.</p>
     </div>`;
 }

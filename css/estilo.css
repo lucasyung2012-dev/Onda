@@ -1465,3 +1465,37 @@ img { max-width: 100%; display: block; }
 .marca-fora.diverge { color: #C77A2E; background: rgba(242, 166, 90, 0.18); font-weight: 600; }
 .fatos-rapidos .marca-fora, .voce-sabia .marca-fora, .mito .marca-fora { display: table; }
 .selo-paises a { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; background: var(--superficie-2); border: 1px solid var(--borda); color: var(--acento); text-decoration: none; }
+
+/* =============================================================
+   Tela de iPad (28/11): a análise e o tema viram leitura de revista.
+   Celular: tudo em uma coluna, como antes.
+   iPad deitado (e iPad grande em pé): topo em duas colunas e menu das
+   partes fixo à esquerda, marcando a parte que está na tela.
+   ============================================================= */
+.menu-partes a.ativo { background: var(--acento-fundo); color: var(--acento); border-color: color-mix(in srgb, var(--acento) 35%, transparent); }
+
+@media (min-width: 1000px) {
+  :root { --largura: 1040px; --margem: 32px; }
+
+  /* Topo: resumo e notas à esquerda, mapa e fatos rápidos à direita */
+  .leitura-topo:has(> .onde-foi) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 4px; }
+  .leitura-topo > * { min-width: 0; }
+  .leitura-topo > .onde-foi { margin-top: 16px; }
+
+  /* Corpo: menu fixo ao lado + texto */
+  .leitura { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 12px; }
+  .leitura .menu-partes {
+    top: calc(var(--altura-topo) + env(safe-area-inset-top) + 16px);
+    flex-direction: column; gap: 2px; overflow: visible;
+    margin: 24px 0 0; padding: 12px 8px; border-radius: var(--raio);
+    background: var(--superficie); border: 1px solid var(--borda);
+    backdrop-filter: none; -webkit-backdrop-filter: none;
+  }
+  .leitura .menu-partes a { border: 0; background: transparent; border-radius: 10px; padding: 9px 12px; font-size: 14.5px; }
+  .leitura .menu-partes a.ativo { background: var(--acento-fundo); color: var(--acento); }
+  .leitura-corpo { min-width: 0; }
+  .leitura-corpo .bloco[id], .aula .leitura-corpo .bloco { scroll-margin-top: calc(var(--altura-topo) + 20px); }
+
+  /* Capa da análise mais baixa: no iPad deitado a tela é larga e curta */
+  .analise-capa { max-height: 380px; }
+}

@@ -677,6 +677,30 @@ document.addEventListener('input', (e) => {
   }, 220);
 });
 
+// ---------- Menu de partes: marca a parte que está na tela ----------
+// No iPad o menu fica fixo ao lado do texto; no celular, desliza para mostrar a parte atual.
+let marcando = false;
+addEventListener('scroll', () => {
+  if (marcando) return;
+  marcando = true;
+  requestAnimationFrame(() => {
+    marcando = false;
+    const links = [...document.querySelectorAll('.menu-partes a[data-pular]')];
+    if (!links.length) return;
+    let atual = links[0];
+    for (const a of links) {
+      const parte = document.getElementById(a.dataset.pular);
+      if (parte && parte.getBoundingClientRect().top < innerHeight * 0.35) atual = a;
+    }
+    // No fim da página, as últimas partes não chegam ao alto: marca a última
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 8) atual = links[links.length - 1];
+    if (atual.classList.contains('ativo')) return;
+    links.forEach((a) => a.classList.toggle('ativo', a === atual));
+    const menu = atual.parentElement;
+    if (menu.scrollWidth > menu.clientWidth + 4) menu.scrollTo({ left: atual.offsetLeft - 24, behavior: 'smooth' });
+  });
+}, { passive: true });
+
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
