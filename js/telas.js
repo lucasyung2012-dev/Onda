@@ -404,8 +404,8 @@ function numerosGrandes(indicadores) {
   // A "maré" segue a mesma regra da seta (subiu, caiu ou ficou parado)
   const mare = (c) => ({ sobe: en ? 'high tide' : 'maré alta', desce: en ? 'low tide' : 'maré baixa' })[classeVariacao(c)] || (en ? 'calm sea' : 'mar calmo');
   return `
-    <section class="secao numeros-mar">
-      <div class="secao-cabeca"><h2>${en ? 'The world in numbers' : 'O mundo em números'}</h2><a href="#indicadores">${en ? 'See all' : 'Ver todos'}</a></div>
+    <section class="secao-jornal numeros-mar">
+      ${tituloSecao(en ? 'Today' : 'Hoje', en ? 'The world in numbers' : 'O mundo em números', `<a class="link-secao" href="#indicadores">${en ? 'See all' : 'Ver todos'} →</a>`)}
       <div class="numeros-grade">${escolhidos.map((ind) => `
         <a class="numero-mar ${classeVariacao(ind.comparacao)}" href="#indicadores/${esc(ind.id)}">
           <span class="nome">${esc(t(ind.nome))}</span>
@@ -416,12 +416,36 @@ function numerosGrandes(indicadores) {
     </section>`;
 }
 
+/** O mar animado do topo: três camadas de onda que se mexem devagar. */
+const marAnimado = () => `
+  <svg class="mar-ondas" viewBox="0 0 1200 120" preserveAspectRatio="none" aria-hidden="true">
+    <path class="onda-1" d="M0 58 Q 150 24 300 58 T 600 58 T 900 58 T 1200 58 T 1500 58 T 1800 58 T 2100 58 T 2400 58 V120 H0 Z"/>
+    <path class="onda-2" d="M0 76 Q 150 50 300 76 T 600 76 T 900 76 T 1200 76 T 1500 76 T 1800 76 T 2100 76 T 2400 76 V120 H0 Z"/>
+    <path class="onda-3" d="M0 96 Q 150 80 300 96 T 600 96 T 900 96 T 1200 96 T 1500 96 T 1800 96 T 2100 96 T 2400 96 V120 H0 Z"/>
+  </svg>`;
+
+/** Logos das fontes, um por cima do outro (como avatares), e quantas são. */
+function logosFontes(nomes = [], dados, total = 0) {
+  const unicos = [...new Set(nomes)].slice(0, 4);
+  if (!unicos.length) return '';
+  const en = emIngles();
+  const n = total || new Set(nomes).size;
+  return `<span class="logos-fontes">${unicos.map((nome) => logoFonte(nome, dados.dominios?.[nome])).join('')}<small>${n} ${n === 1 ? (en ? 'source' : 'fonte') : (en ? 'sources' : 'fontes')}</small></span>`;
+}
+
+/** Título de seção do jornal: chapéu pequeno com a onda + título grande. */
+const tituloSecao = (chapeu, titulo, link = '') => `
+  <div class="secao-jornal-cabeca">
+    <div><span class="chapeu">${ondaDesenho('onda-mini')}${chapeu}</span><h2>${titulo}</h2></div>
+    ${link}
+  </div>`;
+
 /**
  * PRIMEIRA PÁGINA: o Onda como um jornal, com cara de mar.
- *   - Cabeçalho: edição, o nome Onda com a onda desenhada embaixo.
+ *   - O mar: faixa azul-profunda com o nome, a edição e ondas que se mexem.
  *   - Destaque do dia: de um caderno diferente a cada dia (rodízio), com fotos.
- *   - Geopolítica do dia: o destaque completo de sempre, num cartão.
- *   - O dia em 5 linhas, os Cadernos (grade), O mundo em números e o Tema do dia.
+ *   - Geopolítica do dia, A maré do dia (5 manchetes), Cadernos com foto,
+ *     O mundo em números (painel do mar) e o Tema do dia.
  */
 export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '' } = {}) {
   const en = emIngles();
@@ -429,104 +453,141 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   const geo = analise?.status === 'ok' ? analise.destaque : null;
   const dc = destaqueCaderno?.status === 'ok' ? destaqueCaderno : null;
   const ptPrimeiro = (lista = []) => lista.find((f) => f.materias?.some((m) => m.idioma === 'pt')) || lista[0];
-  const secao = (titulo, corpo, { link = '', classe = '' } = {}) => `
-    <section class="secao ${classe}">
-      <div class="secao-cabeca"><h2>${titulo}</h2>${link}</div>
-      ${corpo}
-    </section>`;
 
-  const cabecalhoJornal = `
-    <header class="cabecalho-jornal">
-      <div class="cabecalho-linha"><span>${en ? 'Edition' : 'Edição'} nº ${edicao}</span><span>${esc(dataPorExtenso(dados.dataReferencia))}</span></div>
-      <h1>Onda</h1>
-      ${ondaDesenho()}
-      <p class="cabecalho-lema">${en ? 'from the world to you' : 'do mundo até você'}</p>
-      <div class="cabecalho-linha"><span>${numero(dados.totalNoticias)} ${en ? 'stories' : 'notícias'} · ${dados.totalFontes} ${en ? 'sources' : 'fontes'}</span><span>${en ? 'updated' : 'atualizado às'} ${hora(dados.geradoEm)}</span></div>
+  // 1. O MAR (cabeçalho)
+  const mar = `
+    <header class="mar-topo">
+      <div class="mar-conteudo">
+        <div class="mar-linha"><span>${en ? 'Edition' : 'Edição'} nº ${edicao}</span><span>${esc(dataPorExtenso(dados.dataReferencia))}</span></div>
+        <h1>Onda</h1>
+        <p class="mar-lema">${en ? 'from the world to you' : 'do mundo até você'}</p>
+        <div class="mar-numeros">
+          <span><strong>${numero(dados.totalNoticias)}</strong>${en ? 'stories today' : 'notícias hoje'}</span>
+          <span><strong>${AREAS_JORNAL.length}</strong>${en ? 'sections' : 'cadernos'}</span>
+          <span><strong>${hora(dados.geradoEm)}</strong>${en ? 'last update' : 'atualizado'}</span>
+        </div>
+      </div>
+      ${marAnimado()}
     </header>
     ${aviso ? avisoAtraso(aviso) : ''}`;
 
-  // 1. DESTAQUE DO DIA (caderno do rodízio)
-  const destaque = dc ? `
-    <section class="farol" style="--cor:${caixaDe(dc.area)[3]}">
-      <p class="farol-rotulo">${rotuloCaderno(dc.area)}<span>${en ? 'Story of the day' : 'Destaque do dia'}</span></p>
-      <a class="capa farol-capa" href="#destaque">
-        ${dc.imagem ? `<img src="${esc(dc.imagem)}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(caixaDe(dc.area)[2], '#fff')}</span>`}
-        <div class="capa-texto"><h2>${esc(dc.titulo)}</h2><p class="frase-capa">${esc(dc.emUmaFrase)}</p></div>
-        ${dc.credito ? `<span class="credito">${en ? 'Photo' : 'Foto'}: ${esc(dc.credito)}</span>` : ''}
+  // 2. DESTAQUE DO DIA (caderno do rodízio); sem ele, a geopolítica ocupa o lugar
+  const heroi = (o) => `
+    <section class="heroi" style="--cor:${caixaDe(o.area)[3]}">
+      <a class="heroi-capa" href="${o.href}">
+        ${o.imagem ? `<img src="${esc(o.imagem)}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(caixaDe(o.area)[2], '#fff')}</span>`}
+        <div class="heroi-texto">
+          <p class="heroi-chapeu">${rotuloCaderno(o.area)}<span>${o.chapeu}</span></p>
+          <h2>${esc(o.titulo)}</h2>
+          ${o.frase ? `<p class="heroi-linha-fina">${esc(o.frase)}</p>` : ''}
+          <div class="heroi-meta">${logosFontes(o.fontes, dados, o.total)}${o.selo || ''}</div>
+        </div>
+        ${o.credito ? `<span class="credito">${en ? 'Photo' : 'Foto'}: ${esc(o.credito)}</span>` : ''}
       </a>
-      ${dc.fotos?.length > 1 ? `<div class="galeria-mini">${dc.fotos.slice(1, 4).map((f) => `<a href="#destaque"><img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"></a>`).join('')}</div>` : ''}
-      ${dc.pontos?.length ? `<ul class="farol-pontos">${dc.pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
-      <div class="manchete-acoes">
-        <a class="botao principal" href="#destaque">${en ? 'Read the story' : 'Ler o destaque'} <span class="icone i-seta" aria-hidden="true"></span></a>
-        ${botaoOuvir('caderno')}
-        <span class="subtitulo">${dc.fontes > 1 ? `${dc.fontes} ${en ? 'sources' : 'fontes'}` : ''}</span>
+      ${o.fotos?.length > 1 ? `<div class="heroi-galeria">${o.fotos.slice(1, 4).map((f) => `<a href="${o.href}"><img src="${esc(f.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.remove()"></a>`).join('')}<a class="mais-fotos" href="${o.href}"><strong>${o.fotos.length}</strong>${en ? 'photos' : 'fotos'}</a></div>` : ''}
+      ${o.pontos?.length ? `<ol class="heroi-pontos">${o.pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
+      <div class="heroi-acoes">
+        <a class="botao principal" href="${o.href}">${o.botao} <span class="icone i-seta" aria-hidden="true"></span></a>
+        ${botaoOuvir(o.ouvir)}
       </div>
-    </section>` : '';
+    </section>`;
+  const destaque = dc ? heroi({
+    area: dc.area, href: '#destaque', imagem: dc.imagem, credito: dc.credito, chapeu: en ? 'Story of the day' : 'Destaque do dia',
+    titulo: dc.titulo, frase: dc.emUmaFrase, fontes: (dc.fontesUsadas || []).map((f) => f.fonte), total: dc.fontes,
+    fotos: dc.fotos, pontos: dc.pontos, botao: en ? 'Read the story' : 'Ler o destaque', ouvir: 'caderno',
+  }) : geo ? heroi({
+    area: 'geopolitica', href: '#analise', imagem: geo.imagem, credito: geo.credito, chapeu: t('Destaque do dia'),
+    titulo: geo.titulo, frase: geo.emUmaFrase, fontes: (geo.fontesUsadas || []).map((f) => f.fonte), selo: seloMini(geo.checagem),
+    botao: t('Ler a análise completa'), ouvir: 'analise',
+  }) : '';
 
-  // 2. GEOPOLÍTICA DO DIA (grande se não houver destaque do caderno)
-  const geopolitica = geo ? (dc ? `
-    <section class="secao">
-      <div class="secao-cabeca"><h2>${en ? 'Geopolitics of the day' : 'Geopolítica do dia'}</h2><a href="#area/geopolitica">${en ? 'Section' : 'Caderno'}</a></div>
-      <a class="geo-do-dia" href="#analise" style="--cor:${caixaDe('geopolitica')[3]}">
-        ${imagem({ url: geo.imagem, regiao: geo.regioes[0], nomeRegiao: dados.nomesRegioes[geo.regioes[0]], comCredito: false })}
-        <div>
+  // 3. GEOPOLÍTICA DO DIA (quando o destaque é de outro caderno)
+  const geopolitica = geo && dc ? `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'Every day' : 'Todo dia', en ? 'Geopolitics of the day' : 'Geopolítica do dia', `<a class="link-secao" href="#area/geopolitica">${en ? 'Section' : 'Caderno'} →</a>`)}
+      <a class="geo-cartao" href="#analise" style="--cor:${caixaDe('geopolitica')[3]}">
+        <div class="geo-foto">${imagem({ url: geo.imagem, regiao: geo.regioes[0], nomeRegiao: dados.nomesRegioes[geo.regioes[0]], comCredito: false })}</div>
+        <div class="geo-texto">
           ${rotuloCaderno('geopolitica')}
           <h3>${esc(geo.titulo)}</h3>
           <p>${esc(geo.emUmaFrase)}</p>
-          ${seloMini(geo.checagem)}
+          <div class="heroi-meta">${logosFontes((geo.fontesUsadas || []).map((f) => f.fonte), dados)}${seloMini(geo.checagem)}</div>
+          <span class="ler-mais">${en ? 'Read the full analysis' : 'Ler a análise completa'} →</span>
         </div>
       </a>
-    </section>` : `
-    <section class="farol" style="--cor:${caixaDe('geopolitica')[3]}">
-      <p class="farol-rotulo">${rotuloCaderno('geopolitica')}<span>${t('Destaque do dia')}</span></p>
-      <a class="capa farol-capa" href="#analise">
-        ${imagem({ url: geo.imagem, credito: geo.credito, regiao: geo.regioes[0], nomeRegiao: dados.nomesRegioes[geo.regioes[0]] })}
-        <div class="capa-texto"><h2>${esc(geo.titulo)}</h2><p class="frase-capa">${esc(geo.emUmaFrase)}</p></div>
-      </a>
-      <div class="manchete-acoes">${seloMini(geo.checagem)}<a class="botao principal" href="#analise">${t('Ler a análise completa')} <span class="icone i-seta" aria-hidden="true"></span></a>${botaoOuvir('analise')}</div>
-    </section>`) : '';
+    </section>` : '';
 
-  // 3. O DIA EM 5 LINHAS
+  // 4. A MARÉ DO DIA (as 5 manchetes)
   const linhas = [
-    dc && { texto: dc.titulo, href: '#destaque', caderno: dc.area },
-    geo && { texto: geo.titulo, href: '#analise', caderno: 'geopolitica' },
-    ...(analise?.tambemImporta || []).slice(0, 1).map((x) => ({ texto: x.tituloPt, fato: x.fatoId, caderno: 'geopolitica' })),
-    ...['brasil', 'economia', 'esporte', 'ciencia', 'tecnologia', 'saude'].filter((a) => a !== dc?.area).map((a) => { const f = ptPrimeiro(cadernos[a]); return f && { texto: f.titulo, fato: f.id, caderno: a }; }),
+    dc && { texto: dc.titulo, href: '#destaque', caderno: dc.area, imagem: dc.imagem },
+    geo && { texto: geo.titulo, href: '#analise', caderno: 'geopolitica', imagem: geo.imagem },
+    ...(analise?.tambemImporta || []).slice(0, 1).map((x) => ({ texto: x.tituloPt, fato: x.fatoId, caderno: 'geopolitica', imagem: x.imagem })),
+    ...['brasil', 'economia', 'esporte', 'ciencia', 'tecnologia', 'saude'].filter((a) => a !== dc?.area).map((a) => { const f = ptPrimeiro(cadernos[a]); return f && { texto: f.titulo, fato: f.id, caderno: a, imagem: f.imagem }; }),
   ].filter(Boolean).slice(0, 5);
-  const cincoLinhas = linhas.length ? secao(en ? 'The day in 5 lines' : 'O dia em 5 linhas', `
-    <ol class="dia-em-5">${linhas.map((l) => `<li>${l.href ? `<a href="${l.href}">` : `<button type="button" data-fato="${esc(l.fato)}">`}${rotuloCaderno(l.caderno)}<span>${esc(l.texto)}</span>${l.href ? '</a>' : '</button>'}</li>`).join('')}</ol>`) : '';
+  const mare = linhas.length ? `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'In 1 minute' : 'Em 1 minuto', en ? 'The tide of the day' : 'A maré do dia')}
+      <ol class="mare-dia">${linhas.map((l) => {
+        const abre = l.href ? `<a href="${l.href}"` : `<button type="button" data-fato="${esc(l.fato)}"`;
+        const fecha = l.href ? '</a>' : '</button>';
+        return `<li style="--cor:${caixaDe(l.caderno)[3]}">${abre} class="mare-item"><span class="mare-num"></span><span class="mare-texto">${rotuloCaderno(l.caderno)}<strong>${esc(l.texto)}</strong></span>${l.imagem ? `<img src="${esc(l.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}${fecha}</li>`;
+      }).join('')}</ol>
+    </section>` : '';
 
-  // 4. TEMA DO DIA
+  // 5. CADERNOS (com a foto da manchete de cada um)
+  const cadernosHtml = `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'Dive in' : 'Mergulhe', en ? 'Sections' : 'Cadernos')}
+      <div class="ilhas">${AREAS_JORNAL.map((a) => {
+        const [, , icone, cor] = caixaDe(a);
+        const top = ptPrimeiro(cadernos[a] || []);
+        return `
+        <a class="ilha" href="#area/${a}" style="--cor:${cor}">
+          ${top?.imagem ? `<img src="${esc(top.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+          <span class="ilha-icone">${iconeParte(icone, '#fff')}</span>
+          <span class="ilha-texto"><strong>${esc(nomeCaixa(a))}</strong>${top ? `<small>${esc(top.titulo)}</small>` : `<small>${en ? 'Arriving soon' : 'Chegando'}</small>`}</span>
+        </a>`;
+      }).join('')}</div>
+    </section>`;
+
+  // 6. O MUNDO EM NÚMEROS (painel do mar)
+  const numeros = numerosGrandes(indicadores);
+
+  // 7. TEMA DO DIA
   const temaOk = tema?.status === 'ok';
   const caixaTema = temaOk && (tema.caixa || (temas?.temas || []).find((x) => x.data === tema.dataReferencia)?.caixa);
-  const temaHtml = temaOk ? secao(t('Tema do dia'), `
-    <a class="tema-capa-grande" href="#tema/${esc(tema.dataReferencia)}">
-      ${tema.imagem?.url ? `<img src="${esc(tema.imagem.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-      <div>
-        ${caixaTema ? chipCaixa(caixaTema) : ''}
-        <h3>${esc(tema.titulo)}</h3>
-        <p>${esc(tema.pergunta)}</p>
-        <span class="botao">${en ? 'Start the lesson' : 'Começar a aula'} <span class="icone i-seta" aria-hidden="true"></span></span>
-      </div>
-    </a>`, { link: `<a href="#temas">${en ? 'All topics' : 'Todos os temas'}</a>` }) : '';
+  const temaHtml = temaOk ? `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'Understand the world' : 'Entender o mundo', t('Tema do dia'), `<a class="link-secao" href="#temas">${en ? 'All topics' : 'Todos os temas'} →</a>`)}
+      <a class="tema-capa-grande" href="#tema/${esc(tema.dataReferencia)}">
+        ${tema.imagem?.url ? `<img src="${esc(tema.imagem.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+        <div>
+          ${caixaTema ? chipCaixa(caixaTema) : ''}
+          <h3>${esc(tema.titulo)}</h3>
+          <p>${esc(tema.pergunta)}</p>
+          <span class="tema-info-linha"><span>${en ? 'Lesson in cards' : 'Aula em cartões'}</span><span>${en ? 'quiz' : 'teste'}</span><span>${en ? 'audio' : 'áudio'}</span></span>
+          <span class="botao">${en ? 'Start the lesson' : 'Começar a aula'} <span class="icone i-seta" aria-hidden="true"></span></span>
+        </div>
+      </a>
+    </section>` : '';
 
   return `
     <div class="tela primeira-pagina">
-      ${cabecalhoJornal}
+      ${mar}
       <div class="primeira-grade">
         <div>${destaque}${geopolitica}</div>
-        <div>${cincoLinhas}</div>
+        <div>${mare}</div>
       </div>
-      ${ondaDesenho('onda-divisor')}
-      ${secao(en ? 'Sections' : 'Cadernos', gradeCadernos(cadernos))}
-      ${ondaDesenho('onda-divisor')}
-      ${numerosGrandes(indicadores)}
+      ${cadernosHtml}
+      ${numeros}
       ${temaHtml}
-      <div class="secao">
-        <div class="atalhos cascata">
-          <a class="atalho" href="#explorar" style="--i:1"><strong>${en ? 'Search' : 'Buscar'}</strong><span>${en ? 'all stories by region, subject or source' : 'todas as notícias por região, assunto ou fonte'}</span></a>
-          <a class="atalho" href="#edicoes" style="--i:2"><strong>${en ? 'History' : 'Histórico'}</strong><span>${t('Edições anteriores')}</span></a>
+      <div class="rodape-jornal">
+        ${ondaDesenho('onda-divisor')}
+        <div class="atalhos">
+          <a class="atalho" href="#explorar"><strong>${en ? 'Search' : 'Buscar'}</strong><span>${en ? 'all stories by region, subject or source' : 'todas as notícias por região, assunto ou fonte'}</span></a>
+          <a class="atalho" href="#edicoes"><strong>${en ? 'History' : 'Histórico'}</strong><span>${t('Edições anteriores')}</span></a>
         </div>
+        <p class="rodape-assinatura">Onda · ${en ? 'from the world to you' : 'do mundo até você'} · ${en ? 'free, no ads' : 'grátis e sem anúncios'}</p>
       </div>
     </div>`;
 }

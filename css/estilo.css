@@ -2004,3 +2004,156 @@ body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
   .tema-capa-grande { min-height: 300px; }
   .tema-capa-grande h3 { font-size: 32px; }
 }
+
+/* =============================================================
+   Visual 5 (29/11): a primeira página como um jornal à beira-mar.
+   - O mar: faixa azul-profunda com o nome e ondas que se mexem.
+   - Fotos em tudo: destaque, geopolítica, maré do dia e cadernos.
+   - Hierarquia de jornal: chapéu, título grande, linha fina, logos das fontes.
+   ============================================================= */
+:root {
+  --mar-fundo: linear-gradient(180deg, #021B2B 0%, #063A54 45%, #0B5C77 78%, #12809A 100%);
+  --sombra-forte: 0 22px 50px rgba(2, 20, 32, 0.28);
+}
+
+/* ---------- O mar (topo) ---------- */
+.primeira-pagina { padding-top: 0; }
+.mar-topo {
+  position: relative; overflow: hidden; isolation: isolate;
+  margin: 0 calc(-1 * var(--margem)); padding: 22px var(--margem) 86px;
+  background: var(--mar-fundo); color: #EAF7FA;
+  border-radius: 0 0 30px 30px;
+}
+.mar-topo::before { /* brilho do sol na água */
+  content: ""; position: absolute; z-index: -1; width: 520px; height: 520px; right: -180px; top: -260px;
+  background: radial-gradient(circle, rgba(255, 214, 140, 0.32), transparent 62%);
+}
+.mar-conteudo { position: relative; z-index: 2; text-align: center; }
+.mar-linha { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid rgba(234, 247, 250, 0.18); font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(234, 247, 250, 0.72); }
+.mar-topo h1 { font-family: var(--fonte-titulo); font-size: clamp(72px, 24vw, 128px); font-weight: 650; line-height: 0.9; letter-spacing: -0.04em; margin: 16px 0 4px; color: #fff; text-shadow: 0 6px 30px rgba(0, 0, 0, 0.25); }
+.mar-lema { font-family: var(--fonte-titulo); font-style: italic; font-size: 18px; color: rgba(234, 247, 250, 0.85); }
+.mar-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 18px; }
+.mar-numeros span { display: grid; gap: 1px; padding: 8px 4px; border-radius: 14px; font-size: 11px; color: rgba(234, 247, 250, 0.7); background: rgba(255, 255, 255, 0.07); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.mar-numeros strong { font-family: var(--fonte-titulo); font-size: 20px; color: #fff; }
+.mar-ondas { position: absolute; left: 0; bottom: -1px; z-index: 1; width: 100%; height: 96px; overflow: visible; }
+.mar-ondas path { animation: mar 18s linear infinite; }
+.mar-ondas .onda-1 { fill: rgba(255, 255, 255, 0.07); animation-duration: 22s; }
+.mar-ondas .onda-2 { fill: rgba(255, 255, 255, 0.11); animation-duration: 15s; animation-direction: reverse; }
+.mar-ondas .onda-3 { fill: var(--fundo); animation-duration: 26s; }
+@keyframes mar { from { transform: translateX(0); } to { transform: translateX(-600px); } }
+
+/* ---------- Títulos de seção do jornal ---------- */
+.secao-jornal { margin-top: 36px; }
+.secao-jornal-cabeca { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--divisor, var(--borda)); }
+.secao-jornal-cabeca h2 { font-family: var(--fonte-titulo); font-size: 27px; letter-spacing: -0.5px; line-height: 1.05; }
+.chapeu { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--acento); }
+.onda-mini { width: 26px; height: 10px; fill: none; stroke: currentColor; stroke-width: 3; }
+.link-secao { flex: none; font-size: 13.5px; font-weight: 700; color: var(--acento); text-decoration: none; }
+
+/* ---------- Herói (destaque do dia) ---------- */
+.heroi { position: relative; z-index: 3; margin-top: -54px; display: grid; gap: 10px; }
+.heroi-capa { position: relative; display: grid; min-height: 460px; border-radius: 26px; overflow: hidden; text-decoration: none; color: #fff; box-shadow: var(--sombra-forte);
+  background: linear-gradient(160deg, var(--cor), #04202E 85%); }
+.heroi-capa > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.04); transition: opacity 0.6s ease, transform 6s ease; }
+.heroi-capa > img.carregou { opacity: 1; transform: scale(1); }
+.heroi-capa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(2, 14, 24, 0.05) 25%, rgba(2, 14, 24, 0.55) 55%, rgba(2, 14, 24, 0.94) 100%); }
+.heroi-texto { position: relative; z-index: 2; align-self: end; display: grid; gap: 10px; padding: 20px; }
+.heroi-chapeu { display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: rgba(255, 255, 255, 0.85); }
+.heroi-chapeu .rotulo-caderno { margin: 0; }
+.heroi h2 { font-family: var(--fonte-titulo); font-size: clamp(28px, 7.6vw, 40px); line-height: 1.08; letter-spacing: -0.6px; color: #fff; }
+.heroi-linha-fina { font-size: 16px; line-height: 1.45; color: rgba(255, 255, 255, 0.88); }
+.heroi-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.heroi-capa .credito { position: absolute; top: 12px; right: 12px; z-index: 3; font-size: 10.5px; color: #fff; background: rgba(0, 0, 0, 0.45); padding: 2px 8px; border-radius: 6px; }
+.heroi-galeria { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.heroi-galeria a { position: relative; display: block; height: 72px; border-radius: 14px; overflow: hidden; background: var(--superficie-2); }
+.heroi-galeria img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+.heroi-galeria a:active img { transform: scale(1.06); }
+.mais-fotos { display: grid !important; place-items: center; align-content: center; text-decoration: none; color: #fff; background: linear-gradient(150deg, var(--cor), #04202E) !important; font-size: 11px; }
+.mais-fotos strong { font-family: var(--fonte-titulo); font-size: 22px; line-height: 1; }
+.heroi-pontos { list-style: none; margin: 0; padding: 4px 16px; counter-reset: ponto; border-radius: 20px; background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.heroi-pontos li { counter-increment: ponto; display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 12px 0; font-size: 15.5px; line-height: 1.45; border-bottom: 1px solid var(--divisor, var(--borda)); }
+.heroi-pontos li:last-child { border-bottom: 0; }
+.heroi-pontos li::before { content: counter(ponto); display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-weight: 800; font-size: 13px; color: #fff; background: var(--cor); }
+.heroi-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Logos das fontes, um por cima do outro */
+.logos-fontes { display: inline-flex; align-items: center; }
+.logos-fontes .logo-fonte { width: 28px; height: 28px; margin-left: -8px; border: 2px solid rgba(255, 255, 255, 0.9); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2); }
+.logos-fontes .logo-fonte:first-child { margin-left: 0; }
+.logos-fontes small { margin-left: 8px; font-size: 12.5px; font-weight: 700; color: inherit; opacity: 0.9; }
+.geo-cartao .logos-fontes .logo-fonte { border-color: var(--superficie); }
+
+/* ---------- Geopolítica do dia ---------- */
+.geo-cartao { display: grid; grid-template-columns: 42% 1fr; min-height: 210px; border-radius: 22px; overflow: hidden; text-decoration: none; color: var(--texto); background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.geo-foto .imagem { width: 100%; height: 100%; min-height: 210px; border-radius: 0; }
+.geo-texto { display: grid; gap: 8px; align-content: start; padding: 14px 14px 12px; min-width: 0; border-top: 4px solid var(--cor); }
+.geo-texto .rotulo-caderno { justify-self: start; }
+.geo-texto h3 { font-family: var(--fonte-titulo); font-size: 20px; line-height: 1.18; letter-spacing: -0.2px; }
+.geo-texto p { font-size: 14px; line-height: 1.42; color: var(--texto-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ler-mais { font-size: 13px; font-weight: 800; color: var(--acento); }
+
+/* ---------- A maré do dia ---------- */
+.mare-dia { list-style: none; margin: 0; padding: 0; counter-reset: mare; display: grid; gap: 10px; }
+.mare-dia li { counter-increment: mare; }
+.mare-item { position: relative; display: grid; grid-template-columns: 40px 1fr 74px; gap: 12px; align-items: center; width: 100%; padding: 10px 10px 10px 8px; border: 0; border-radius: 18px; background: var(--superficie); box-shadow: var(--sombra-cartao, none); text-align: left; text-decoration: none; color: var(--texto); font: inherit; cursor: pointer; }
+.mare-item:not(:has(img)) { grid-template-columns: 40px 1fr; }
+.mare-num::before { content: counter(mare); display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; font-family: var(--fonte-titulo); font-size: 20px; font-weight: 650; color: var(--cor); background: color-mix(in srgb, var(--cor) 14%, transparent); }
+.mare-texto { display: grid; gap: 5px; min-width: 0; }
+.mare-texto .rotulo-caderno { justify-self: start; margin: 0; }
+.mare-texto strong { font-family: var(--fonte-titulo); font-size: 16.5px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mare-item img { width: 74px; height: 74px; border-radius: 14px; object-fit: cover; background: var(--superficie-2); }
+
+/* ---------- Cadernos com foto ---------- */
+.ilhas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ilha { position: relative; isolation: isolate; display: grid; align-content: space-between; min-height: 168px; padding: 12px; border-radius: 22px; overflow: hidden; text-decoration: none; color: #fff;
+  background: linear-gradient(150deg, var(--cor), color-mix(in srgb, var(--cor) 45%, #021B2B)); box-shadow: 0 10px 24px color-mix(in srgb, var(--cor) 30%, transparent); transition: transform 0.2s ease; }
+.ilha:active { transform: scale(0.97); }
+.ilha > img { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; }
+.ilha::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, color-mix(in srgb, var(--cor) 55%, transparent) 0%, color-mix(in srgb, var(--cor) 35%, rgba(2, 18, 30, 0.9)) 60%, rgba(2, 18, 30, 0.94) 100%); }
+.ilha-icone .icone-parte { width: 36px; height: 36px; background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.ilha-texto { display: grid; gap: 4px; }
+.ilha-texto strong { font-family: var(--fonte-titulo); font-size: 19px; line-height: 1.1; }
+.ilha-texto small { font-size: 12.5px; line-height: 1.32; color: rgba(255, 255, 255, 0.88); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ---------- O mundo em números: painel do mar ---------- */
+.numeros-mar { margin-left: calc(-1 * var(--margem)); margin-right: calc(-1 * var(--margem)); padding: 22px var(--margem) 24px; border-radius: 30px; background: var(--mar-fundo); color: #EAF7FA; }
+.numeros-mar .secao-jornal-cabeca { border-bottom-color: rgba(234, 247, 250, 0.18); }
+.numeros-mar .secao-jornal-cabeca h2 { color: #fff; }
+.numeros-mar .chapeu, .numeros-mar .link-secao { color: #7FE3D6; }
+.numeros-mar .numero-mar { background: rgba(255, 255, 255, 0.08); color: #fff; box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.numeros-mar .numero-mar .nome { color: rgba(234, 247, 250, 0.78); }
+.numeros-mar .numero-mar .mare small { color: rgba(234, 247, 250, 0.65); }
+.numeros-mar .numero-mar::before { display: none; }
+.numeros-mar .numero-mar strong { font-size: 32px; }
+.numeros-mar .grafico-linha, .numeros-mar polyline, .numeros-mar path { stroke: #7FE3D6; }
+
+/* ---------- Tema do dia ---------- */
+.tema-capa-grande { min-height: 300px; border-radius: 26px; }
+.tema-info-linha { display: flex; flex-wrap: wrap; gap: 6px; }
+.tema-info-linha span { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.14); }
+
+/* ---------- Rodapé ---------- */
+.rodape-jornal { margin-top: 30px; }
+.rodape-jornal .atalhos { margin-top: 18px; }
+.rodape-assinatura { margin-top: 18px; text-align: center; font-family: var(--fonte-titulo); font-style: italic; font-size: 14px; color: var(--texto-3); }
+
+@media (prefers-reduced-motion: reduce) { .mar-ondas path { animation: none; } }
+:root[data-movimento="reduzido"] .mar-ondas path { animation: none; }
+
+@media (min-width: 1000px) {
+  .mar-topo { margin: 8px 0 0; border-radius: 34px; padding: 26px 34px 96px; }
+  .mar-topo h1 { font-size: 132px; }
+  .mar-numeros { max-width: 520px; margin-left: auto; margin-right: auto; }
+  .heroi { margin-top: -60px; margin-left: 18px; }
+  .heroi-capa { min-height: 520px; }
+  .primeira-grade { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 30px; }
+  .primeira-grade > div:last-child .secao-jornal:first-child { margin-top: 26px; }
+  .ilhas { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .ilha { min-height: 190px; }
+  .numeros-mar { margin-left: 0; margin-right: 0; padding: 26px 28px 28px; }
+}
+/* Na primeira página, a barra do alto vira parte do mar */
+body:has(.primeira-pagina) .topo { background: #021B2B; border-bottom-color: transparent; color: #fff; }
+body:has(.primeira-pagina) .topo .marca small { color: rgba(234, 247, 250, 0.7); }
+body:has(.primeira-pagina) .topo .botao-icone { background: rgba(255, 255, 255, 0.1); box-shadow: none; }
+body:has(.primeira-pagina) .topo .botao-icone::before { background: #fff; }
