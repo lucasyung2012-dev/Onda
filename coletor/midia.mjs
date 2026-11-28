@@ -108,7 +108,8 @@ const decodificar = (s) => s.replace(/&quot;/g, '"').replace(/&#39;/g, "'").repl
  * (uma delas no título), de canais da área certa, publicados há no máximo
  * "dias" dias. Vídeos curtos (#shorts) ficam de fora.
  */
-async function escolherVideos(palavras, areas, { dias = 3, quantos = 2 } = {}) {
+async function escolherVideos(palavras, areas, { dias = 3, quantos = 2, nucleo = [] } = {}) {
+  palavras = [...new Set([...palavras, ...nucleo])];
   if (!palavras.length) return [];
   const limite = Date.now() - dias * 86400000;
   const candidatos = (await videosDosCanais()).filter((v) => v.areas.some((a) => areas.includes(a)) && Date.parse(v.publicado) >= limite && !/#shorts?/i.test(v.titulo + v.descricao));
@@ -126,7 +127,9 @@ async function escolherVideos(palavras, areas, { dias = 3, quantos = 2 } = {}) {
     const noTitulo = palavras.filter((p) => titulo.includes(` ${p} `));
     const naDesc = palavras.filter((p) => !noTitulo.includes(p) && desc.includes(` ${p} `));
     const todas = [...noTitulo, ...naDesc];
-    const rara = todas.some((p) => frequencia.get(p) <= 3);
+    // 29/11, 2ª versão: a palavra rara precisa estar no TÍTULO do vídeo e ser do NÚCLEO
+    // do assunto (ex.: "submarino", "Sevmash"), não um nome que aparece em tudo ("Putin").
+    const rara = noTitulo.some((p) => frequencia.get(p) <= 2 && (!nucleo.length || nucleo.includes(p)));
     const pontos = noTitulo.reduce((s, p) => s + 2 / frequencia.get(p), 0) + naDesc.reduce((s, p) => s + 1 / frequencia.get(p), 0);
     return { v, pontos, distintas: todas.length, noTitulo: noTitulo.length, rara };
   }).filter((x) => x.distintas >= 2 && x.noTitulo >= 1 && x.rara)
@@ -134,33 +137,82 @@ async function escolherVideos(palavras, areas, { dias = 3, quantos = 2 } = {}) {
   return pontuados.slice(0, quantos).map(({ v }) => ({ id: v.id, titulo: v.titulo, canal: v.canal, publicado: v.publicado }));
 }
 
+/**
+ * O NÚCLEO do assunto: as palavras de conteúdo (não só nomes) dos títulos,
+ * em português e inglês (ex.: "submarino", "submarine", "sevmash"). Sem as
+ * palavras que aparecem em quase toda notícia.
+ */
+const COMUNS = new Set('presidente president governo government ministro minister novo nova russo russa russia russian ucrania ukraine estados unidos united states americano american chines chinese china mundo world pais country forcas forces says said diz afirma anuncia announces'.split(' '));
+function nucleoDe(textos) {
+  const contagem = new Map();
+  for (const t of textos) for (const w of semAcento(t).split(/[^a-z0-9]+/)) {
+    if (w.length >= 5 && !VAZIAS.has(w) && !COMUNS.has(w)) contagem.set(w, (contagem.get(w) || 0) + 1);
+  }
+  return [...contagem.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => k);
+}
+
 // ---------- Fotos (Wikimedia Commons) ----------
 const limparHtml = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+// Fotos que não ajudam a entender a notícia (29/11: saíram resultado de eleição e reunião repetida)
+const FORA = /logo|flag|bandeira|coat of arms|bras[aã]o|icon|signature|assinatura|diagram|chart|map of|mapa de|election|elei[cç]|council of deputies|result|meeting|reuni[aã]o|seal of|selo d|s[ií]tio ou edif[ií]cio|classificado no/i;
+// A mesma foto vem com nomes diferentes na Wikipedia em português ("Ficheiro:") e em inglês ("File:")
+const chaveFoto = (titulo, legenda) => semAcento(legenda || titulo.replace(/^[^:]+:/, '')).replace(/[^a-z]+/g, ' ').trim().slice(0, 60);
+const nomeArquivo = (titulo) => semAcento(titulo.replace(/^[^:]+:/, ''));
+
+/** Transforma as páginas de imagem da API (Commons ou Wikipedia) em fotos boas, sem repetir. */
+function fotosDasPaginas(paginas, fotos, vistas, quantas) {
+  for (const p of paginas) {
+    const ii = p.imageinfo?.[0];
+    if (!ii) continue;
+    if (!/jpeg|png/.test(ii.mime || '') || (ii.width || 0) < 700 || (ii.height || 0) < 400) continue;
+    const meta = ii.extmetadata || {};
+    const legenda = limparHtml(meta.ImageDescription?.value).slice(0, 160);
+    if (FORA.test(p.title) || FORA.test(legenda)) continue;
+    const chave = chaveFoto(p.title, legenda);
+    const arquivoFoto = nomeArquivo(p.title);
+    if (vistas.has(chave) || vistas.has(arquivoFoto)) continue; // mesma foto (ou a mesma série) não entra duas vezes
+    vistas.add(chave); vistas.add(arquivoFoto);
+    fotos.push({
+      url: ii.thumburl || ii.url,
+      credito: [limparHtml(meta.Artist?.value).slice(0, 80), limparHtml(meta.LicenseShortName?.value)].filter(Boolean).join(' · ') || 'Wikimedia Commons',
+      legenda,
+      link: ii.descriptionurl,
+    });
+    if (fotos.length >= quantas) break;
+  }
+}
+
 async function fotosCommons(termos, quantas = 6) {
   const fotos = [];
   const vistas = new Set();
-  for (const termo of termos.slice(0, 4)) {
+  for (const termo of termos.filter(Boolean).slice(0, 5)) {
     if (fotos.length >= quantas) break;
     try {
-      const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(`${termo} filetype:bitmap`)}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1000`;
+      const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=10&gsrsearch=${encodeURIComponent(`${termo} filetype:bitmap`)}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1000`;
       const r = await fetch(url, { headers: { 'User-Agent': NAVEGADOR }, signal: AbortSignal.timeout(20000) }).then((x) => x.json());
-      const paginas = Object.values(r?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
-      for (const p of paginas) {
-        const ii = p.imageinfo?.[0];
-        if (!ii || vistas.has(p.title)) continue;
-        if (!/jpeg|png/.test(ii.mime || '') || (ii.width || 0) < 700 || (ii.height || 0) < 400) continue;
-        if (/logo|flag|bandeira|coat of arms|bras[aã]o|icon|signature|assinatura|diagram|chart|map of|mapa de/i.test(p.title)) continue;
-        const meta = ii.extmetadata || {};
-        vistas.add(p.title);
-        fotos.push({
-          url: ii.thumburl || ii.url,
-          credito: [limparHtml(meta.Artist?.value).slice(0, 80), limparHtml(meta.LicenseShortName?.value)].filter(Boolean).join(' · ') || 'Wikimedia Commons',
-          legenda: limparHtml(meta.ImageDescription?.value).slice(0, 160),
-          link: ii.descriptionurl,
-        });
-        if (fotos.length >= quantas) break;
-      }
+      // No máximo 2 fotos por busca, para variar o assunto
+      const antes = fotos.length;
+      fotosDasPaginas(Object.values(r?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)), fotos, vistas, Math.min(quantas, antes + 2));
     } catch (erro) { console.log(`  Commons (${termo}): ${erro.message}`); }
+  }
+  return fotos;
+}
+
+/** Fotos dos próprios artigos da Wikipedia que a aula usou (são as mais ligadas ao tema). */
+async function fotosDosArtigos(fontes, quantas = 8) {
+  const fotos = [];
+  const vistas = new Set();
+  const artigos = (fontes || []).filter((f) => /wikipedia\.org\/wiki\//.test(f.link || '')).slice(0, 4);
+  for (const a of artigos) {
+    if (fotos.length >= quantas) break;
+    try {
+      const u = new URL(a.link);
+      const titulo = decodeURIComponent(u.pathname.split('/wiki/')[1] || '');
+      const api = `${u.origin}/w/api.php?action=query&format=json&generator=images&gimlimit=40&titles=${encodeURIComponent(titulo)}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1000`;
+      const r = await fetch(api, { headers: { 'User-Agent': NAVEGADOR }, signal: AbortSignal.timeout(20000) }).then((x) => x.json());
+      const antes = fotos.length;
+      fotosDasPaginas(Object.values(r?.query?.pages || {}), fotos, vistas, Math.min(quantas, antes + 3));
+    } catch (erro) { console.log(`  Fotos do artigo (${a.titulo}): ${erro.message}`); }
   }
   return fotos;
 }
@@ -183,9 +235,15 @@ async function principal() {
     const d = a.destaque;
     const textos = [d.titulo, d.lugar, d.fatosRapidos?.quem, d.fatosRapidos?.onde, ...(d.fontesUsadas || []).map((f) => f.titulo)];
     const palavras = palavrasChave(textos, [d.lugar?.split(',')[0] || '', ...(d.fatosRapidos?.quem || '').split(',')]);
-    const termosFoto = [d.lugar?.replace(/\(.*?\)/g, '').trim(), ...(d.fatosRapidos?.quem || '').split(',').map((x) => x.trim())].filter(Boolean);
-    console.log(`Destaque: palavras ${palavras.join(', ')}`);
-    d.midia = { videos: await escolherVideos(palavras, ['geral']), fotos: await fotosCommons(termosFoto, 6), em: new Date().toISOString() };
+    const nucleo = nucleoDe([d.titulo, ...(d.fontesUsadas || []).map((f) => f.titulo)]);
+    // Fotos: primeiro "lugar + o assunto" (ex.: "Severodvinsk submarine"), depois as pessoas
+    const cidade = (d.lugar || '').replace(/\(.*?\)/g, '').split(',')[0].trim();
+    const nomes = semAcento(`${cidade} ${d.fatosRapidos?.quem || ''}`);
+    // O assunto (as 2 palavras principais que não são nome de pessoa ou lugar), ex.: "nuclear submarine"
+    const assuntoEn = nucleo.filter((w) => /^[a-z]{5,}$/.test(w) && !nomes.includes(w)).slice(0, 2).join(' ');
+    const termosFoto = [cidade && assuntoEn ? `${cidade} ${assuntoEn}` : '', assuntoEn, ...(d.fatosRapidos?.quem || '').split(',').map((x) => x.trim()), cidade];
+    console.log(`Destaque: palavras ${palavras.join(', ')} | núcleo ${nucleo.join(', ')}`);
+    d.midia = { videos: await escolherVideos(palavras, ['geral'], { nucleo }), fotos: await fotosCommons(termosFoto, 6), em: new Date().toISOString() };
     console.log(`  ${d.midia.videos.length} vídeo(s), ${d.midia.fotos.length} foto(s)`);
     await salvar(analise.caminho, analise.dia);
   }
@@ -197,7 +255,8 @@ async function principal() {
     const textos = [c.titulo, c.fatosRapidos?.quem, c.fatosRapidos?.onde, ...(c.fontesUsadas || []).map((f) => f.titulo)];
     const palavras = palavrasChave(textos, c.palavras || []);
     console.log(`Caderno (${c.area}): palavras ${palavras.join(', ')}`);
-    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral']), fotos: await fotosCommons([...(c.palavras || []), c.fatosRapidos?.onde].filter(Boolean), 4), em: new Date().toISOString() };
+    const nucleo = nucleoDe([c.titulo, ...(c.fontesUsadas || []).map((f) => f.titulo)]);
+    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons([...(c.palavras || []), c.fatosRapidos?.onde].filter(Boolean), 4), em: new Date().toISOString() };
     console.log(`  ${c.midia.videos.length} vídeo(s), ${c.midia.fotos.length} foto(s)`);
     await salvar(caderno.caminho, caderno.dia);
   }
@@ -213,8 +272,10 @@ async function principal() {
     console.log(`Tema: palavras ${palavras.join(', ')}`);
     const caixa = doIndice.caixa || t.caixa || 'geopolitica';
     t.midia = {
-      videos: await escolherVideos(palavras, ['tema', caixa, 'geral'], { dias: 365 }),
-      fotos: await fotosCommons([t.titulo.split(/[:–-]/)[0].trim(), ...(doIndice.palavras || []).slice(0, 2), ...nomesAtores.slice(0, 2)], 8),
+      videos: await escolherVideos(palavras, ['tema', caixa, 'geral'], { dias: 365, nucleo: nucleoDe([t.titulo, ...(doIndice.palavras || [])]) }),
+      // Fotos dos artigos da Wikipedia que a aula usou (29/11: a busca solta trazia
+      // a Casa Branca e uma reunião repetida para um tema sobre IA)
+      fotos: await fotosDosArtigos(t.fontes, 8),
       em: new Date().toISOString(),
     };
     console.log(`  ${t.midia.videos.length} vídeo(s), ${t.midia.fotos.length} foto(s)`);
