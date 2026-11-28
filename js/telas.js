@@ -394,6 +394,25 @@ export function trocaCaderno(atual, cadernos = null) {
     </div>`;
 }
 
+/** Resumo sem restos de HTML (alguns feeds mandam pedaços de tag no resumo). */
+const resumoLimpo = (s) => String(s || '')
+  .replace(/<\/?[a-zA-Z][^>]*>?/g, ' ')
+  .replace(/[\w:-]+="[^"]*"/g, ' ')
+  .replace(/\s*\/?>/g, ' ')
+  .replace(/\s{2,}/g, ' ').trim();
+
+/** Faixa do mar na cor do caderno: nome grande, contagem e as ondas (topo de cada caderno). */
+export function faixaCaderno(area, subtitulo = '') {
+  const [, , icone, cor] = caixaDe(area);
+  return `
+    <header class="faixa-caderno" style="--cor:${cor}">
+      ${trocaCaderno(area)}
+      <div class="faixa-titulo">${iconeParte(icone, '#fff')}<h1>${esc(nomeCaixa(area))}</h1></div>
+      ${subtitulo ? `<p class="faixa-sub">${subtitulo}</p>` : ''}
+      ${marAnimado()}
+    </header>`;
+}
+
 /** "O mundo em números" em destaque: os 4 principais em cartões grandes. */
 function numerosGrandes(indicadores) {
   const lista = (indicadores?.indicadores || []).filter((i) => !i.oculto);
@@ -626,10 +645,7 @@ export function telaDestaqueCaderno(dc, dados) {
 export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) {
   const en = emIngles();
   const [, , icone, cor] = caixaDe(area);
-  const topo = `
-    ${trocaCaderno(area)}
-    <div class="area-titulo">${iconeParte(icone, cor)}<h1 class="titulo-tela">${esc(nomeCaixa(area))}</h1></div>
-    ${dadosArea ? `<p class="subtitulo">${numero(dadosArea.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dadosArea.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dadosArea.geradoEm)}</p>` : ''}`;
+  const topo = faixaCaderno(area, dadosArea ? `${numero(dadosArea.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dadosArea.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dadosArea.geradoEm)}` : '');
   if (!dadosArea) return `<div class="tela">${topo}<p class="carregando">${en ? 'Loading…' : 'Carregando…'}</p></div>`;
   if (!dadosArea.fatos?.length) return `<div class="tela">${topo}<p class="vazio">${en ? 'No stories in the last 24 hours yet. The collector runs every 3 hours.' : 'Ainda não há notícias desta área nas últimas 24 horas. A coleta roda a cada 3 horas.'}</p></div>`;
 
@@ -647,21 +663,24 @@ export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) 
     <div class="tela area-tela" style="--cor-area:${cor}">
       ${topo}
       ${principal ? `
-        <button class="capa capa-area" type="button" data-fato="${esc(principal.id)}">
-          ${principal.imagem ? `<img src="${esc(principal.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : ''}
-          <div class="capa-texto">
-            <p class="rotulo">${fonteDe(principal)} · ${tempoRelativo(principal.maisRecente)}</p>
-            <h2>${esc(principal.titulo)}</h2>
-            ${principal.resumo ? `<p class="capa-resumo">${esc(principal.resumo)}</p>` : ''}
-          </div>
-        </button>` : ''}
+        <section class="heroi" style="--cor:${cor}">
+          <button class="heroi-capa" type="button" data-fato="${esc(principal.id)}">
+            ${principal.imagem ? `<img src="${esc(principal.imagem)}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(icone, '#fff')}</span>`}
+            <div class="heroi-texto">
+              <p class="heroi-chapeu">${rotuloCaderno(area)}<span>${en ? 'Headline' : 'Manchete'} · ${tempoRelativo(principal.maisRecente)}</span></p>
+              <h2>${esc(principal.titulo)}</h2>
+              ${principal.resumo ? `<p class="heroi-linha-fina">${esc(resumoLimpo(principal.resumo))}</p>` : ''}
+              <div class="heroi-meta">${logosFontes(principal.materias.map((m) => m.fonte), dados, principal.fontes)}</div>
+            </div>
+          </button>
+        </section>` : ''}
       ${emAlta.length ? `
         <div class="secao">
           <div class="secao-cabeca"><h2>${en ? 'Top stories' : 'Em alta'}</h2><span>${emAlta.length}</span></div>
           <div class="carrossel">${emAlta.map((f) => `
             <button class="cartao-noticia" type="button" data-fato="${esc(f.id)}">
               <img src="${esc(f.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
-              <div><h3>${esc(f.titulo)}</h3>${f.resumo ? `<p>${esc(f.resumo)}</p>` : ''}<small>${fonteDe(f)} · ${tempoRelativo(f.maisRecente)}</small></div>
+              <div><h3>${esc(f.titulo)}</h3>${f.resumo ? `<p>${esc(resumoLimpo(f.resumo))}</p>` : ''}<small>${fonteDe(f)} · ${tempoRelativo(f.maisRecente)}</small></div>
             </button>`).join('')}</div>
         </div>` : ''}
       ${indicadoresHtml}
@@ -682,11 +701,7 @@ export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) 
 
 export function telaHoje(analise, dados, indicadoresHtml = '', tema = null) {
   const en = emIngles();
-  const topo = `
-    ${trocaCaderno('geopolitica')}
-    <div class="area-titulo">${iconeParte(caixaDe('geopolitica')[2], caixaDe('geopolitica')[3])}<h1 class="titulo-tela">${esc(nomeCaixa('geopolitica'))}</h1></div>
-    <p class="subtitulo">${en ? 'What happened in the world and how it reaches you' : 'O que aconteceu no mundo e como chega em você'} · ${numero(dados.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dados.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dados.geradoEm)}</p>
-`;
+  const topo = faixaCaderno('geopolitica', `${en ? 'What happened in the world and how it reaches you' : 'O que aconteceu no mundo e como chega em você'} · ${numero(dados.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dados.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dados.geradoEm)}`);
 
   // Atalhos do fim da tela: tema do dia (com o título de hoje), explorar e edições anteriores
   const temaOk = tema?.status === 'ok';
@@ -1160,7 +1175,12 @@ export function telaTemas(tema, indice, filaHtml = '') {
 
   return `
     <div class="tela">
-      ${cabecalho('Temas', 'Entender o mundo', en ? 'Not news: the explanation of a subject, from the beginning to your daily life.' : 'Não é notícia: é a explicação de um assunto, do começo até o seu dia a dia.')}
+      <header class="faixa-caderno faixa-temas" style="--cor:#5B4BC4">
+        <p class="faixa-chapeu">${t('Temas')}</p>
+        <div class="faixa-titulo">${iconeParte('livro', '#fff')}<h1>${t('Entender o mundo')}</h1></div>
+        <p class="faixa-sub">${en ? 'Not news: the explanation of a subject, from the beginning to your daily life.' : 'Não é notícia: é a explicação de um assunto, do começo até o seu dia a dia.'}</p>
+        ${marAnimado()}
+      </header>
       ${capa}
       ${filaHtml}
       <div class="secao">
@@ -1881,7 +1901,7 @@ export function folhaFato(fato, dados, contexto = {}) {
     ${contexto.botao || ''}
     ${botaoOuvir('fato', { pequeno: true })}
     ${contexto.porQueImporta ? `<div class="uma-frase" style="margin:0 0 12px"><p class="rotulo ouro">${t('Por que importa')}</p><p style="font-size:16px">${esc(contexto.porQueImporta)}</p></div>` : ''}
-    ${fato.resumo ? `<p class="resumo">${esc(fato.resumo)}</p>` : ''}
+    ${fato.resumo ? `<p class="resumo">${esc(resumoLimpo(fato.resumo))}</p>` : ''}
     <dl class="datas">
       <dt>1ª publicação</dt><dd>${dataHora(materias[0].publicadoEm)}</dd>
       <dt>Última matéria</dt><dd>${dataHora(fato.maisRecente)}</dd>

@@ -2157,3 +2157,61 @@ body:has(.primeira-pagina) .topo { background: #021B2B; border-bottom-color: tra
 body:has(.primeira-pagina) .topo .marca small { color: rgba(234, 247, 250, 0.7); }
 body:has(.primeira-pagina) .topo .botao-icone { background: rgba(255, 255, 255, 0.1); box-shadow: none; }
 body:has(.primeira-pagina) .topo .botao-icone::before { background: #fff; }
+
+/* =============================================================
+   Visual 5 nas telas de dentro (29/11): cada caderno tem a sua faixa
+   de mar na cor dele; manchetes como capa de revista; listas em cartões.
+   ============================================================= */
+.area-tela, .tela:has(> .faixa-caderno) { padding-top: 0; }
+.faixa-caderno {
+  position: relative; overflow: hidden; isolation: isolate;
+  margin: 0 calc(-1 * var(--margem)); padding: 14px var(--margem) 84px;
+  border-radius: 0 0 30px 30px; color: #fff;
+  background: linear-gradient(170deg, color-mix(in srgb, var(--cor) 78%, #021B2B), color-mix(in srgb, var(--cor) 40%, #021B2B) 80%);
+}
+.faixa-caderno::before { content: ""; position: absolute; z-index: -1; width: 420px; height: 420px; right: -160px; top: -220px; background: radial-gradient(circle, rgba(255, 255, 255, 0.22), transparent 62%); }
+.faixa-caderno .troca-caderno { position: relative; z-index: 3; }
+.faixa-caderno .volta-primeira { color: rgba(255, 255, 255, 0.9); }
+.faixa-caderno .volta-primeira .icone { background: #fff; }
+.faixa-caderno .menu-cadernos summary { background: rgba(255, 255, 255, 0.16); color: #fff; box-shadow: none; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.faixa-caderno .menu-cadernos summary .icone { background: #fff; }
+.faixa-titulo { position: relative; z-index: 2; display: flex; align-items: center; gap: 12px; margin-top: 14px; }
+.faixa-titulo .icone-parte { width: 48px; height: 48px; background: rgba(255, 255, 255, 0.18); }
+.faixa-titulo h1 { font-family: var(--fonte-titulo); font-size: clamp(38px, 11vw, 60px); line-height: 0.95; letter-spacing: -0.03em; color: #fff; }
+.faixa-chapeu { position: relative; z-index: 2; font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(255, 255, 255, 0.75); padding-top: 6px; }
+.faixa-sub { position: relative; z-index: 2; margin-top: 8px; font-size: 14px; line-height: 1.4; color: rgba(255, 255, 255, 0.82); }
+.faixa-caderno .mar-ondas .onda-3 { fill: var(--fundo); }
+
+/* A manchete do caderno sobe por cima das ondas */
+.faixa-caderno + .heroi, .area-tela .heroi { margin-top: -54px; }
+button.heroi-capa { width: 100%; border: 0; padding: 0; text-align: left; font: inherit; cursor: pointer; }
+@media (max-width: 999px) {
+  .faixa-caderno + .hoje-grade { position: relative; z-index: 3; margin-top: -54px !important; }
+}
+
+/* Listas dos cadernos em cartões com foto */
+.area-tela .lista { display: grid; gap: 10px; }
+.area-tela .item { padding: 10px 10px 10px 14px; border: 0; border-radius: 18px; background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.area-tela .item .imagem { width: 92px; height: 92px; border-radius: 14px; }
+.area-tela .secao-cabeca h2::before { background: var(--cor-area, var(--acento)); }
+.cartao-noticia { border-radius: 20px; }
+.cartao-noticia img { height: 160px; }
+
+/* Análise e destaque: a foto em cima e o título num cartão que sobe por cima dela */
+.analise-capa { min-height: 400px; border-radius: 0 0 30px 30px; }
+.analise-capa::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(2, 14, 24, 0.25) 0%, transparent 30%, rgba(2, 14, 24, 0.55) 100%); pointer-events: none; }
+.analise-capa .voltar-flutuante { z-index: 3; }
+.analise-cabeca { position: relative; z-index: 2; margin: -96px 4px 0; padding: 18px 18px 16px; border-radius: 24px; background: var(--superficie); box-shadow: var(--sombra-forte); }
+.analise-cabeca h1 { font-size: clamp(26px, 7.2vw, 38px); line-height: 1.1; letter-spacing: -0.5px; margin-top: 6px; }
+.destaque-caderno .analise-cabeca { border-top: 5px solid var(--cor); }
+
+/* Temas: a faixa roxa do mar */
+.faixa-temas + * { position: relative; z-index: 3; margin-top: -50px !important; }
+
+@media (min-width: 1000px) {
+  .faixa-caderno { margin: 8px 0 0; border-radius: 34px; padding: 18px 34px 92px; }
+  .faixa-titulo h1 { font-size: 68px; }
+  .faixa-caderno + .heroi, .area-tela .heroi { margin-left: 18px; margin-right: 18px; }
+  .analise-capa { min-height: 440px; border-radius: 0 0 34px 34px; }
+  .analise-cabeca { margin: -110px 24px 0; padding: 22px 26px; }
+}

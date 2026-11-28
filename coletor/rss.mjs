@@ -27,7 +27,13 @@ export function decodificar(texto = '') {
 export function textoPuro(html = '') {
   // Decodifica duas vezes porque alguns feeds "escapam" o HTML duas vezes.
   const semTags = decodificar(html).replace(/<[^>]+>/g, ' ');
-  return decodificar(semTags).replace(/\s+/g, ' ').trim();
+  // Depois da 2ª decodificação podem surgir tags de novo (29/11: resumos da InfoMoney
+  // vinham com "data-large-file=..."): tira de novo, e também restos de tag cortada.
+  return decodificar(semTags)
+    .replace(/<\/?[a-zA-Z][^>]*>?/g, ' ')
+    .replace(/[\w:-]+="[^"]*"/g, ' ')
+    .replace(/\s*\/?>/g, ' ')
+    .replace(/\s+/g, ' ').trim();
 }
 
 /** Pega o conteúdo da primeira tag <nome>...</nome> do bloco. */
