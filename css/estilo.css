@@ -1676,3 +1676,107 @@ img { max-width: 100%; display: block; }
 @media (min-width: 900px) {
   .capa-area { min-height: 420px; }
 }
+
+/* =============================================================
+   Visual 4: jornal (28/11). Fica no fim do arquivo e vale para o app
+   inteiro: cores de papel (dia) e grafite (noite), menos caixas com
+   borda, cartões que flutuam com uma sombra leve, letras maiores e
+   títulos das notícias em letra de jornal.
+   Para voltar ao visual anterior, é só apagar este bloco.
+   ============================================================= */
+:root,
+:root[data-tema="escuro"] {
+  --fundo: #0E1217;
+  --fundo-brilho: transparent;
+  --superficie: #171C23;
+  --superficie-2: #202732;
+  --superficie-3: #2A3341;
+  --borda: rgba(240, 246, 252, 0.07);
+  --borda-forte: rgba(240, 246, 252, 0.16);
+  --divisor: rgba(240, 246, 252, 0.09);
+  --texto: #F2F5F8;
+  --texto-2: #B9C3CE;
+  --texto-3: #8693A2;
+  --sombra-cartao: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.28);
+}
+:root[data-tema="claro"] {
+  --fundo: #F6F4EF;
+  --fundo-brilho: transparent;
+  --superficie: #FFFFFF;
+  --superficie-2: #F0EDE6;
+  --superficie-3: #E6E1D7;
+  --borda: rgba(24, 22, 18, 0.07);
+  --borda-forte: rgba(24, 22, 18, 0.16);
+  --divisor: rgba(24, 22, 18, 0.09);
+  --texto: #16191D;
+  --texto-2: #47505A;
+  --texto-3: #6F7781;
+  --acento: #0B6E72;
+  --acento-fundo: rgba(11, 110, 114, 0.09);
+  --sombra-cartao: 0 1px 2px rgba(24, 22, 18, 0.05), 0 8px 24px rgba(24, 22, 18, 0.06);
+}
+:root { --raio: 18px; --raio-p: 12px; }
+
+/* Base: fundo liso e letra um pouco maior */
+body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
+.topo { background: color-mix(in srgb, var(--fundo) 86%, transparent); border-bottom-color: transparent; }
+.abas { background: color-mix(in srgb, var(--fundo) 90%, transparent); border-top-color: var(--divisor); }
+.botao-icone { border-color: transparent; background: var(--superficie); box-shadow: var(--sombra-cartao); }
+
+/* Títulos de tela e de seção maiores, com um traço de cor antes */
+.titulo-tela { font-size: 32px; letter-spacing: -0.5px; }
+.saudacao { font-size: 34px; }
+.subtitulo { font-size: 14px; }
+.secao { margin-top: 34px; }
+.secao-cabeca { align-items: center; }
+.secao-cabeca h2 { font-size: 23px; letter-spacing: -0.3px; display: flex; align-items: center; gap: 10px; }
+.secao-cabeca h2::before { content: ""; width: 4px; height: 20px; border-radius: 2px; background: var(--cor-area, var(--acento)); }
+
+/* Menos caixas: os cartões perdem a borda e ganham uma sombra leve */
+.cartao, .cartao-parte, .cartao-aula, .cartao-tema, .cartao-foto, .cartao-noticia, .nota, .resumo-30,
+.quiz, .cartao-indicador, .mini-indicador, .cartao-fonte, .atalho, .fila-item, .saude-item, .cartao-importa,
+.indicador-capa, .personagem, .ligacao, .peca, .menu-partes, .leitura .menu-partes {
+  border-color: transparent;
+  box-shadow: var(--sombra-cartao);
+}
+.cartao-aula .quiz, .cartao-aula .personagem, .cartao-aula .peca, .cartao-parte .quiz { box-shadow: none; background: var(--superficie-2); }
+.capa, .capa-aula, .tema-capa, .aula-capa { box-shadow: 0 18px 44px rgba(0, 0, 0, 0.22); }
+
+/* Listas de notícias: título em letra de jornal, foto maior e divisória suave */
+.item { grid-template-columns: 1fr 96px; gap: 14px; padding: 16px 0; border-bottom-color: var(--divisor); }
+.item .imagem { width: 96px; height: 96px; border-radius: var(--raio-p); }
+.item h3 { font-family: var(--fonte-titulo); font-size: 18px; font-weight: 600; line-height: 1.28; letter-spacing: -0.1px; }
+.item .meta { font-size: 13px; }
+
+/* Cartões com foto: títulos em letra de jornal */
+.cartao-foto { grid-template-rows: 170px auto; }
+.cartao-foto .imagem { height: 170px; }
+.cartao-foto-texto h3, .cartao-importa h3 { font-family: var(--fonte-titulo); font-size: 18px; font-weight: 600; line-height: 1.25; }
+.cartao-noticia { width: 250px; }
+.cartao-noticia img { height: 150px; }
+.cartao-noticia h3 { font-family: var(--fonte-titulo); font-size: 17px; font-weight: 600; }
+.cartao-tema-texto strong { font-family: var(--fonte-titulo); font-size: 16px; font-weight: 600; }
+.capa h2 { font-size: 30px; letter-spacing: -0.4px; }
+
+/* Etiquetas e pílulas mais leves */
+.etiqueta { background: var(--superficie-2); }
+.barra-areas a, .menu-partes a { border-color: transparent; background: var(--superficie); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06); }
+.barra-areas a[aria-current="page"] { box-shadow: 0 6px 16px color-mix(in srgb, var(--cor) 35%, transparent); }
+
+/* Destaque "Como chega em você" e frases: sem borda, fundo dourado suave */
+.uma-frase { border-color: transparent; }
+
+@media (min-width: 900px) {
+  .titulo-tela { font-size: 38px; }
+  .saudacao { font-size: 40px; }
+  .item h3 { font-size: 19px; }
+}
+
+/* Fatos rápidos no celular: um embaixo do outro (rótulo à esquerda, valor à direita),
+   para nomes longos não quebrarem no meio da palavra */
+@media (max-width: 599px) {
+  .fatos-rapidos { grid-template-columns: 1fr; gap: 6px; }
+  .fatos-rapidos div { display: grid; grid-template-columns: 110px 1fr; gap: 10px; align-items: baseline; padding: 9px 12px; }
+  .fatos-rapidos strong { margin-top: 0; font-size: 15px; overflow-wrap: break-word; }
+  .fatos-rapidos .marca-fora { grid-column: 2; }
+}
