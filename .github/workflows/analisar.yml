@@ -123,6 +123,8 @@ jobs:
             curl -sSL -o vozes/pt_BR-faber-medium.onnx "$base/pt_BR-faber-medium.onnx"
             curl -sSL -o vozes/pt_BR-faber-medium.onnx.json "$base/pt_BR-faber-medium.onnx.json"
           fi
+          # ffmpeg comprime o áudio em MP3 (a máquina do GitHub nem sempre vem com ele)
+          command -v ffmpeg >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg >/dev/null; }
           if [ "${{ github.event.inputs.parte }}" != "só o áudio" ]; then sleep 65; fi
           node coletor/audio.mjs
 

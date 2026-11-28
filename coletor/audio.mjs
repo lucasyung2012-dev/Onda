@@ -104,8 +104,8 @@ async function gravar(roteiro, nome) {
   const piper = spawnSync(PIPER, ['--model', VOZ, '--output_file', wav, '--sentence_silence', '0.35', '--length_scale', '1.02'], { input: roteiro, encoding: 'utf8', maxBuffer: 1 << 26 });
   if (piper.status !== 0) throw new Error(`Piper falhou: ${(piper.stderr || piper.error?.message || '').slice(-300)}`);
   const ff = spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', wav, '-ac', '1', '-ar', '22050', '-b:a', '48k', mp3], { encoding: 'utf8' });
-  if (ff.status !== 0) throw new Error(`ffmpeg falhou: ${(ff.stderr || '').slice(-300)}`);
-  await rm(wav, { force: true });
+  await rm(wav, { force: true }); // o WAV é grande (5 a 11 MB): nunca fica guardado
+  if (ff.status !== 0) throw new Error(`ffmpeg falhou: ${(ff.stderr || ff.error?.message || '').slice(-300)}`);
   const { size } = await stat(mp3);
   return { duracao: Math.round((size * 8) / 48000), tamanho: size };
 }
@@ -113,6 +113,8 @@ async function gravar(roteiro, nome) {
 async function principal() {
   if (!temIA()) { console.log('Sem chave de IA: áudio não gravado.'); return; }
   await mkdir(arquivo('data/app/audio/'), { recursive: true });
+  // Sobras de uma rodada que falhou (28/11: dois WAV de 5 e 11 MB ficaram no ramo dados)
+  for (const n of await readdir(arquivo('data/app/audio/'))) if (n.endsWith('.wav')) await rm(arquivo(`data/app/audio/${n}`), { force: true });
   const info = await lerJson('data/app/audio/info.json', {});
   const pedidos = [
     ['destaque', await maisRecente('data/analises'), (a) => a?.status === 'ok' && a.destaque, materialDestaque, (a) => a.destaque.titulo],
@@ -131,9 +133,12 @@ async function principal() {
       console.log(`  ${roteiro.split(/\s+/).length} palavras. Gravando a voz…`);
       const { duracao, tamanho } = await gravar(roteiro, nome);
       info[nome] = { data: obj.dataReferencia, geradoEm: obj.geradoEm, titulo: titulo(obj), duracao, arquivo: `data/app/audio/${nome}.mp3`, roteiro };
-      console.log(`  ${nome}.mp3: ${Math.round(duracao / 6) / 10} min, ${Math.round(tamanho / 1024)} KB`);
+      if (info.erros) delete info.erros[nome];
+      console.log(`  ${nome}.mp3:${Math.round(duracao / 6) / 10} min, ${Math.round(tamanho / 1024)} KB`);
     } catch (erro) {
       console.log(`  Áudio do ${nome} ficou de fora: ${erro.message}`);
+      // Fica anotado no info.json (público), para descobrir o motivo sem abrir o registro do robô
+      info.erros = { ...(info.erros || {}), [nome]: { em: new Date().toISOString(), motivo: erro.message.slice(0, 400) } };
     }
   }
   await writeFile(arquivo('data/app/audio/info.json'), JSON.stringify(info) + '\n', 'utf8');
