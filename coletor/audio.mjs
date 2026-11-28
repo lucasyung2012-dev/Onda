@@ -79,14 +79,25 @@ function materialTema(t) {
   ].filter(Boolean).join('\n');
 }
 
+/** O destaque do caderno do dia (rodízio; coletor/destaque-caderno.mjs). */
+function materialCaderno(c) {
+  return [
+    `Caderno: ${c.nomeCaderno}`, `Título: ${c.titulo}`, `Em uma frase: ${c.emUmaFrase}`,
+    `O que aconteceu: ${c.oQueAconteceu}`, c.porQueImporta && `Por que importa: ${c.porQueImporta}`,
+    c.pontos?.length && `Pontos: ${c.pontos.join(' | ')}`, c.chegaEmVoce?.texto && `Para você: ${c.chegaEmVoce.texto}`,
+  ].filter(Boolean).join('\n');
+}
+
 async function escreverRoteiro(tipo, material) {
-  const tamanho = tipo === 'destaque' ? '350 a 450 palavras (uns 3 minutos)' : '550 a 700 palavras (uns 5 minutos)';
-  const abertura = tipo === 'destaque'
-    ? 'Comece com "Oi! Aqui é o Onda, e o destaque de hoje é…" e termine com uma frase curta de despedida.'
-    : 'Comece com "Oi! Aqui é o Onda, e o tema de hoje é…", conte como uma história (começo, meio e fim) e termine com a pergunta para pensar.';
+  const tamanho = tipo === 'tema' ? '550 a 700 palavras (uns 5 minutos)' : tipo === 'caderno' ? '250 a 350 palavras (uns 2 minutos)' : '350 a 450 palavras (uns 3 minutos)';
+  const abertura = {
+    destaque: 'Comece com "Oi! Aqui é o Onda. Na geopolítica de hoje…" e termine com uma frase curta de despedida.',
+    caderno: 'Comece com "Oi! Aqui é o Onda, e o destaque de hoje vem do caderno de…" (diga qual) e termine com uma frase curta de despedida.',
+    tema: 'Comece com "Oi! Aqui é o Onda, e o tema de hoje é…", conte como uma história (começo, meio e fim) e termine com a pergunta para pensar.',
+  }[tipo];
   const { resposta } = await perguntarIA({
     sistema: REGRAS,
-    usuario: `${material}\n\nEscreva o roteiro falado deste ${tipo === 'destaque' ? 'destaque do dia' : 'tema do dia (uma mini-aula)'}, com ${tamanho}. ${abertura}\nJSON: {"roteiro": "<o texto corrido, com parágrafos separados por \\n\\n>"}`,
+    usuario: `${material}\n\nEscreva o roteiro falado deste ${tipo === 'tema' ? 'tema do dia (uma mini-aula)' : 'destaque do dia'}, com ${tamanho}. ${abertura}\nJSON: {"roteiro": "<o texto corrido, com parágrafos separados por \\n\\n>"}`,
     maxTokens: 3500,
     validar: (r) => {
       if (typeof r.roteiro !== 'string' || r.roteiro.split(/\s+/).length < 120) throw new Error('roteiro curto demais');
@@ -119,6 +130,7 @@ async function principal() {
   const pedidos = [
     ['destaque', await maisRecente('data/analises'), (a) => a?.status === 'ok' && a.destaque, materialDestaque, (a) => a.destaque.titulo],
     ['tema', await maisRecente('data/temas'), (t) => t?.status === 'ok' && t.titulo, materialTema, (t) => t.titulo],
+    ['caderno', await maisRecente('data/cadernos'), (c) => c?.status === 'ok' && c.titulo, materialCaderno, (c) => c.titulo],
   ];
   let primeiro = true;
   for (const [nome, obj, valido, material, titulo] of pedidos) {

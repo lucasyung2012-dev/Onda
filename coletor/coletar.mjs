@@ -117,7 +117,7 @@ function escolherDestaque(fatos, porId) {
 
 // As abas do jornal além da geopolítica. Cada uma vira um arquivo pequeno
 // (data/app/area-<id>.json), que o app só baixa quando você abre a aba.
-const AREAS = ['economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude', 'games', 'cinema'];
+const AREAS = ['brasil', 'economia', 'esporte', 'ciencia', 'tecnologia', 'saude', 'educacao', 'musica', 'cultura', 'games', 'cinema'];
 const FATOS_POR_AREA = 40;
 const MATERIAS_POR_FATO_AREA = 6;
 

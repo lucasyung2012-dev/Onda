@@ -60,7 +60,7 @@ async function noIdioma(base) {
 
 async function carregar() {
   const opcional = (c) => lerJson(c).catch(() => null); // sem esses, o app funciona mesmo assim
-  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas] = await Promise.all([
+  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas, destaqueCaderno] = await Promise.all([
     lerJson('data/app/hoje.json'),
     noIdioma('analise'),
     noIdioma('tema'),
@@ -69,6 +69,7 @@ async function carregar() {
     opcional('data/fontes.json'),
     opcional('data/relatorio-coleta.json'),
     opcional('data/app/capas.json'), // manchetes de cada caderno (primeira página)
+    opcional('data/app/destaque-caderno.json'), // destaque do dia (caderno do rodízio)
   ]);
   // Domínio de cada fonte (para mostrar o logotipo dela no Explorar)
   dados.dominios = {};
@@ -77,7 +78,7 @@ async function carregar() {
     if (partes.length > 2 && ['www', 'rss', 'feeds', 'feed', 'moxie', 'english', 'en'].includes(partes[0])) partes.shift();
     dados.dominios[f.nome] = partes.join('.');
   }
-  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, areas: {} }); // as abas do jornal baixam de novo quando abrir
+  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, areas: {} }); // as abas do jornal baixam de novo quando abrir
 }
 
 /** Trocou o idioma: busca de novo a análise e o tema na língua escolhida. */
@@ -144,7 +145,7 @@ function rotaAtual() {
 function abaDaTela(tela) {
   if (['analise', 'edicoes', 'edicao', 'indicadores'].includes(tela)) return 'hoje';
   if (tela === 'tema') return 'temas';
-  if (tela === 'area') return 'hoje';
+  if (['area', 'destaque', 'explorar'].includes(tela)) return 'hoje';
   if (tela === 'analise-minha' || tela === 'semana') return 'meu';
   return ['hoje', 'temas', 'explorar', 'meu'].includes(tela) ? tela : 'hoje';
 }
@@ -186,7 +187,8 @@ function htmlDaRota({ tela, partes }) {
       }
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
-    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, tema: estado.tema, indicadoresHtml: telas.resumoIndicadores(estado.indicadores), edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
+    case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
 
@@ -852,6 +854,9 @@ async function ouvirTipo(tipo) {
   } else if (tipo === 'aula') {
     const pronto = await audioPronto('tema', estado.temaAberto);
     if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('aula', estado.temaAberto), estado.temaAberto?.titulo);
+  } else if (tipo === 'caderno') {
+    const pronto = await audioPronto('caderno', estado.destaqueCaderno);
+    if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('caderno', estado.destaqueCaderno), estado.destaqueCaderno?.titulo);
   } else if (tipo === 'fato') {
     const fato = acharFato(folha.dataset.fato);
     ouvir(telas.textoParaOuvir('fato', fato), fato?.titulo, { lingua: fato?.materias?.[0]?.idioma === 'en' ? 'en' : '' });

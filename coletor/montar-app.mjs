@@ -58,6 +58,10 @@ export async function montarApp() {
     }
   }
 
+  // O destaque do caderno do dia (rodízio; ver coletor/destaque-caderno.mjs)
+  const caderno = await maisRecente('data/cadernos');
+  if (caderno) saida['destaque-caderno.json'] = ultimaVersao(caderno);
+
   // Erro do robô do destaque (se o de hoje falhou), para a Saúde do Onda.
   const situacao = await lerJson('data/app/situacao.json', {});
   const a = saida['analise.json'];

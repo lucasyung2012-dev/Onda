@@ -1866,3 +1866,141 @@ body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
   .primeira-grade { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; align-items: start; }
   .primeira-grade > div > .secao:first-child { margin-top: 16px; }
 }
+
+/* =============================================================
+   Primeira página com cara de mar e jornal (29/11).
+   Cores do mar: azul profundo, turquesa e espuma; a areia é o fundo.
+   ============================================================= */
+:root {
+  --mar: #0B4F6C;
+  --mar-claro: #1F8A9E;
+  --espuma: #E6F4F1;
+  --i-jornal: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 5h13v13a2 2 0 0 0 2 2H6a2 2 0 0 1-2-2z'/%3E%3Cpath d='M17 9h3v9a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4'/%3E%3C/svg%3E");
+}
+:root[data-tema="escuro"], :root:not([data-tema]) { --espuma: rgba(69, 208, 196, 0.10); }
+.i-jornal { --icone: var(--i-jornal); }
+
+/* A onda desenhada */
+.onda-linha, .onda-divisor { display: block; width: 100%; fill: none; stroke: var(--acento); stroke-width: 2.5; stroke-linecap: round; }
+.onda-linha { height: 18px; margin: 2px 0 4px; }
+.onda-divisor { height: 22px; margin: 30px 0 0; opacity: 0.35; }
+
+/* Cabeçalho do jornal */
+.cabecalho-jornal { text-align: center; padding: 4px 0 14px; border-bottom: 0; }
+.cabecalho-linha { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-3); border-bottom: 1px solid var(--divisor, var(--borda)); }
+.cabecalho-linha:last-child { border-bottom: 0; border-top: 1px solid var(--divisor, var(--borda)); margin-top: 8px; }
+.cabecalho-jornal h1 { font-family: var(--fonte-titulo); font-size: 68px; line-height: 0.95; letter-spacing: -2px; margin: 10px 0 0; color: var(--texto); }
+.cabecalho-lema { font-family: var(--fonte-titulo); font-style: italic; font-size: 17px; color: var(--texto-2); }
+
+/* Destaque do dia ("farol") */
+.farol { margin-top: 18px; display: grid; gap: 10px; }
+.farol-rotulo { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-2); }
+.farol-rotulo .rotulo-caderno { margin: 0; }
+.farol-capa { min-height: 400px; background: linear-gradient(160deg, var(--cor, var(--mar)), #062436 85%); }
+.farol-capa > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.5s ease; }
+.farol-capa > img.carregou { opacity: 1; }
+.farol-capa .credito { position: absolute; top: 10px; right: 10px; z-index: 4; font-size: 10.5px; color: #fff; background: rgba(0, 0, 0, 0.5); padding: 1px 7px; border-radius: 6px; }
+.farol-capa h2 { font-size: 30px; }
+.farol-sem-foto { position: absolute; inset: 0; display: grid; place-items: center; }
+.farol-sem-foto .icone-parte { width: 96px; height: 96px; opacity: 0.4; }
+.galeria-mini { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.galeria-mini a { display: block; height: 76px; border-radius: var(--raio-p); overflow: hidden; background: var(--superficie-2); }
+.galeria-mini img { width: 100%; height: 100%; object-fit: cover; }
+.farol-pontos { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.farol-pontos li { position: relative; padding: 10px 12px 10px 38px; border-radius: var(--raio-p); background: var(--superficie); box-shadow: var(--sombra-cartao, none); font-size: 15px; line-height: 1.45; }
+.farol-pontos li::before { content: ""; position: absolute; left: 14px; top: 17px; width: 10px; height: 10px; border-radius: 50%; background: var(--cor, var(--acento)); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cor, var(--acento)) 20%, transparent); }
+
+/* Geopolítica do dia */
+.geo-do-dia { display: grid; grid-template-columns: 120px 1fr; gap: 14px; padding: 12px; border-radius: var(--raio); background: var(--superficie); box-shadow: var(--sombra-cartao, none); text-decoration: none; color: var(--texto); border-left: 5px solid var(--cor); }
+.geo-do-dia .imagem { width: 120px; height: 120px; border-radius: var(--raio-p); }
+.geo-do-dia div { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.geo-do-dia .rotulo-caderno { justify-self: start; }
+.geo-do-dia h3 { font-family: var(--fonte-titulo); font-size: 19px; font-weight: 600; line-height: 1.22; }
+.geo-do-dia p { font-size: 14px; line-height: 1.4; color: var(--texto-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* O dia em 5 linhas */
+.dia-em-5 { list-style: none; margin: 0; padding: 4px 14px; counter-reset: linha; border-radius: var(--raio); background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.dia-em-5 li { counter-increment: linha; }
+.dia-em-5 li:last-child > * { border-bottom: 0; }
+
+/* Cadernos: "ilhas" coloridas, todas à vista (sem barra que desliza) */
+.grade-cadernos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ilha-caderno { position: relative; display: grid; gap: 8px; align-content: start; min-height: 132px; padding: 12px; border-radius: var(--raio); text-decoration: none; color: #fff; overflow: hidden;
+  background: linear-gradient(155deg, var(--cor), color-mix(in srgb, var(--cor) 55%, #04202E)); box-shadow: 0 8px 20px color-mix(in srgb, var(--cor) 28%, transparent); }
+.ilha-caderno::after { content: ""; position: absolute; left: -10%; right: -10%; bottom: -14px; height: 34px; border-radius: 50%; background: rgba(255, 255, 255, 0.10); }
+.ilha-topo { display: flex; align-items: center; gap: 8px; }
+.ilha-topo .icone-parte { width: 30px; height: 30px; background: rgba(255, 255, 255, 0.18); }
+.ilha-topo strong { font-family: var(--fonte-titulo); font-size: 17px; line-height: 1.1; }
+.ilha-manchete { font-size: 13.5px; line-height: 1.35; color: rgba(255, 255, 255, 0.92); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ilha-caderno small { position: relative; z-index: 1; margin-top: auto; font-size: 11.5px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: rgba(255, 255, 255, 0.8); }
+.grade-cadernos.pequena { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+.grade-cadernos.pequena .ilha-caderno { min-height: 0; padding: 10px; }
+.grade-cadernos.pequena .ilha-caderno::after { display: none; }
+.grade-cadernos.pequena .ilha-topo { flex-direction: column; align-items: flex-start; gap: 6px; }
+.grade-cadernos.pequena .ilha-topo strong { font-size: 13.5px; }
+.ilha-caderno.atual { outline: 3px solid var(--texto); outline-offset: 2px; }
+
+/* O mundo em números, grande */
+.numeros-grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.numero-mar { position: relative; display: grid; gap: 4px; padding: 14px 14px 10px; border-radius: var(--raio); background: var(--superficie); box-shadow: var(--sombra-cartao, none); text-decoration: none; color: var(--texto); overflow: hidden; }
+.numero-mar::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--borda-forte); }
+.numero-mar.sobe::before { background: var(--alerta); }
+.numero-mar.desce::before { background: var(--acento); }
+.numero-mar .nome { font-size: 13px; font-weight: 700; color: var(--texto-2); }
+.numero-mar strong { font-family: var(--fonte-titulo); font-size: 30px; line-height: 1.05; letter-spacing: -0.5px; }
+.numero-mar .mare { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.numero-mar .mare small { font-size: 11.5px; color: var(--texto-3); }
+.numero-mar svg { width: 100%; height: 40px; margin-top: 2px; }
+
+/* Tema do dia em destaque */
+.tema-capa-grande { position: relative; display: grid; min-height: 240px; border-radius: calc(var(--raio) + 4px); overflow: hidden; text-decoration: none; color: #fff; background: linear-gradient(150deg, #5B4BC4, #0A2C47 80%); box-shadow: 0 16px 40px rgba(0, 0, 0, 0.2); }
+.tema-capa-grande > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.45; }
+.tema-capa-grande::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to top, rgba(4, 16, 30, 0.92), rgba(4, 16, 30, 0.1) 75%); }
+.tema-capa-grande > div { position: relative; z-index: 1; align-self: end; display: grid; gap: 8px; justify-items: start; padding: 18px; }
+.tema-capa-grande h3 { font-family: var(--fonte-titulo); font-size: 26px; line-height: 1.15; }
+.tema-capa-grande p { font-size: 15px; line-height: 1.4; color: rgba(255, 255, 255, 0.88); }
+.tema-capa-grande .botao { background: rgba(255, 255, 255, 0.18); border: 0; color: #fff; }
+
+/* Cabeçalho dos cadernos: voltar e trocar de caderno */
+.troca-caderno { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.volta-primeira { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: var(--texto-2); text-decoration: none; }
+.volta-primeira .icone { width: 16px; height: 16px; }
+.menu-cadernos { flex-basis: 100%; }
+.menu-cadernos summary { list-style: none; display: inline-flex; align-items: center; gap: 6px; float: right; margin-top: -30px; padding: 6px 12px; border-radius: 999px; font-size: 13.5px; font-weight: 700; cursor: pointer; background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.menu-cadernos summary::-webkit-details-marker { display: none; }
+.menu-cadernos summary .icone { width: 14px; height: 14px; transform: rotate(90deg); transition: transform 0.2s ease; }
+.menu-cadernos[open] summary .icone { transform: rotate(-90deg); }
+.menu-cadernos .grade-cadernos { clear: both; }
+
+/* Página do destaque do caderno */
+.destaque-caderno .analise-capa { background: linear-gradient(160deg, var(--cor), #062436 85%); }
+.destaque-caderno .foto-cheia { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.galeria { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 14px calc(-1 * var(--margem)) 0; padding: 0 var(--margem) 4px; scroll-snap-type: x mandatory; }
+.galeria::-webkit-scrollbar { display: none; }
+.galeria figure { flex: none; width: 78%; max-width: 340px; margin: 0; scroll-snap-align: start; }
+.galeria img { width: 100%; height: 200px; object-fit: cover; border-radius: var(--raio); background: var(--superficie-2); }
+.galeria figcaption { font-size: 11.5px; color: var(--texto-3); margin-top: 4px; }
+
+/* Barra de baixo em forma de onda: só Jornal, Temas e Meu Onda */
+.abas-onda { grid-template-columns: repeat(3, 1fr); border-top: 0; background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.abas-onda::before {
+  content: ""; position: absolute; inset: -14px 0 0 0; z-index: -1;
+  background: color-mix(in srgb, var(--superficie) 94%, transparent);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'%3E%3Cpath d='M0 14 C 50 0, 100 0, 150 10 S 250 24, 300 12 S 380 2, 400 10 L 400 80 L 0 80 Z'/%3E%3C/svg%3E") top / 100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 80' preserveAspectRatio='none'%3E%3Cpath d='M0 14 C 50 0, 100 0, 150 10 S 250 24, 300 12 S 380 2, 400 10 L 400 80 L 0 80 Z'/%3E%3C/svg%3E") top / 100% 100% no-repeat;
+  filter: drop-shadow(0 -4px 10px rgba(0, 0, 0, 0.08));
+}
+.abas-onda a::after { display: none; }
+.abas-onda a[aria-current="page"] .icone { background: var(--acento); }
+.abas-onda a[aria-current="page"]::before { content: ""; position: absolute; top: 8px; width: 46px; height: 32px; border-radius: 16px; background: var(--acento-fundo); z-index: -1; }
+
+@media (min-width: 900px) {
+  .abas-onda { grid-template-columns: 1fr; }
+  .abas-onda::before { inset: 0; -webkit-mask: none; mask: none; border-right: 1px solid var(--divisor, var(--borda)); }
+  .grade-cadernos { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .grade-cadernos.pequena { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .numeros-grade { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .cabecalho-jornal h1 { font-size: 92px; }
+  .tema-capa-grande { min-height: 300px; }
+  .tema-capa-grande h3 { font-size: 32px; }
+}
