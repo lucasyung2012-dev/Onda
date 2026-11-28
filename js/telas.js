@@ -773,6 +773,17 @@ function tamanhoDaAula(tema) {
   return { partes, minutos: Math.max(2, Math.round(palavras / 200)) };
 }
 
+/** Agrupa os temas por caixinha; a caixinha com o tema mais recente vem primeiro. */
+function caixinhas(temas) {
+  const grupos = new Map();
+  for (const x of temas) {
+    const c = CAIXAS[x.caixa] ? x.caixa : 'outros';
+    if (!grupos.has(c)) grupos.set(c, []);
+    grupos.get(c).push(x);
+  }
+  return [...grupos.entries()];
+}
+
 export function telaTemas(tema, indice, filaHtml = '') {
   const en = emIngles();
   const temHoje = tema?.status === 'ok';
@@ -784,6 +795,7 @@ export function telaTemas(tema, indice, filaHtml = '') {
       <a class="tema-do-dia tema-capa" href="#tema/${esc(tema.dataReferencia)}">
         ${tema.imagem?.url ? `<img class="tema-capa-img" src="${esc(tema.imagem.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : ''}
         <div class="tema-capa-texto">
+          ${(() => { const c = tema.caixa || (indice?.temas || []).find((x) => x.data === tema.dataReferencia)?.caixa; return c ? chipCaixa(c) : ''; })()}
           <p class="rotulo">${t('Tema do dia')} · ${esc(dataCurta(tema.dataReferencia))}${tema.sugeridoPorVoce ? ` · ${en ? 'your suggestion' : 'sugerido por você'}` : ''}</p>
           <h2>${esc(tema.titulo)}</h2>
           <p class="tema-pergunta">${esc(tema.pergunta)}</p>
@@ -814,11 +826,15 @@ export function telaTemas(tema, indice, filaHtml = '') {
       <div class="secao">
         <div class="secao-cabeca"><h2>${t('Temas anteriores')}</h2><span>${anteriores.length}</span></div>
         ${anteriores.length
-          ? `<div class="grade-temas cascata">${anteriores.map((x, i) => `
-              <a class="cartao-tema" href="#tema/${esc(x.data)}" style="--i:${Math.min(i, 10)};--cor:${cor(x.titulo)}">
-                <div class="cartao-tema-img">${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${esc(x.titulo.slice(0, 1))}</span></div>
-                <div class="cartao-tema-texto"><small>${esc(dataCurta(x.data))}</small><strong>${esc(x.titulo)}</strong></div>
-              </a>`).join('')}</div>`
+          ? caixinhas(anteriores).map(([c, lista]) => `
+            <div class="caixinha" style="--cor:${caixaDe(c)[3]}">
+              <div class="caixinha-cabeca">${iconeParte(caixaDe(c)[2], caixaDe(c)[3])}<h3>${esc(nomeCaixa(c))}</h3><span>${lista.length}</span></div>
+              <div class="carrossel caixinha-temas">${lista.map((x, i) => `
+                <a class="cartao-tema" href="#tema/${esc(x.data)}" style="--i:${Math.min(i, 10)};--cor:${cor(x.titulo)}">
+                  <div class="cartao-tema-img">${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span>${esc(x.titulo.slice(0, 1))}</span></div>
+                  <div class="cartao-tema-texto"><small>${esc(dataCurta(x.data))}</small><strong>${esc(x.titulo)}</strong></div>
+                </a>`).join('')}</div>
+            </div>`).join('')
           : `<p class="vazio">${t('Os temas vão se acumulando aqui, um por dia.')}</p>`}
       </div>
     </div>`;
@@ -829,7 +845,204 @@ function curto(texto, max = 28) {
   return texto.length > max ? `${texto.slice(0, max - 1).trim()}…` : texto;
 }
 
-/** Tela do tema: mini-aula (formato 2) ou explicação antiga. */
+// ---------- Caixinhas dos temas (a área de cada um) ----------
+// A mesma lista mora no robô (coletor/tema.mjs). [nome, nome em inglês, ícone, cor]
+export const CAIXAS = {
+  geopolitica: ['Geopolítica', 'Geopolitics', 'mapa', '#13628A'],
+  brasil: ['Brasil', 'Brazil', 'pessoa', '#1F9D55'],
+  historia: ['História', 'History', 'ampulheta', '#B7791F'],
+  economia: ['Economia', 'Economy', 'balanca', '#5B4BC4'],
+  ciencia: ['Ciência', 'Science', 'lampada', '#1FA594'],
+  tecnologia: ['Tecnologia', 'Technology', 'engrenagem', '#4F86C6'],
+  saude: ['Saúde', 'Health', 'check', '#C2557A'],
+  cultura: ['Cultura', 'Culture', 'olho', '#D98B3A'],
+  esporte: ['Esporte', 'Sports', 'alvo', '#2E8B57'],
+  'meio-ambiente': ['Meio ambiente', 'Environment', 'corrente', '#5A8F29'],
+  outros: ['Outros', 'Other', 'livro', '#6B7F92'],
+};
+const caixaDe = (c) => CAIXAS[c] || CAIXAS.outros;
+const nomeCaixa = (c) => caixaDe(c)[emIngles() ? 1 : 0];
+const chipCaixa = (c) => `<span class="chip-caixa" style="--cor:${caixaDe(c)[3]}">${iconeParte(caixaDe(c)[2], caixaDe(c)[3])}${esc(nomeCaixa(c))}</span>`;
+
+/** Dias seguidos em que alguma aula foi lida até o fim (contando hoje). */
+export function diasSeguidos(lidas = []) {
+  const dias = new Set(lidas);
+  const d = new Date();
+  const fmt = (x) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(x);
+  let n = 0;
+  while (dias.has(fmt(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+/**
+ * A aula em CARTÕES (como stories): uma ideia por cartão, com barra de
+ * progresso, palpite no começo, jogo de verdade ou mito, teste e uma tela
+ * de "aula concluída". Monta tudo a partir dos dados que a aula já tem,
+ * então funciona também com os temas antigos. O texto completo continua
+ * nas gavetas "Ler mais" e no modo texto (#tema/DATA/texto).
+ */
+export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
+  if (!tema?.titulo) return `<div class="tela"><p class="vazio">Tema não encontrado.</p></div>`;
+  if (tema.formato !== 2) return telaTemaV1(tema);
+  const en = emIngles();
+  const paragrafos = (texto) => (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
+  const lerMais = (texto) => (texto ? gaveta(en ? 'Read more' : 'Ler mais', `<div class="texto-longo">${paragrafos(texto)}</div>`) : '');
+  const caixa = tema.caixa || temasAnteriores.find((x) => x.data === tema.dataReferencia)?.caixa;
+  const cartoes = [];
+  const cartao = (rotulo, icone, cor, corpo, classe = '') => cartoes.push({ rotulo, icone, cor, corpo, classe });
+  const quiz = (q, qi, rotulo = '') => `
+    <div class="quiz" data-quiz="${qi}">
+      <p class="quiz-pergunta">${rotulo}${esc(q.pergunta)}</p>
+      ${q.opcoes.map((o, oi) => `<button type="button" class="quiz-opcao" data-resposta="${oi}" data-correta="${q.correta}">${esc(o)}</button>`).join('')}
+      <p class="quiz-explicacao" hidden>${esc(q.explicacao || '')}</p>
+    </div>`;
+
+  // 2. Palpite antes de começar
+  if (tema.palpite) cartao(en ? 'Take a guess first' : 'Antes de começar, um palpite', 'pergunta', '#B49CF2', quiz(tema.palpite, 'palpite'));
+
+  // 3. Em uma frase + para começar
+  cartao(en ? 'In one sentence' : 'Em uma frase', 'livro', '#8A7FD1', `
+    <p class="aula-frase">${esc(tema.emUmaFrase)}</p>
+    ${tema.paraComecar ? `<p class="aula-ideia">${esc(tema.paraComecarIdeia || primeiraFrase(tema.paraComecar))}</p>${lerMais(tema.paraComecar)}` : ''}`);
+
+  // 4. Fatos rápidos + holograma
+  if (tema.fatosRapidos?.length || tema.holograma) {
+    cartao(en ? 'Quick facts' : 'Fatos rápidos', 'mapa', 'var(--acento)', `${fatosRapidos(tema.fatosRapidos || [])}${holograma(tema.holograma)}`);
+  }
+
+  // 5. Palavras-chave: peças que viram ao tocar
+  if (tema.glossario?.length) {
+    cartao(en ? 'Key words' : 'Palavras-chave', 'lampada', '#F2A65A', `
+      <p class="subtitulo">${en ? 'Tap each one to flip it.' : 'Toque em cada uma para virar.'}</p>
+      <div class="pecas">${tema.glossario.map((g) => `
+        <button type="button" class="peca" data-virar><span class="frente">${esc(g.termo)}</span><span class="verso">${esc(g.definicao)}</span></button>`).join('')}</div>`);
+  }
+
+  // 6. A história: linha do tempo de tocar
+  if (tema.historia) {
+    const marcos = tema.linhaDoTempo || [];
+    cartao(en ? 'How we got here' : 'Como chegamos aqui', 'ampulheta', '#E9B949', `
+      <p class="aula-ideia">${esc(tema.historiaIdeia || primeiraFrase(tema.historia))}</p>
+      ${marcos.length ? `
+        <div class="regua" role="tablist">${marcos.map((l, i) => `<button type="button" class="ano${i === 0 ? ' ativo' : ''}" data-marco="${i}">${esc(l.quando)}</button>`).join('')}</div>
+        <div class="marcos">${marcos.map((l, i) => `<div class="marco-painel"${i ? ' hidden' : ''} data-painel="${i}"><strong>${esc(l.quando)}</strong><p>${esc(l.oQue)}</p>${marcaFora(l.checagem)}${l.fonte ? `<small>${esc(l.fonte)}</small>` : ''}</div>`).join('')}</div>` : ''}
+      ${lerMais(tema.historia)}`);
+  }
+
+  // 7. Os números, em tamanho gigante
+  if (tema.numeros?.length) {
+    const [primeiro, ...outros] = tema.numeros;
+    const caixaNumero = (n, grande) => `<div class="numero-aula${grande ? ' grande' : ''}"><strong>${esc(n.valor)}</strong><p>${esc(n.significado)}</p>${marcaFora(n.checagem)}${n.fonte ? `<small>${esc(n.fonte)}</small>` : ''}</div>`;
+    cartao(en ? 'In numbers' : 'Em números', 'grupo', '#4F86C6', `${caixaNumero(primeiro, true)}${outros.length ? `<div class="numeros-aula">${outros.map((n) => caixaNumero(n)).join('')}</div>` : ''}`);
+  }
+
+  // 8. Como funciona
+  if (tema.comoFunciona) {
+    cartao(en ? 'How it works' : 'Como funciona', 'engrenagem', '#4F86C6', `<p class="aula-ideia">${esc(tema.comoFuncionaIdeia || primeiraFrase(tema.comoFunciona))}</p>${lerMais(tema.comoFunciona)}`);
+  }
+
+  // 9. Quem é quem
+  if (tema.atores?.length) {
+    cartao(en ? 'Who is who' : 'Quem é quem', 'grupo', '#C2557A', `<div class="personagens">${tema.atores.map((a) => `
+      <details class="personagem"><summary><span class="inicial">${esc([...a.nome][0] || '?')}</span><span><strong>${esc(a.nome)}</strong><small>${esc(a.quer)}</small></span></summary>${a.porque ? `<p>${esc(a.porque)}</p>` : ''}</details>`).join('')}</div>`);
+  }
+
+  // 10. As vertentes
+  if (tema.vertentes?.length) {
+    cartao(en ? 'Ways of seeing it' : 'As formas de ver', 'balanca', '#45D0C4', `
+      <p class="subtitulo">${en ? `${tema.vertentes.length} views, without taking sides. Swipe them; you decide.` : `${tema.vertentes.length} visões, sem dar razão a nenhuma. Deslize; quem decide é você.`}</p>
+      <div class="vertentes">${tema.vertentes.map((v, i) => `
+        <article class="vertente"><p class="rotulo">${en ? 'View' : 'Visão'} ${i + 1}/${tema.vertentes.length}</p><h3>${esc(v.nome)}</h3><p class="vertente-pensa">${esc(v.pensa)}</p>
+          ${v.quemDefende ? `<p><span class="rotulo acento">${en ? 'Who holds it' : 'Quem defende'}</span> ${esc(v.quemDefende)}</p>` : ''}
+          ${v.criticas ? `<p class="vertente-critica"><span class="rotulo">${en ? 'Weak point' : 'Ponto fraco'}</span> ${esc(v.criticas)}</p>` : ''}</article>`).join('')}</div>
+      ${tema.ondeBrigam ? `<p class="aula-ideia" style="margin-top:12px"><span class="rotulo ouro">${en ? 'The core of the debate' : 'O centro da briga'}</span><br>${esc(tema.ondeBrigam)}</p>` : ''}`);
+  }
+
+  // 11. Verdade ou mito: as curiosidades (verdade) misturadas com os mitos
+  const afirmacoes = [
+    ...(tema.voceSabia || []).map((v) => ({ texto: v, certo: 'verdade', explica: '' })),
+    ...(tema.mitos || []).map((m) => ({ texto: m.mito, certo: 'mito', explica: m.verdade })),
+  ].sort((a, b) => (a.texto.length % 3) - (b.texto.length % 3)); // mistura sempre do mesmo jeito
+  if (afirmacoes.length) {
+    cartao(en ? 'True or myth?' : 'Verdade ou mito?', 'check', '#5DBB73', afirmacoes.map((a) => `
+      <div class="vm" data-certo="${a.certo}">
+        <p class="vm-frase">“${esc(a.texto)}”</p>
+        <div class="vm-botoes"><button type="button" data-vm="verdade">${en ? 'True' : 'Verdade'}</button><button type="button" data-vm="mito">${en ? 'Myth' : 'Mito'}</button></div>
+        <p class="vm-resposta" hidden>${a.certo === 'verdade' ? (en ? 'True.' : 'Verdade.') : (en ? 'Myth.' : 'Mito.')} ${esc(a.explica)}</p>
+      </div>`).join(''));
+  }
+
+  // 12. E hoje? + como chega em você
+  if (tema.eHoje || tema.cadeia?.length) {
+    cartao(en ? 'And you?' : 'E você com isso?', 'pessoa', '#E9B949', `
+      ${tema.eHoje ? `<p class="aula-ideia">${esc(primeiraFrase(tema.eHoje))}</p>${lerMais(tema.eHoje)}` : ''}
+      ${tema.cadeia?.length ? `<div class="passos-aula">${tema.cadeia.map((c) => `<span>${esc(c.passo)}</span>`).join('')}</div>` : ''}
+      ${tema.chegaEmVoce?.texto ? `<div class="uma-frase"><p class="rotulo ouro">${esc(IMPACTO[tema.chegaEmVoce.tipo] || (en ? 'For you' : 'Para você'))}</p><p>${esc(tema.chegaEmVoce.texto)}</p></div>` : ''}`);
+  }
+
+  // 13. Teste
+  if (tema.teste?.length) cartao(en ? 'Quick quiz' : 'Teste rápido', 'pergunta', '#B49CF2', tema.teste.map((q, qi) => quiz(q, qi, `${qi + 1}. `)).join(''));
+
+  // 14. Aula concluída
+  const pontos = tema.pontos?.length ? tema.pontos : [tema.emUmaFrase, tema.historiaIdeia, tema.comoFuncionaIdeia].filter(Boolean);
+  const ligacoes = (tema.ligacoes || []).filter((l) => l && typeof l === 'object' && l.data)
+    .map((l) => ({ ...l, ant: temasAnteriores.find((x) => x.data === l.data) })).filter((l) => l.ant);
+  const seguidos = diasSeguidos(lidas);
+  const nFontes = (tema.fontes || []).length;
+  cartao('', 'check', 'var(--sucesso)', `
+    <div class="concluida">
+      <span class="concluida-selo" aria-hidden="true">✓</span>
+      <h2>${en ? 'Lesson complete' : 'Aula concluída'}</h2>
+      <p class="subtitulo" data-seguidos>${seguidos > 1 ? (en ? `${seguidos} days in a row` : `${seguidos} dias seguidos`) : (en ? 'Come back tomorrow to start a streak' : 'Volte amanhã para começar uma sequência')}</p>
+    </div>
+    ${pontos.length ? `<p class="rotulo">${en ? 'Remember' : 'Para lembrar'}</p><ol class="pontos">${pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
+    ${tema.paraPensar ? `<div class="uma-frase"><p class="rotulo ouro">${t('Para pensar')}</p><p>${esc(tema.paraPensar)}</p></div>` : ''}
+    ${ligacoes.length ? `<p class="rotulo" style="margin-top:16px">${en ? 'Related topics' : 'Temas ligados'}</p>${ligacoes.map((l) => `
+      <a class="ligacao" href="#tema/${esc(l.data)}"><strong>${esc(l.ant.titulo)}</strong><small>${esc(l.porque)}</small></a>`).join('')}` : ''}
+    ${seloChecagem(null, tema.revisao, { tema: true })}
+    ${gaveta(en ? `See the ${nFontes} sources` : `Ver as ${nFontes} fontes`, `<ul class="fontes-usadas">${(tema.fontes || []).map((f, i) => `
+      <li><a class="fonte-usada" href="${esc(f.link)}" target="_blank" rel="noopener noreferrer"><span class="idx">${i + 1}</span><div><strong>${esc(f.fonte)}</strong><p>${esc(f.titulo)}</p></div><span class="icone i-externo" aria-hidden="true"></span></a></li>`).join('')}</ul>`)}
+    <a class="botao largo" href="#tema/${esc(tema.dataReferencia)}/texto" style="margin-top:14px">${en ? 'Read it all as text' : 'Ler tudo como texto'}</a>`, 'fim');
+
+  const minutos = Math.max(2, Math.round(cartoes.length * 0.5));
+  const total = cartoes.length + 1; // + a capa
+  const capa = `
+    <section class="cartao-aula capa-aula atual" data-cartao="0">
+      ${tema.imagem ? `<img class="aula-imagem" src="${esc(tema.imagem.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : ''}
+      <div class="capa-aula-texto">
+        ${caixa ? chipCaixa(caixa) : ''}
+        <p class="rotulo">${t('Tema do dia')} · ${esc(dataCurta(tema.dataReferencia))}${tema.sugeridoPorVoce ? ` · ${en ? 'your suggestion' : 'sugerido por você'}` : ''}</p>
+        <h1>${esc(tema.titulo)}</h1>
+        <p class="capa-aula-pergunta">${esc(tema.pergunta)}</p>
+        <p class="aula-duracao">${en ? `${total} cards · ${minutos} min` : `${total} cartões · ${minutos} min`}</p>
+        <button type="button" class="botao principal" data-aula-ir="1">${en ? 'Start' : 'Começar'} <span class="icone i-seta" aria-hidden="true"></span></button>
+      </div>
+      ${tema.imagem ? `<a class="credito" href="${esc(tema.imagem.link)}" target="_blank" rel="noopener noreferrer">${en ? 'Image' : 'Imagem'}: ${esc(tema.imagem.credito)}</a>` : ''}
+    </section>`;
+
+  return `
+    <div class="tela aula-cartoes" data-aula="${esc(tema.dataReferencia)}" data-total="${total}">
+      <div class="aula-barra">
+        <button class="botao-icone" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}" style="--icone:var(--i-voltar)"></button>
+        <div class="progresso-aula" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i${i === 0 ? ' class="feito"' : ''}></i>`).join('')}</div>
+        <a class="modo-texto" href="#tema/${esc(tema.dataReferencia)}/texto">${en ? 'Text' : 'Texto'}</a>
+      </div>
+      <div class="trilho-aula">
+        ${capa}
+        ${cartoes.map((c, i) => `
+          <section class="cartao-aula ${c.classe}" data-cartao="${i + 1}" style="--cor:${c.cor}">
+            ${c.rotulo ? `<div class="bloco-cabeca">${iconeParte(c.icone, c.cor)}<h2>${esc(c.rotulo)}</h2><span class="conta">${i + 2}/${total}</span></div>` : ''}
+            ${c.corpo}
+          </section>`).join('')}
+      </div>
+      <div class="aula-nav">
+        <button class="botao" type="button" data-aula-ir="-1" aria-label="${en ? 'Previous' : 'Anterior'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
+        <button class="botao principal" type="button" data-aula-ir="1">${en ? 'Next' : 'Próximo'} <span class="icone i-seta" aria-hidden="true"></span></button>
+      </div>
+    </div>`;
+}
+
+/** Tela do tema no modo texto (tudo numa página só): mini-aula (formato 2) ou explicação antiga. */
 export function telaTema(tema, temasAnteriores = []) {
   if (!tema?.titulo) return `<div class="tela"><p class="vazio">Tema não encontrado.</p></div>`;
   if (tema.formato !== 2) return telaTemaV1(tema);
@@ -926,10 +1139,13 @@ export function telaTema(tema, temasAnteriores = []) {
         <p class="quiz-explicacao" hidden>${esc(q.explicacao || '')}</p>
       </div>`).join(''));
   }
-  const ligacoes = (tema.ligacoes || []).map((titulo) => temasAnteriores.find((t) => t.titulo === titulo)).filter(Boolean);
+  // Ligações no formato novo ({ data, porque }). As antigas (só o título) ligavam o
+  // tema a todos os anteriores, sem relação (28/11), e por isso não aparecem mais.
+  const ligacoes = (tema.ligacoes || []).filter((l) => l && typeof l === 'object' && l.data)
+    .map((l) => ({ ...temasAnteriores.find((t) => t.data === l.data), porque: l.porque })).filter((l) => l.titulo);
   if (ligacoes.length) {
     bloco('Ligações com outros temas', `<div class="temas-lista">${ligacoes.map((t) => `
-      <a class="tema-item" href="#tema/${esc(t.data)}" style="text-decoration:none;color:inherit"><span><strong style="display:block;font-weight:600">${esc(t.titulo)}</strong><small style="white-space:normal">${esc(t.pergunta)}</small></span><small>${esc(dataCurta(t.data))}</small></a>`).join('')}</div>`);
+      <a class="tema-item" href="#tema/${esc(t.data)}" style="text-decoration:none;color:inherit"><span><strong style="display:block;font-weight:600">${esc(t.titulo)}</strong><small style="white-space:normal">${esc(t.porque || '')}</small></span><small>${esc(dataCurta(t.data))}</small></a>`).join('')}</div>`);
   }
   const nFontes = (tema.fontes || []).length;
   bloco('Para ir além: as fontes', gaveta(en ? `See the ${nFontes} sources` : `Ver as ${nFontes} fontes`, `<ul class="fontes-usadas">${(tema.fontes || []).map((f, i) => `

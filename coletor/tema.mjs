@@ -2,8 +2,11 @@
 // tema.mjs — O "Tema do dia": entender o mundo (versão 2, mini-aula).
 //
 // Não é uma notícia. É uma mini-aula sobre um assunto de fundo, de
-// qualquer época, que ajuda a entender a geopolítica e como ela chega
-// ao dia a dia no Brasil.
+// qualquer época e de qualquer área (geopolítica, Brasil, história,
+// economia, ciência, tecnologia, saúde, cultura, esporte, meio ambiente),
+// que ajuda a entender o mundo e como ele chega ao dia a dia no Brasil.
+// Cada tema vai para uma "caixinha" (a área), e o app agrupa os temas
+// anteriores por caixinha.
 //
 // Como funciona:
 //   1. ESCOLHA: a IA escolhe um assunto (sem repetir os anteriores) e diz
@@ -51,7 +54,15 @@ const dataBrasilia = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: FUSO, y
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 const inteiro = (i, max) => Number.isInteger(i) && i >= 0 && i < max;
 
-const REGRAS = `Você é o professor do Onda, um radar geopolítico pessoal de um estudante brasileiro de São Paulo, curioso, que quer ENTENDER O MUNDO e como ele chega ao dia a dia dele.
+// As caixinhas dos temas (a mesma lista fica em js/telas.js, com os nomes e as cores).
+const CAIXAS = ['geopolitica', 'brasil', 'historia', 'economia', 'ciencia', 'tecnologia', 'saude', 'cultura', 'esporte', 'meio-ambiente'];
+
+// Palavras que não contam para dizer se dois temas são ligados (aparecem em quase todos).
+const VAZIAS = new Set('geopolitica geopolitico global mundo mundial brasil brasileiro brasileira paises pais como funciona funcionamento estrutura papel influencia influenciam relacoes internacional internacionais politica politicas sobre entre quais qual nova novo hoje desafios impacto afetam estao esta remodelando especialmente poder cidadaos instituicoes estados vida economica atuacao cenario papel criada criado funcionam'.split(' '));
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const palavrasFortes = (texto) => new Set(semAcento(texto).split(/[^a-z0-9]+/).filter((p) => p.length >= 4 && !VAZIAS.has(p)));
+
+const REGRAS = `Você é o professor do Onda, o jornal pessoal de um estudante brasileiro de São Paulo, curioso, que quer ENTENDER O MUNDO (de geopolítica a ciência, economia, esporte e cultura) e como ele chega ao dia a dia dele.
 Regras: use SOMENTE as informações dos textos fornecidos; não invente fatos, números, datas, nomes ou citações. Separe fato de interpretação. Não exagere o impacto no Brasil.
 Números e palavras: escreva em português do Brasil. Cuidado com textos de Portugal: lá "mil milhões" = bilhão e "bilião" = TRILHÃO no Brasil; converta sempre (ex.: "12,2 biliões de euros" vira "12,2 trilhões de euros"). Grafia do Brasil ("diretamente", não "directamente").
 Estilo: português do Brasil, claro, envolvente, como um bom professor de cursinho; explique termos difíceis; use exemplos concretos dos textos. Responda apenas com JSON válido.`;
@@ -137,13 +148,16 @@ function material(artigos, palavras, { soIntro = false, limite = MATERIAL_POR_PA
 // ---------- 1. Escolher o assunto ----------
 
 async function escolherAssunto(anteriores, manchetes, evitar, sugestao = null) {
-  const usuario = `Escolha o "Tema do dia" do Onda: uma MINI-AULA para entender o mundo. Não é uma notícia: é a explicação de algo de qualquer época (história, economia, instituições, geografia, recursos, tecnologia, alianças, conflitos) que ajuda a entender a geopolítica e como ela chega ao dia a dia no Brasil.
-Foque em geopolítica e em como o mundo e a política funcionam: instituições, eleições, tribunais, alianças, conflitos, recursos, fronteiras, organizações internacionais. Varie as regiões e os assuntos de um dia para o outro. Prefira assuntos de fundo e duradouros (ex.: como funcionam as eleições nos EUA, o que faz o Supremo Tribunal Federal, como funciona a OTAN, a história do Oriente Médio). NÃO faça temas sobre investimentos ou mercado financeiro. NÃO transforme a notícia do dia no tema.${sugestao ? `
+  // As caixinhas dos últimos 7 temas, para variar a área de um dia para o outro
+  const recentes = anteriores.slice(0, 7).map((t) => t.caixa).filter(Boolean);
+  const usuario = `Escolha o "Tema do dia" do Onda: uma MINI-AULA para entender o mundo. Não é uma notícia: é a explicação de algo de qualquer época e de QUALQUER ÁREA, que ajuda a entender como o mundo funciona e, quando houver ligação de verdade, como isso chega ao dia a dia no Brasil.
+Áreas possíveis (a "caixa" do tema): geopolitica (alianças, conflitos, organizações internacionais), brasil (instituições, política e sociedade brasileiras), historia, economia, ciencia, tecnologia, saude, cultura (artes, música, cinema, costumes), esporte (história e funcionamento de esportes, competições, clubes) e meio-ambiente.
+Varie a área de um dia para o outro${recentes.length ? ` (os últimos temas foram de: ${recentes.join(', ')}; prefira uma área diferente dessas)` : ''}. Prefira assuntos de fundo e duradouros (ex.: como funciona a Copa do Mundo, como as vacinas funcionam, a história do samba, como funciona a OTAN, o que faz o Supremo Tribunal Federal). Não dê dicas de investimento. NÃO transforme a notícia do dia no tema. Não force a palavra "geopolítica" no título: o título é o nome do assunto.${sugestao ? `
 
-O LEITOR PEDIU ESTE TEMA: "${sugestao}". Use exatamente esse assunto (pode reformular o título e a pergunta para ficarem claros e com olhar geopolítico), mesmo que pareça com um tema anterior.` : ''}
+O LEITOR PEDIU ESTE TEMA: "${sugestao}". Use exatamente esse assunto (pode reformular o título e a pergunta para ficarem claros), mesmo que pareça com um tema anterior.` : ''}
 
 Temas já feitos (não repita nem faça um muito parecido):
-${anteriores.length ? anteriores.map((t) => `- ${t}`).join('\n') : '- (nenhum ainda)'}
+${anteriores.length ? anteriores.map((t) => `- ${t.titulo}`).join('\n') : '- (nenhum ainda)'}
 ${evitar.length ? `\nTambém evite (não deu para achar material): ${evitar.join('; ')}` : ''}
 
 Manchetes de hoje (só para a seção "E hoje?", se houver ligação):
@@ -151,7 +165,8 @@ ${manchetes.map((m, i) => `[${i}] ${m}`).join('\n')}
 
 Responda neste formato JSON:
 {"titulo": "<nome curto do tema>",
- "pergunta": "<a grande pergunta que a aula responde; não force o Brasil na pergunta, a não ser que o tema seja sobre o Brasil>",
+ "caixa": "<a área do tema, uma de: ${CAIXAS.join(', ')}>",
+ "pergunta":"<a grande pergunta que a aula responde; não force o Brasil na pergunta, a não ser que o tema seja sobre o Brasil>",
  "buscas": [<6 ou 7 itens {"idioma": "pt" ou "en", "termo": "<título provável de um artigo da Wikipedia>"}: o artigo principal em português e em inglês, artigos sobre a história, o funcionamento e os principais atores do tema, um artigo sobre as críticas ou o grande debate em torno dele (ex.: "Euroceticismo", "Críticas à OTAN") e, se existir, um artigo sobre a relação do Brasil com o tema (ex.: "Brasil e o FMI", "Relações entre Brasil e China")>],
  "manchetesLigadas": [<índices APENAS das manchetes que tratam diretamente do tema; na dúvida, deixe a lista vazia>],
  "palavras": [<6 a 10 nomes ou palavras específicas, em português E em inglês, que aparecem em notícias sobre o tema (ex.: "OTAN", "NATO", "Aliança Atlântica"); nada genérico como "governo" ou "mundo">],
@@ -163,6 +178,7 @@ Responda neste formato JSON:
     maxTokens: 2500, // inclui as fontes de referência fora da Wikipedia
     validar: (r) => {
       if (!r.titulo || !r.pergunta || !Array.isArray(r.buscas) || r.buscas.length < 2) throw new Error('escolha de tema incompleta');
+      r.caixa = CAIXAS.includes(r.caixa) ? r.caixa : 'geopolitica';
       r.manchetesLigadas = (r.manchetesLigadas || []).filter((i) => inteiro(i, manchetes.length)).slice(0, 4);
       r.palavras = (r.palavras || []).filter((p) => typeof p === 'string' && p.trim().length >= 3).slice(0, 10);
       r.fontesExternas = (Array.isArray(r.fontesExternas) ? r.fontesExternas : []).filter((f) => f?.nome && /^https?:\/\//.test(f?.url || '')).slice(0, 5);
@@ -217,20 +233,32 @@ async function escreverAula(escolha, artigos, noticias, anteriores, outras = [])
 Textos (introduções dos artigos):
 ${material(artigos, null, { soIntro: true })}
 
-Temas anteriores do Onda (para ligações): ${anteriores.length ? anteriores.join('; ') : '(nenhum)'}
+Temas anteriores do Onda (data: título):
+${anteriores.length ? anteriores.map((t) => `${t.data}: ${t.titulo}`).join('\n') : '(nenhum)'}
 
 Escreva a abertura da aula. JSON:
 {"titulo": "<nome do tema>", "pergunta": "<a grande pergunta>",
  "emUmaFrase": "<a resposta em uma frase>",
+ "paraComecarIdeia": "<a ideia principal da introdução em UMA frase curta, até 140 caracteres>",
  "paraComecar": "<3 a 4 parágrafos separados por \\n\\n que expliquem o assunto do zero, para quem nunca ouviu falar>",
  "glossario": [{"termo": "<termo difícil>", "definicao": "<explicação simples>"}],
  "fatosRapidos": [{"rotulo": "<ex.: 'Criada em', 'Sede', 'Membros'>", "valor": "<valor curto que está nos textos, ex.: '1949', 'Bruxelas', '32 países'>"}],
  "lugar": "<o lugar mais ligado ao tema para marcar no mapa (ex.: a sede), com o país, ex.: 'Bruxelas, Bélgica'; string vazia se o tema não tiver um lugar>",
- "ligacoes": ["<títulos de temas anteriores relacionados, copiados exatamente da lista, ou lista vazia>"]}
-Glossário: 4 a 8 termos.`, 3500, (r) => {
+ "ligacoes": [{"data": "<data do tema anterior, copiada da lista>", "porque": "<o que os dois temas têm em comum, em 1 frase>"}]}
+Glossário: 4 a 8 termos.
+Ligações: no máximo 2, e só com temas anteriores sobre o MESMO assunto, os mesmos atores, ou em que um ajuda a entender o outro (ex.: "OTAN" e "União Europeia"). Ser da mesma área não basta. Na dúvida, devolva "ligacoes": [].`, 3500, (r) => {
     for (const c of ['titulo', 'pergunta', 'emUmaFrase', 'paraComecar']) if (!r[c]) throw new Error(`abertura sem "${c}"`);
     r.glossario = (r.glossario || []).filter((g) => g.termo && g.definicao).slice(0, 8);
-    r.ligacoes = (r.ligacoes || []).filter((l) => anteriores.includes(l));
+    // Ligação só vale com motivo e com pelo menos uma palavra forte em comum entre
+    // os dois temas (28/11: a IA ligava o tema a todos os anteriores, sem relação).
+    const deste = palavrasFortes([escolha.titulo, escolha.pergunta, ...(escolha.palavras || [])].join(' '));
+    r.ligacoes = (Array.isArray(r.ligacoes) ? r.ligacoes : [])
+      .map((l) => ({ l, ant: anteriores.find((t) => t.data === l?.data) }))
+      .filter(({ l, ant }) => ant && typeof l.porque === 'string' && l.porque.trim().length >= 15
+        && [...palavrasFortes([ant.titulo, ant.pergunta, ...(ant.palavras || [])].join(' '))].some((p) => deste.has(p)))
+      .slice(0, 2)
+      .map(({ l, ant }) => ({ data: ant.data, titulo: ant.titulo, porque: l.porque.trim() }));
+    r.paraComecarIdeia = typeof r.paraComecarIdeia === 'string' ? r.paraComecarIdeia.trim() : '';
     r.fatosRapidos = (r.fatosRapidos || []).filter((f) => f.rotulo && f.valor).slice(0, 3);
     r.lugar = typeof r.lugar === 'string' ? r.lugar.trim() : '';
   });
@@ -347,8 +375,13 @@ Feche a aula. JSON:
  "cadeia": [{"passo": "<elo de causa e efeito, do tema até o Brasil>", "camada": "<uma de: ${CAMADAS.join(', ')}>"}],
  "chegaEmVoce": {"tipo": "<direto, indireto, risco ou nenhum>", "texto": "<como isso aparece no dia a dia de quem vive no Brasil; sem exagero>"},
  "paraPensar": "<uma pergunta para o leitor refletir>",
+ "pontos": ["<as 3 coisas para lembrar desta aula, uma frase curta cada, até 100 caracteres>"],
+ "palpite": {"pergunta": "<uma pergunta curiosa para ABRIR a aula, antes de o leitor ler, cuja resposta a aula mostra (ex.: 'Quantos países fazem parte da OTAN?')>", "opcoes": ["<a>", "<b>", "<c>"], "correta": <0 a 2>, "explicacao": "<a resposta, em 1 ou 2 frases>"},
  "teste": [{"pergunta": "<pergunta sobre a aula>", "opcoes": ["<a>", "<b>", "<c>", "<d>"], "correta": <0 a 3>, "explicacao": "<por que essa é a certa>"}]}
-Cadeia: 3 a 5 passos. Não force uma ligação com o Brasil: só diga que o Brasil participa, compra, adota ou paga algo se os textos disserem isso; se não houver ligação clara, a cadeia termina no mundo e "chegaEmVoce" é "nenhum". Teste: 3 perguntas, cuja resposta esteja no texto da aula.`, 3500, (r) => {
+Cadeia: 3 a 5 passos. Não force uma ligação com o Brasil: só diga que o Brasil participa, compra, adota ou paga algo se os textos disserem isso; se não houver ligação clara, a cadeia termina no mundo e "chegaEmVoce" é "nenhum". Teste: 3 perguntas, cuja resposta esteja no texto da aula, diferentes do palpite.`, 3500, (r) => {
+    r.pontos = (Array.isArray(r.pontos) ? r.pontos : []).filter((p) => typeof p === 'string' && p.trim()).slice(0, 3);
+    const p = r.palpite;
+    r.palpite = p?.pergunta && Array.isArray(p.opcoes) && p.opcoes.length >= 2 && inteiro(p.correta, p.opcoes.length) ? p : null;
     if (!Array.isArray(r.cadeia) || r.cadeia.length < 2) throw new Error('sem cadeia');
     r.cadeia = r.cadeia.filter((c) => c.passo).map((c) => ({ passo: c.passo, camada: CAMADAS.includes(c.camada) ? c.camada : 'sociedade' }));
     if (!['direto', 'indireto', 'risco', 'nenhum'].includes(r.chegaEmVoce?.tipo)) r.chegaEmVoce = { tipo: 'indireto', texto: r.chegaEmVoce?.texto || '' };
@@ -381,7 +414,7 @@ async function principal() {
   if (!temIA()) { console.log('Sem chave de IA: tema do dia não executado.'); return; }
 
   const indice = await lerJson('data/app/temas.json', { temas: [] });
-  const anteriores = indice.temas.filter((t) => t.data !== hojeData).map((t) => t.titulo);
+  const anteriores = indice.temas.filter((t) => t.data !== hojeData);
   const hoje = await lerJson('data/noticias/hoje.json', { fatos: [], noticias: [] });
   const porId = new Map(hoje.noticias.map((n) => [n.id, n]));
   const fatos = hoje.fatos.filter((f) => f.fontes >= 2 && f.temas[0] !== 'outros').slice(0, 25);
@@ -406,7 +439,7 @@ async function principal() {
     // Na 1ª tentativa usa a sugestão; se não houver material, a IA escolhe outro assunto.
     const usarSugestao = sugestao && tentativa === 1 ? sugestao.texto : null;
     console.log(`Tema do dia — escolha (tentativa ${tentativa})…`);
-    const { resposta } = await escolherAssunto(indice.temas.map((t) => t.titulo), manchetes, evitar, usarSugestao);
+    const { resposta } = await escolherAssunto(indice.temas, manchetes, evitar, usarSugestao);
     console.log(`  Assunto: ${resposta.titulo}`);
     const artigos = await buscarArtigos(resposta.buscas);
     console.log(`  Artigos achados: ${artigos.map((a) => a.titulo).join(' | ') || 'nenhum'}`);
@@ -479,6 +512,7 @@ async function principal() {
     dataReferencia: hojeData,
     ia: { ...ia, aviso: 'Aula gerada por IA a partir das fontes listadas. Pode conter erros: confira nas fontes.' },
     ...aula,
+    caixa: escolhido.escolha.caixa,
     sugeridoPorVoce: escolhido.daFila ? sugestao.texto : null,
     filaConectada, // o app usa para saber se o robô já consegue ler a fila
   };
@@ -489,7 +523,7 @@ async function principal() {
   await gravarJson('data/app/tema.json', edicao);
 
   indice.temas = indice.temas.filter((t) => t.data !== hojeData);
-  indice.temas.unshift({ data: hojeData, titulo: aula.titulo, pergunta: aula.pergunta, imagem: aula.imagem?.url || '' });
+  indice.temas.unshift({ data: hojeData, titulo: aula.titulo, pergunta: aula.pergunta, imagem: aula.imagem?.url || '', caixa: escolhido.escolha.caixa, palavras: (escolhido.escolha.palavras || []).slice(0, 6) });
   indice.temas.sort((x, y) => y.data.localeCompare(x.data));
   await gravarJson('data/app/temas.json', indice);
   console.log(`Tema do dia gravado: ${aula.titulo}`);

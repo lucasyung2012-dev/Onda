@@ -155,9 +155,11 @@ function htmlDaRota({ tela, partes }) {
     // Telas de dias antigos: baixam o arquivo do dia e depois se desenham.
     case 'edicao': return carregarDepois('analises', partes[1], (ed) => { estado.edicaoAberta = ed; return telas.telaAnalise(ed, dados, { comOutros: true, botao: botaoPara(ed.destaque.fatoId) }); });
     case 'tema': {
+      // #tema/DATA = aula em cartões; #tema/DATA/texto = tudo numa página só
       const anteriores = estado.temas?.temas || [];
-      if (estado.tema?.dataReferencia === partes[1]) return telas.telaTema(estado.tema, anteriores);
-      return carregarDepois('temas', partes[1], (t) => telas.telaTema(t, anteriores));
+      const montar = (t) => (partes[2] === 'texto' ? telas.telaTema(t, anteriores) : telas.telaAula(t, anteriores, { lidas: lerLidas() }));
+      if (estado.tema?.dataReferencia === partes[1]) return montar(estado.tema);
+      return carregarDepois('temas', partes[1], montar);
     }
     case 'meu': return htmlMeu();
     case 'indicadores': {
@@ -195,7 +197,7 @@ function htmlDaRota({ tela, partes }) {
 function carregarDepois(pasta, data, montar) {
   const chave = location.hash;
   arquivoDoDia(pasta, data)
-    .then((arq) => { if (location.hash === chave) conteudo.innerHTML = montar(arq); })
+    .then((arq) => { if (location.hash === chave) { conteudo.innerHTML = montar(arq); iniciarAula(); } })
     .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaErro('Não achei esse dia. Confira a conexão.'); });
   return '<p class="carregando">Carregando…</p>';
 }
@@ -211,6 +213,7 @@ function desenhar({ animar = true } = {}) {
 
   const trocar = () => {
     conteudo.innerHTML = htmlDaRota(rota);
+    iniciarAula();
     // No painel de indicadores, rola até o indicador tocado no Hoje
     const foco = rota.tela === 'indicadores' && rota.partes[1] && document.getElementById(`ind-${rota.partes[1]}`);
     if (foco) foco.scrollIntoView(); else window.scrollTo(0, 0);
@@ -677,6 +680,73 @@ document.addEventListener('input', (e) => {
   }, 220);
 });
 
+// ---------- Aula em cartões ----------
+// Cada aula lembra o cartão em que você parou; ao chegar no último, a aula
+// conta como lida hoje (para a sequência de dias seguidos). Tudo fica só
+// neste aparelho.
+const LIDAS = 'onda-aulas-lidas';
+function lerLidas() {
+  try { return JSON.parse(localStorage.getItem(LIDAS)) || []; } catch { return []; }
+}
+
+function irParaCartao(n, { rolar = true } = {}) {
+  const aula = document.querySelector('.aula-cartoes');
+  if (!aula) return;
+  const total = Number(aula.dataset.total);
+  n = Math.max(0, Math.min(total - 1, n));
+  aula.querySelectorAll('.cartao-aula').forEach((c) => c.classList.toggle('atual', Number(c.dataset.cartao) === n));
+  aula.querySelectorAll('.progresso-aula i').forEach((b, i) => b.classList.toggle('feito', i <= n));
+  aula.dataset.atual = n;
+  aula.classList.toggle('no-inicio', n === 0);
+  aula.classList.toggle('no-fim', n === total - 1);
+  try { localStorage.setItem(`onda-aula-${aula.dataset.aula}`, String(n)); } catch { /* sem memória: tudo bem */ }
+  if (n === total - 1) marcarLida(aula);
+  if (rolar) window.scrollTo({ top: 0, behavior: config.menosMovimento() ? 'auto' : 'smooth' });
+}
+
+function marcarLida(aula) {
+  const hoje = hojeData();
+  const lidas = lerLidas();
+  if (!lidas.includes(hoje)) {
+    lidas.push(hoje);
+    try { localStorage.setItem(LIDAS, JSON.stringify(lidas.slice(-400))); } catch { /* sem memória */ }
+  }
+  const n = telas.diasSeguidos(lidas);
+  const el = aula.querySelector('[data-seguidos]');
+  if (el && n > 1) el.textContent = emIngles() ? `${n} days in a row` : `${n} dias seguidos`;
+}
+
+/** Abriu uma aula: volta ao cartão em que parou (se já terminou, começa de novo). */
+function iniciarAula() {
+  const aula = document.querySelector('.aula-cartoes');
+  if (!aula) return;
+  let n = 0;
+  try { n = Number(localStorage.getItem(`onda-aula-${aula.dataset.aula}`)) || 0; } catch { /* sem memória */ }
+  if (n >= Number(aula.dataset.total) - 1) n = 0;
+  irParaCartao(n, { rolar: false });
+}
+
+// Arrastar o dedo para o lado passa o cartão (menos em cima de listas que deslizam)
+let toque = null;
+document.addEventListener('touchstart', (e) => {
+  const dentro = e.target.closest('.trilho-aula');
+  toque = dentro && !e.target.closest('.vertentes, .regua, .holograma, .carrossel, .fatos-rapidos')
+    ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
+}, { passive: true });
+document.addEventListener('touchend', (e) => {
+  if (!toque) return;
+  const dx = e.changedTouches[0].clientX - toque.x;
+  const dy = e.changedTouches[0].clientY - toque.y;
+  toque = null;
+  if (Math.abs(dx) > 60 && Math.abs(dy) < 50) irParaCartao(Number(document.querySelector('.aula-cartoes')?.dataset.atual || 0) + (dx < 0 ? 1 : -1));
+}, { passive: true });
+
+// Setas do teclado (iPad com teclado)
+document.addEventListener('keydown', (e) => {
+  if (!document.querySelector('.aula-cartoes') || e.target.closest?.('input, textarea')) return;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') irParaCartao(Number(document.querySelector('.aula-cartoes').dataset.atual || 0) + (e.key === 'ArrowRight' ? 1 : -1));
+});
+
 // ---------- Menu de partes: marca a parte que está na tela ----------
 // No iPad o menu fica fixo ao lado do texto; no celular, desliza para mostrar a parte atual.
 let marcando = false;
@@ -704,7 +774,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -729,6 +799,27 @@ document.addEventListener('click', (e) => {
       recarregarConteudo().then(() => desenhar({ animar: false })); // análise e tema no idioma novo
     }
     desenhar({ animar: false });
+  } else if (alvo.dataset.aulaIr) {
+    // Aula em cartões: próximo / anterior
+    irParaCartao(Number(document.querySelector('.aula-cartoes')?.dataset.atual || 0) + Number(alvo.dataset.aulaIr));
+  } else if ('virar' in alvo.dataset) {
+    // Palavra-chave: vira a peça para mostrar o significado
+    alvo.classList.toggle('virada');
+  } else if (alvo.dataset.marco) {
+    // Linha do tempo: mostra o acontecimento do ano tocado
+    const cartao = alvo.closest('.cartao-aula');
+    cartao.querySelectorAll('.ano').forEach((b) => b.classList.toggle('ativo', b === alvo));
+    cartao.querySelectorAll('.marco-painel').forEach((p) => { p.hidden = p.dataset.painel !== alvo.dataset.marco; });
+  } else if (alvo.dataset.vm) {
+    // Verdade ou mito: marca a escolha e mostra a resposta
+    const vm = alvo.closest('.vm');
+    if (vm.classList.contains('respondida')) return;
+    vm.classList.add('respondida');
+    vm.querySelectorAll('[data-vm]').forEach((b) => {
+      if (b.dataset.vm === vm.dataset.certo) b.classList.add('certa');
+      else if (b === alvo) b.classList.add('errada');
+    });
+    vm.querySelector('.vm-resposta').hidden = false;
   } else if (alvo.dataset.pular) {
     // Índice da aula: rola até a parte, sem mudar de tela
     e.preventDefault();
