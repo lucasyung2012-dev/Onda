@@ -34,7 +34,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
+      # Pega a versão MAIS NOVA da main ao começar (e não a do momento em que o botão
+      # foi apertado): duas rodadas seguidas não brigam mais (29/11).
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v5
         with:
@@ -171,6 +175,7 @@ jobs:
             echo "Nada de novo para salvar."
           else
             git commit -m "Análise do dia: $(TZ=America/Sao_Paulo date '+%d/%m/%Y %H:%M') (Brasília)"
-            git pull --rebase
+            # Se outra rodada salvou o mesmo arquivo nesse meio-tempo, vale o desta (a mais nova)
+            git pull --rebase -X theirs
             git push
           fi
