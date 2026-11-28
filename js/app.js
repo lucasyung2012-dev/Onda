@@ -160,7 +160,7 @@ function htmlDaRota({ tela, partes }) {
     case 'tema': {
       // #tema/DATA = aula em cartões; #tema/DATA/texto = tudo numa página só
       const anteriores = estado.temas?.temas || [];
-      const montar = (t) => (partes[2] === 'texto' ? telas.telaTema(t, anteriores) : telas.telaAula(t, anteriores, { lidas: lerLidas() }));
+      const montar = (t) => ((estado.temaAberto = t), partes[2] === 'texto' ? telas.telaTema(t, anteriores) : telas.telaAula(t, anteriores, { lidas: lerLidas() }));
       if (estado.tema?.dataReferencia === partes[1]) return montar(estado.tema);
       return carregarDepois('temas', partes[1], montar);
     }
@@ -701,6 +701,88 @@ document.addEventListener('input', (e) => {
   }, 220);
 });
 
+// ---------- Ouvir em voz ----------
+// Usa a voz do próprio aparelho (speechSynthesis): de graça, sem internet
+// extra e sem guardar nada. O texto vai em pedaços de frases, porque alguns
+// navegadores param de falar no meio de um texto muito longo.
+const tocador = document.getElementById('tocador');
+const fala = { pedacos: [], i: 0, pausado: false };
+const temVoz = 'speechSynthesis' in window;
+
+function vozDoIdioma() {
+  const lingua = fala.lingua || (emIngles() ? 'en' : 'pt');
+  const vozes = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lingua));
+  // No português, prefere a voz do Brasil (e as "naturais"/"premium", que soam melhor)
+  const preferida = (lista) => lista.find((v) => /natural|premium|enhanced|google/i.test(v.name)) || lista[0];
+  return preferida(vozes.filter((v) => /br|us/i.test(v.lang))) || preferida(vozes) || null;
+}
+
+function falarPedaco() {
+  if (fala.i >= fala.pedacos.length) { pararFala(); return; }
+  const u = new SpeechSynthesisUtterance(fala.pedacos[fala.i]);
+  const voz = vozDoIdioma();
+  if (voz) u.voice = voz;
+  u.lang = voz?.lang || ((fala.lingua || (emIngles() ? 'en' : 'pt')) === 'en' ? 'en-US' : 'pt-BR');
+  u.rate = 1.02;
+  u.onend = () => { if (!fala.pausado && fala.pedacos.length) { fala.i++; falarPedaco(); } };
+  speechSynthesis.speak(u);
+}
+
+function ouvir(texto, titulo, { lingua = '' } = {}) {
+  fala.lingua = lingua; // notícia em inglês é lida com voz em inglês
+  if (!temVoz) { aviso(emIngles() ? 'This device cannot read aloud' : 'Este aparelho não consegue ler em voz alta'); return; }
+  speechSynthesis.cancel();
+  // Pedaços de até ~220 caracteres, sem cortar frase no meio
+  const frases = texto.replace(/\n+/g, '. ').match(/[^.!?]+[.!?]*/g) || [texto];
+  fala.pedacos = [];
+  for (const f of frases.map((x) => x.trim()).filter(Boolean)) {
+    const ultimo = fala.pedacos.length - 1;
+    if (ultimo >= 0 && fala.pedacos[ultimo].length + f.length < 220) fala.pedacos[ultimo] += ` ${f}`;
+    else fala.pedacos.push(f);
+  }
+  fala.i = 0;
+  fala.pausado = false;
+  document.getElementById('tocador-titulo').textContent = titulo || '';
+  tocador.hidden = false;
+  atualizarTocador();
+  falarPedaco();
+}
+
+function pararFala() {
+  fala.pedacos = [];
+  fala.pausado = false;
+  if (temVoz) speechSynthesis.cancel();
+  tocador.hidden = true;
+}
+
+function atualizarTocador() {
+  const b = document.getElementById('tocador-pausa');
+  b.style.setProperty('--icone', fala.pausado ? 'var(--i-play)' : 'var(--i-pausa)');
+  b.setAttribute('aria-label', fala.pausado ? (emIngles() ? 'Resume' : 'Continuar') : (emIngles() ? 'Pause' : 'Pausar'));
+}
+
+document.getElementById('tocador-pausa').addEventListener('click', () => {
+  // Pausa "de verdade": cancela e, ao continuar, recomeça o pedaço atual (o pause do iPhone falha às vezes)
+  fala.pausado = !fala.pausado;
+  if (fala.pausado) speechSynthesis.cancel(); else falarPedaco();
+  atualizarTocador();
+});
+document.getElementById('tocador-parar').addEventListener('click', pararFala);
+if (temVoz) speechSynthesis.addEventListener?.('voiceschanged', () => {}); // carrega a lista de vozes
+
+/** O que ler para cada botão "Ouvir". */
+function ouvirTipo(tipo) {
+  if (tipo === 'analise') {
+    const ed = rotaAtual().tela === 'edicao' ? estado.edicaoAberta : estado.analise;
+    ouvir(telas.textoParaOuvir('analise', ed), ed?.destaque?.titulo);
+  } else if (tipo === 'aula') {
+    ouvir(telas.textoParaOuvir('aula', estado.temaAberto), estado.temaAberto?.titulo);
+  } else if (tipo === 'fato') {
+    const fato = acharFato(folha.dataset.fato);
+    ouvir(telas.textoParaOuvir('fato', fato), fato?.titulo, { lingua: fato?.materias?.[0]?.idioma === 'en' ? 'en' : '' });
+  }
+}
+
 // ---------- Aula em cartões ----------
 // Cada aula lembra o cartão em que você parou; ao chegar no último, a aula
 // conta como lida hoje (para a sequência de dias seguidos). Tudo fica só
@@ -795,7 +877,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -820,6 +902,8 @@ document.addEventListener('click', (e) => {
       recarregarConteudo().then(() => desenhar({ animar: false })); // análise e tema no idioma novo
     }
     desenhar({ animar: false });
+  } else if (alvo.dataset.ouvir) {
+    ouvirTipo(alvo.dataset.ouvir);
   } else if (alvo.dataset.aulaIr) {
     // Aula em cartões: próximo / anterior
     irParaCartao(Number(document.querySelector('.aula-cartoes')?.dataset.atual || 0) + Number(alvo.dataset.aulaIr));

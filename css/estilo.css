@@ -1780,3 +1780,34 @@ body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
   .fatos-rapidos strong { margin-top: 0; font-size: 15px; overflow-wrap: break-word; }
   .fatos-rapidos .marca-fora { grid-column: 2; }
 }
+
+/* =============================================================
+   Ouvir em voz (28/11): botão "Ouvir" e o tocador que aparece
+   enquanto o app lê em voz alta.
+   ============================================================= */
+:root {
+  --i-ouvir: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 9v6h4l5 4V5L8 9z'/%3E%3Cpath d='M16.5 8.5a5 5 0 0 1 0 7M19.5 5.5a9 9 0 0 1 0 13'/%3E%3C/svg%3E");
+  --i-pausa: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Crect x='6' y='5' width='4' height='14' rx='1'/%3E%3Crect x='14' y='5' width='4' height='14' rx='1'/%3E%3C/svg%3E");
+  --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M7 5l12 7-12 7z'/%3E%3C/svg%3E");
+}
+.i-ouvir { --icone: var(--i-ouvir); }
+.botao.ouvir { gap: 6px; }
+.botao.ouvir .icone { width: 18px; height: 18px; }
+.botao.ouvir.pequeno { padding: 6px 12px; min-height: 0; font-size: 13px; }
+.analise-cabeca + * .botao.ouvir, .leitura-topo .botao.ouvir { margin-top: 10px; }
+
+.tocador {
+  position: fixed; left: 12px; right: 12px; z-index: 30;
+  bottom: calc(var(--altura-abas) + env(safe-area-inset-bottom) + 10px);
+  display: grid; grid-template-columns: auto 1fr auto auto; gap: 10px; align-items: center;
+  max-width: 560px; margin: 0 auto; padding: 8px 8px 8px 14px; border-radius: 999px;
+  background: var(--superficie); box-shadow: 0 12px 34px rgba(0, 0, 0, 0.25);
+  animation: subir 0.3s ease both;
+}
+.tocador[hidden] { display: none; }
+.tocador > .icone { width: 22px; height: 22px; color: var(--acento); animation: pulsar 1.6s ease infinite; }
+.tocador-texto { min-width: 0; display: grid; }
+.tocador-texto small { font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--acento); }
+.tocador-texto strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tocador .botao-icone { width: 38px; height: 38px; box-shadow: none; background: var(--superficie-2); }
+@media (min-width: 900px) { .tocador { left: 120px; bottom: 20px; } }

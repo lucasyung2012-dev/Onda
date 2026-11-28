@@ -688,6 +688,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
           ${seloChecagem(d.checagem, d.revisao)}
           ${gaveta(en ? 'Why these scores?' : 'Por que essas notas?', notasDetalhe)}
           ${opcoes.botao || ''}
+          ${botaoOuvir('analise')}
           ${resumo30}
         </div>
         ${ondeFoi}
@@ -1098,7 +1099,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
       <div class="aula-barra">
         <button class="botao-icone" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}" style="--icone:var(--i-voltar)"></button>
         <div class="progresso-aula" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i${i === 0 ? ' class="feito"' : ''}></i>`).join('')}</div>
-        <a class="modo-texto" href="#tema/${esc(tema.dataReferencia)}/texto">${en ? 'Text' : 'Texto'}</a>
+        ${botaoOuvir('aula', { pequeno: true })}        <a class="modo-texto" href="#tema/${esc(tema.dataReferencia)}/texto">${en ? 'Text' : 'Texto'}</a>
       </div>
       <div class="trilho-aula">
         ${capa}
@@ -1608,6 +1609,7 @@ export function folhaFato(fato, dados, contexto = {}) {
     <div class="etiquetas">${fato.regioes.slice(0, 2).map((r) => etiquetaRegiao(r, dados)).join('')}${etiquetaTema(fato.temas[0], dados)}${fato.fontes === 1 ? '<span class="etiqueta aviso">' + t('Uma fonte só') + '</span>' : ''}</div>
     <h2>${esc(titulo)}</h2>
     ${contexto.botao || ''}
+    ${botaoOuvir('fato', { pequeno: true })}
     ${contexto.porQueImporta ? `<div class="uma-frase" style="margin:0 0 12px"><p class="rotulo ouro">${t('Por que importa')}</p><p style="font-size:16px">${esc(contexto.porQueImporta)}</p></div>` : ''}
     ${fato.resumo ? `<p class="resumo">${esc(fato.resumo)}</p>` : ''}
     <dl class="datas">
@@ -2139,4 +2141,53 @@ export function secaoAvisos(sit, conectado) {
       <button class="botao principal" type="button" data-avisos="ativar">${en ? 'Turn on notifications' : 'Ativar avisos'}</button>`;
   }
   return `<section class="grupo-config"><h2>${en ? 'Morning notification' : 'Aviso no celular às 7h'}</h2>${corpo}</section>`;
+}
+
+// ---------- Ouvir em voz ----------
+// O texto que o app lê em voz alta (com a voz do próprio aparelho, de graça).
+// Curto e na ordem de uma reportagem de rádio: o principal primeiro.
+
+/** Botão "Ouvir" (o tipo diz o que ler: analise, aula ou fato). */
+export function botaoOuvir(tipo, { pequeno = false } = {}) {
+  const en = emIngles();
+  return `<button class="botao ouvir${pequeno ? ' pequeno' : ''}" type="button" data-ouvir="${tipo}"><span class="icone i-ouvir" aria-hidden="true"></span>${en ? 'Listen' : 'Ouvir'}</button>`;
+}
+
+export function textoParaOuvir(tipo, obj) {
+  const en = emIngles();
+  const partes = [];
+  const add = (rotulo, texto) => { if (texto) partes.push(rotulo ? `${rotulo}. ${texto}` : texto); };
+  if (tipo === 'analise' && obj?.destaque) {
+    const d = obj.destaque;
+    const r = d.emTrintaSegundos || {};
+    add('', d.titulo);
+    add(en ? 'In thirty seconds' : 'Em trinta segundos', [r.oQue, r.porQue].filter(Boolean).join('. '));
+    add(en ? 'What happened' : 'O que aconteceu', d.oQueAconteceu);
+    add(en ? 'Why it matters' : 'Por que é o destaque do dia', d.porQueImporta);
+    add(en ? 'How it reaches you' : 'Como chega em você', r.voce || d.emUmaFrase);
+    const lados = d.comoCadaLadoVe?.lados || [];
+    if (lados.length) add(en ? 'How each side sees it' : 'Como cada lado vê', lados.map((l) => `${l.lado}: ${l.comoConta}`).join('. '));
+    add(en ? 'What we still do not know' : 'O que ainda não sabemos', d.oQueNaoSabemos);
+    if (d.oQueAcompanhar?.length) add(en ? 'What to follow' : 'O que acompanhar', d.oQueAcompanhar.join('. '));
+  } else if (tipo === 'aula' && obj) {
+    add('', obj.titulo);
+    add('', obj.pergunta);
+    add(en ? 'In one sentence' : 'Em uma frase', obj.emUmaFrase);
+    add(en ? 'To start' : 'Para começar', obj.paraComecar);
+    add(en ? 'How we got here' : 'Como chegamos aqui', obj.historia);
+    add(en ? 'How it works' : 'Como funciona', obj.comoFunciona);
+    if (obj.numeros?.length) add(en ? 'In numbers' : 'Em números', obj.numeros.map((n) => `${n.valor}: ${n.significado}`).join('. '));
+    if (obj.vertentes?.length) add(en ? 'Ways of seeing it' : 'As formas de ver', obj.vertentes.map((v) => `${v.nome}: ${v.pensa}`).join('. '));
+    add(en ? 'And today' : 'E hoje', obj.eHoje);
+    add(en ? 'How it reaches you' : 'Como chega em você', obj.chegaEmVoce?.texto);
+    if (obj.pontos?.length) add(en ? 'To remember' : 'Para lembrar', obj.pontos.join('. '));
+    add(en ? 'To think about' : 'Para pensar', obj.paraPensar);
+  } else if (tipo === 'fato' && obj) {
+    add('', obj.titulo);
+    add('', obj.resumo);
+    const fontes = [...new Set((obj.materias || []).map((m) => m.fonte))].slice(0, 4);
+    if (fontes.length) add(en ? 'Sources' : 'Fontes', fontes.join(', '));
+  }
+  // Tira o que não se lê bem em voz alta: links, colchetes de fonte e símbolos soltos
+  return partes.join('\n').replace(/https?:\/\/\S+/g, '').replace(/\[\d+\]/g, '').replace(/[*_#|•]/g, ' ').replace(/[ \t]+/g, ' ').trim();
 }

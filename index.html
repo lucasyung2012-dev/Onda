@@ -73,6 +73,14 @@
     <div class="folha-corpo" id="folha-corpo"></div>
   </section>
 
+  <!-- Tocador do "Ouvir": aparece enquanto o app lê em voz alta -->
+  <div id="tocador" class="tocador" hidden>
+    <span class="icone i-ouvir" aria-hidden="true"></span>
+    <div class="tocador-texto"><small data-t="Ouvindo">Ouvindo</small><strong id="tocador-titulo"></strong></div>
+    <button class="botao-icone" type="button" id="tocador-pausa" aria-label="Pausar"></button>
+    <button class="botao-icone" type="button" id="tocador-parar" aria-label="Parar" style="--icone:var(--i-fechar)"></button>
+  </div>
+
   <!-- Abas: no rodapé do celular, na lateral do iPad -->
   <nav class="abas" aria-label="Seções">
     <a href="#hoje" data-aba="hoje"><span class="icone i-radar" aria-hidden="true"></span><span data-t="Hoje">Hoje</span></a>
