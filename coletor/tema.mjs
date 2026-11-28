@@ -417,7 +417,7 @@ async function principal() {
   const anteriores = indice.temas.filter((t) => t.data !== hojeData);
   const hoje = await lerJson('data/noticias/hoje.json', { fatos: [], noticias: [] });
   const porId = new Map(hoje.noticias.map((n) => [n.id, n]));
-  const fatos = hoje.fatos.filter((f) => f.fontes >= 2 && f.temas[0] !== 'outros').slice(0, 25);
+  const fatos = hoje.fatos.filter((f) => f.fontes >= 2 && f.temas[0] !== 'outros' && (f.area || 'geopolitica') === 'geopolitica').slice(0, 25);
   const manchetes = fatos.map((f) => f.titulo);
 
   // Fila de temas sugeridos (no Dropbox): se tiver algo, a primeira sugestão vira o tema.

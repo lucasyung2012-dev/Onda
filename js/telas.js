@@ -342,12 +342,85 @@ function saudacao() {
   return horaBR < 12 ? 'Bom dia' : horaBR < 18 ? 'Boa tarde' : 'Boa noite';
 }
 
+// ---------- Abas do jornal ----------
+// Geopolítica é o Hoje de sempre (destaque, análise, tema). As outras áreas
+// mostram as notícias e os artigos das fontes de cada uma.
+export const AREAS_JORNAL = ['geopolitica', 'economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude'];
+
+/** A barra de abas do jornal, no alto do Hoje e de cada área. */
+export function barraAreas(atual) {
+  return `
+    <nav class="barra-areas" aria-label="${emIngles() ? 'Sections' : 'Editorias'}">
+      ${AREAS_JORNAL.map((a) => `<a href="${a === 'geopolitica' ? '#hoje' : `#area/${a}`}" style="--cor:${caixaDe(a)[3]}"${a === atual ? ' aria-current="page"' : ''}>${esc(nomeCaixa(a))}</a>`).join('')}
+    </nav>`;
+}
+
+/** Tela de uma área do jornal (economia, esporte, ciência...). */
+export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) {
+  const en = emIngles();
+  const [, , icone, cor] = caixaDe(area);
+  const topo = `
+    <p class="rotulo">${esc(dataPorExtenso(dados.dataReferencia))}</p>
+    <div class="area-titulo">${iconeParte(icone, cor)}<h1 class="titulo-tela">${esc(nomeCaixa(area))}</h1></div>
+    ${dadosArea ? `<p class="subtitulo">${numero(dadosArea.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dadosArea.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dadosArea.geradoEm)}</p>` : ''}
+    ${barraAreas(area)}`;
+  if (!dadosArea) return `<div class="tela">${topo}<p class="carregando">${en ? 'Loading…' : 'Carregando…'}</p></div>`;
+  if (!dadosArea.fatos?.length) return `<div class="tela">${topo}<p class="vazio">${en ? 'No stories in the last 24 hours yet. The collector runs every 3 hours.' : 'Ainda não há notícias desta área nas últimas 24 horas. A coleta roda a cada 3 horas.'}</p></div>`;
+
+  // Artigos (revistas, centros de pesquisa, especialistas) ficam numa seção própria
+  const ehArtigo = (f) => f.materias.every((m) => m.tipo && m.tipo !== 'noticia');
+  const noticias = dadosArea.fatos.filter((f) => !ehArtigo(f));
+  const artigos = dadosArea.fatos.filter(ehArtigo).slice(0, 8);
+  const comFoto = noticias.filter((f) => f.imagem);
+  const principal = comFoto[0] || noticias[0];
+  const emAlta = comFoto.filter((f) => f !== principal).slice(0, 6);
+  const resto = noticias.filter((f) => f !== principal && !emAlta.includes(f));
+  const fonteDe = (f) => (f.fontes > 1 ? (en ? `${f.fontes} sources` : `${f.fontes} fontes`) : esc(f.materias[0]?.fonte || ''));
+
+  return `
+    <div class="tela area-tela" style="--cor-area:${cor}">
+      ${topo}
+      ${principal ? `
+        <button class="capa capa-area" type="button" data-fato="${esc(principal.id)}">
+          ${principal.imagem ? `<img src="${esc(principal.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : ''}
+          <div class="capa-texto">
+            <p class="rotulo">${fonteDe(principal)} · ${tempoRelativo(principal.maisRecente)}</p>
+            <h2>${esc(principal.titulo)}</h2>
+            ${principal.resumo ? `<p class="capa-resumo">${esc(principal.resumo)}</p>` : ''}
+          </div>
+        </button>` : ''}
+      ${emAlta.length ? `
+        <div class="secao">
+          <div class="secao-cabeca"><h2>${en ? 'Top stories' : 'Em alta'}</h2><span>${emAlta.length}</span></div>
+          <div class="carrossel">${emAlta.map((f) => `
+            <button class="cartao-noticia" type="button" data-fato="${esc(f.id)}">
+              <img src="${esc(f.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
+              <div><h3>${esc(f.titulo)}</h3><small>${fonteDe(f)} · ${tempoRelativo(f.maisRecente)}</small></div>
+            </button>`).join('')}</div>
+        </div>` : ''}
+      ${indicadoresHtml}
+      ${artigos.length ? `
+        <div class="secao">
+          <div class="secao-cabeca"><h2>${en ? 'Read slowly' : 'Para ler com calma'}</h2><span>${artigos.length}</span></div>
+          <p class="subtitulo" style="margin:-6px 0 10px">${en ? 'Articles from magazines, researchers and specialists.' : 'Artigos de revistas, pesquisadores e especialistas.'}</p>
+          <ul class="lista cascata">${artigos.map((f, i) => itemFato(f, dados, i)).join('')}</ul>
+        </div>` : ''}
+      ${resto.length ? `
+        <div class="secao">
+          <div class="secao-cabeca"><h2>${en ? 'More news' : 'Mais notícias'}</h2><span>${resto.length}</span></div>
+          <ul class="lista cascata">${resto.map((f, i) => itemFato(f, dados, i)).join('')}</ul>
+        </div>` : ''}
+      <p class="aviso-ia">${en ? 'Selected automatically by number of sources and time; no AI analysis in this section.' : 'Escolhidas automaticamente pelo número de fontes e pelo horário; esta parte não tem análise de IA.'}</p>
+    </div>`;
+}
+
 export function telaHoje(analise, dados, indicadoresHtml = '', tema = null) {
   const en = emIngles();
   const topo = `
     <p class="rotulo">${esc(dataPorExtenso(dados.dataReferencia))}</p>
     <h1 class="titulo-tela saudacao">${saudacao()}</h1>
-    <p class="subtitulo">${en ? 'What happened in the world and how it reaches you' : 'O que aconteceu no mundo e como chega em você'} · ${numero(dados.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dados.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dados.geradoEm)}</p>`;
+    <p class="subtitulo">${en ? 'What happened in the world and how it reaches you' : 'O que aconteceu no mundo e como chega em você'} · ${numero(dados.totalNoticias)} ${en ? 'stories from' : 'notícias de'} ${dados.totalFontes} ${en ? 'sources' : 'fontes'} · ${en ? 'updated' : 'atualizado às'} ${hora(dados.geradoEm)}</p>
+    ${barraAreas('geopolitica')}`;
 
   // Atalhos do fim da tela: tema do dia (com o título de hoje), explorar e edições anteriores
   const temaOk = tema?.status === 'ok';

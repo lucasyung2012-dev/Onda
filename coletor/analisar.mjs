@@ -68,7 +68,7 @@ function candidatos(hoje) {
       return { ...f, materias, fontesJornalisticas: new Set(jornalisticas.map((m) => m.fonte)).size };
     })
     // Confirmação mínima: duas fontes jornalísticas diferentes. Variedades ficam de fora.
-    .filter((f) => f.fontesJornalisticas >= 2 && f.temas[0] !== 'outros')
+    .filter((f) => f.fontesJornalisticas >= 2 && f.temas[0] !== 'outros' && (f.area || 'geopolitica') === 'geopolitica')
     .slice(0, MAX_CANDIDATOS);
 }
 

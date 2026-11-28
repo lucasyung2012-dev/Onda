@@ -23,6 +23,7 @@ const estado = {
   dados: null,        // data/app/hoje.json
   analise: null,      // data/app/analise.json
   tema: null,         // data/app/tema.json (tema do dia)
+  areas: {},          // abas do jornal já baixadas (data/app/area-<id>.json)
   temas: null,        // data/app/temas.json (índice dos temas anteriores)
   edicoes: null,      // data/app/edicoes.json (índice das edições anteriores)
   arquivos: {},       // edições e temas antigos já baixados (para não baixar de novo)
@@ -75,7 +76,7 @@ async function carregar() {
     if (partes.length > 2 && ['www', 'rss', 'feeds', 'feed', 'moxie', 'english', 'en'].includes(partes[0])) partes.shift();
     dados.dominios[f.nome] = partes.join('.');
   }
-  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio });
+  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, areas: {} }); // as abas do jornal baixam de novo quando abrir
 }
 
 /** Trocou o idioma: busca de novo a análise e o tema na língua escolhida. */
@@ -142,6 +143,7 @@ function rotaAtual() {
 function abaDaTela(tela) {
   if (['analise', 'edicoes', 'edicao', 'indicadores'].includes(tela)) return 'hoje';
   if (tela === 'tema') return 'temas';
+  if (tela === 'area') return 'hoje';
   if (tela === 'analise-minha' || tela === 'semana') return 'meu';
   return ['hoje', 'temas', 'explorar', 'meu'].includes(tela) ? tela : 'hoje';
 }
@@ -150,6 +152,7 @@ function htmlDaRota({ tela, partes }) {
   const { dados, analise } = estado;
   switch (tela) {
     case 'analise': return telas.telaAnalise(analise, dados, { botao: analise?.destaque ? botaoPara(analise.destaque.fatoId) : '' });
+    case 'area': return telaDaArea(partes[1]);
     case 'temas': return telas.telaTemas(estado.tema, estado.temas, htmlFila());
     case 'edicoes': return telas.telaEdicoes(htmlHistorico());
     // Telas de dias antigos: baixam o arquivo do dia e depois se desenham.
@@ -191,6 +194,24 @@ function htmlDaRota({ tela, partes }) {
       return atraso ? comSemana.replace('<div class="tela">', `<div class="tela">${telas.avisoAtraso(atraso)}`) : comSemana;
     }
   }
+}
+
+/** Acha um fato nas notícias de hoje (geopolítica) ou nas abas do jornal já abertas. */
+function acharFato(id) {
+  return estado.dados.fatos.find((f) => f.id === id)
+    || Object.values(estado.areas).flatMap((a) => a?.fatos || []).find((f) => f.id === id);
+}
+
+/** Aba do jornal: baixa o arquivo da área só na primeira vez que abre (o app fica leve). */
+function telaDaArea(area) {
+  if (!telas.AREAS_JORNAL.includes(area) || area === 'geopolitica') { location.hash = '#hoje'; return ''; }
+  const extra = { indicadoresHtml: area === 'economia' ? telas.resumoIndicadores(estado.indicadores) : '' };
+  if (estado.areas[area]) return telas.telaArea(area, estado.areas[area], estado.dados, extra);
+  const chave = location.hash;
+  lerJson(`data/app/area-${area}.json`)
+    .then((d) => { estado.areas[area] = d; if (location.hash === chave) conteudo.innerHTML = telas.telaArea(area, d, estado.dados, extra); })
+    .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaErro(emIngles() ? 'Could not load this section. Check your connection.' : 'Não deu para carregar esta aba. Confira a conexão.'); });
+  return telas.telaArea(area, null, estado.dados);
 }
 
 /** Mostra "carregando" e, quando o arquivo do dia chegar, desenha a tela. */
@@ -238,7 +259,7 @@ function contextoDoFato(id) {
 }
 
 function abrirFolha(id) {
-  const fato = estado.dados.fatos.find((f) => f.id === id);
+  const fato = acharFato(id);
   // Se o fato não está mais nas últimas 24 h, procura nas edições guardadas.
   const guardado = !fato && [estado.edicaoAberta, estado.analise]
     .flatMap((e) => e?.tambemImporta || [])
@@ -358,7 +379,7 @@ function itemParaAcompanhar(id) {
       return { ...base, origem: 'destaque', titulo: d.titulo, resumo: d.emUmaFrase, regioes: d.regioes, temas: d.temas, imagem: d.imagem, materias: materias(d.fontesUsadas) };
     }
   }
-  const fato = estado.dados.fatos.find((f) => f.id === id);
+  const fato = acharFato(id);
   const importa = [estado.analise, estado.edicaoAberta].flatMap((e) => e?.tambemImporta || []).find((t) => t.fatoId === id);
   if (fato) {
     return { ...base, origem: importa ? 'importa' : 'explorar', titulo: importa?.tituloPt || fato.titulo, resumo: importa?.porQueImporta || fato.resumo, regioes: fato.regioes, temas: fato.temas, imagem: fato.imagem, materias: materias(fato.materias) };

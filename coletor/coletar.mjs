@@ -115,11 +115,39 @@ function escolherDestaque(fatos, porId) {
   return candidatos[0] || fatos[0] || null;
 }
 
-/** Monta o arquivo enxuto que o app lê. */
-function montarParaApp(agora, hoje, fatos, recentes) {
-  const porId = new Map(recentes.map((n) => [n.id, n]));
+// As abas do jornal além da geopolítica. Cada uma vira um arquivo pequeno
+// (data/app/area-<id>.json), que o app só baixa quando você abre a aba.
+const AREAS = ['economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude'];
+const FATOS_POR_AREA = 40;
+const MATERIAS_POR_FATO_AREA = 6;
+
+/**
+ * Monta os arquivos enxutos que o app lê: o hoje.json (geopolítica, como
+ * sempre foi) e um arquivo por área. Devolve { hoje, areas: { id: {...} } }.
+ */
+function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
+  const porId = new Map(todasRecentes.map((n) => [n.id, n]));
+  const fatos = todosOsFatos.filter((f) => (f.area || 'geopolitica') === 'geopolitica');
+  const recentes = todasRecentes.filter((n) => (n.area || 'geopolitica') === 'geopolitica');
   const destaque = escolherDestaque(fatos, porId);
-  return {
+  const areas = {};
+  for (const area of AREAS) {
+    const daArea = todosOsFatos.filter((f) => f.area === area);
+    const noticias = todasRecentes.filter((n) => n.area === area);
+    areas[area] = {
+      geradoEm: agora.toISOString(),
+      dataReferencia: hoje,
+      area,
+      totalNoticias: noticias.length,
+      totalFontes: new Set(noticias.map((n) => n.fonte)).size,
+      // Primeiro o que mais fontes cobriram; no empate, o mais recente
+      fatos: daArea
+        .sort((a, b) => b.fontes - a.fontes || b.maisRecente.localeCompare(a.maisRecente))
+        .slice(0, FATOS_POR_AREA)
+        .map((f) => fatoParaApp(f, porId, MATERIAS_POR_FATO_AREA)),
+    };
+  }
+  return { areas, hoje: {
     geradoEm: agora.toISOString(),
     dataReferencia: hoje,
     fuso: FUSO,
@@ -130,8 +158,13 @@ function montarParaApp(agora, hoje, fatos, recentes) {
     destaque: destaque
       ? { id: destaque.id, motivo: `Coberto por ${destaque.fontes} fontes diferentes nas últimas ${JANELA_HOJE_HORAS} horas. Critério provisório: a partir da etapa 7, a escolha passa a ser feita por análise.` }
       : null,
-    fatos: fatos.map((f) => {
-      const materias = f.noticias.map((id) => porId.get(id));
+    fatos: fatos.map((f) => fatoParaApp(f, porId)),
+  } };
+}
+
+/** O essencial de um fato para o app, com as matérias embutidas. */
+function fatoParaApp(f, porId, maxMaterias = Infinity) {
+      const materias = f.noticias.map((id) => porId.get(id)).filter(Boolean).slice(0, maxMaterias);
       const principal = materias.find((m) => m.id === f.id) || materias[0];
       const comImagem = materias.find((m) => m.imagem);
       return {
@@ -142,6 +175,7 @@ function montarParaApp(agora, hoje, fatos, recentes) {
         credito: comImagem ? comImagem.fonteNome : '',
         regioes: f.regioes,
         temas: f.temas,
+        area: f.area || 'geopolitica',
         fontes: f.fontes,
         paises: new Set(materias.map((m) => m.pais)).size,
         maisRecente: f.maisRecente,
@@ -158,8 +192,6 @@ function montarParaApp(agora, hoje, fatos, recentes) {
           semData: m.semData,
         })),
       };
-    }),
-  };
 }
 
 // ---------- Programa principal ----------
@@ -216,6 +248,7 @@ async function principal() {
         idioma: fonte.idioma,
         estatal: fonte.estatal,
         tipo: fonte.tipo || 'noticia',
+        area: fonte.area || 'geopolitica', // a aba do jornal (as fontes antigas são todas de geopolítica)
         publicadoEm: publicado.toISOString(),
         dataPublicacao: dataBrasilia(publicado),
         semData,
@@ -286,6 +319,13 @@ async function principal() {
   }
   recentes.sort((a, b) => b.publicadoEm.localeCompare(a.publicadoEm));
   const fatos = agrupar(recentes);
+  // A área (aba do jornal) de cada fato: a da maioria das suas matérias.
+  const areaDe = new Map(recentes.map((n) => [n.id, n.area || 'geopolitica']));
+  for (const f of fatos) {
+    const conta = {};
+    for (const id of f.noticias) conta[areaDe.get(id)] = (conta[areaDe.get(id)] || 0) + 1;
+    f.area = Object.entries(conta).sort((a, b) => b[1] - a[1])[0]?.[0] || 'geopolitica';
+  }
 
   await gravarJson('data/noticias/hoje.json', {
     geradoEm: agora.toISOString(),
@@ -304,7 +344,10 @@ async function principal() {
   // 7b. Versão enxuta para o app (data/app/hoje.json).
   //     O hoje.json completo passa de 2 MB, pesado para o celular. O app só
   //     precisa do essencial de cada fato, com as matérias já embutidas.
-  await gravarJson('data/app/hoje.json', montarParaApp(agora, hoje, fatos, recentes), { compacto: true });
+  const app = montarParaApp(agora, hoje, fatos, recentes);
+  await gravarJson('data/app/hoje.json', app.hoje, { compacto: true });
+  // Um arquivo pequeno por aba do jornal (economia, esporte, ciência...)
+  for (const [area, dados] of Object.entries(app.areas)) await gravarJson(`data/app/area-${area}.json`, dados, { compacto: true });
 
   // 8. Relatório da coleta.
   const comErro = relatorio.filter((r) => r.status === 'erro');

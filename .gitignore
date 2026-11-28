@@ -11,6 +11,7 @@ data/noticias/hoje.json
 # para o histórico da main não crescer ~2,8 GB por ano.
 data/noticias/
 data/app/hoje.json
+data/app/area-*.json
 data/app/indicadores.json
 data/relatorio-coleta.json
 
