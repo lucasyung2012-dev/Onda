@@ -732,12 +732,15 @@ function ouvir(texto, titulo, { lingua = '' } = {}) {
   fala.lingua = lingua; // notícia em inglês é lida com voz em inglês
   if (!temVoz) { aviso(emIngles() ? 'This device cannot read aloud' : 'Este aparelho não consegue ler em voz alta'); return; }
   speechSynthesis.cancel();
-  // Pedaços de até ~220 caracteres, sem cortar frase no meio
+  if (modoAudio) { audio.pause(); modoAudio = false; }
+  ['tocador-voltar', 'tocador-velocidade'].forEach((id) => { document.getElementById(id).hidden = true; });
+  document.getElementById('tocador-estado').textContent = emIngles() ? 'Listening' : 'Ouvindo';
+  // Pedaços de até ~320 caracteres (frases inteiras): menos pausas picadas
   const frases = texto.replace(/\n+/g, '. ').match(/[^.!?]+[.!?]*/g) || [texto];
   fala.pedacos = [];
   for (const f of frases.map((x) => x.trim()).filter(Boolean)) {
     const ultimo = fala.pedacos.length - 1;
-    if (ultimo >= 0 && fala.pedacos[ultimo].length + f.length < 220) fala.pedacos[ultimo] += ` ${f}`;
+    if (ultimo >= 0 && fala.pedacos[ultimo].length + f.length < 320) fala.pedacos[ultimo] += ` ${f}`;
     else fala.pedacos.push(f);
   }
   fala.i = 0;
@@ -752,17 +755,74 @@ function pararFala() {
   fala.pedacos = [];
   fala.pausado = false;
   if (temVoz) speechSynthesis.cancel();
+  if (modoAudio) { audio.pause(); modoAudio = false; }
+  ['tocador-voltar', 'tocador-velocidade'].forEach((id) => { document.getElementById(id).hidden = true; });
   tocador.hidden = true;
 }
 
 function atualizarTocador() {
   const b = document.getElementById('tocador-pausa');
-  b.style.setProperty('--icone', fala.pausado ? 'var(--i-play)' : 'var(--i-pausa)');
-  b.setAttribute('aria-label', fala.pausado ? (emIngles() ? 'Resume' : 'Continuar') : (emIngles() ? 'Pause' : 'Pausar'));
+  const pausado = modoAudio ? audio.paused : fala.pausado;
+  b.style.setProperty('--icone', pausado ? 'var(--i-play)' : 'var(--i-pausa)');
+  b.setAttribute('aria-label', pausado ? (emIngles() ? 'Resume' : 'Continuar') : (emIngles() ? 'Pause' : 'Pausar'));
 }
 
+// ---------- Áudio gravado pelo robô (voz neural, roteiro de rádio) ----------
+// O destaque e o tema de HOJE têm um áudio pronto (coletor/audio.mjs), que
+// soa como um podcast. Para os outros dias e as notícias soltas, fica a voz
+// do aparelho.
+const audio = new Audio();
+audio.preload = 'none';
+const VELOCIDADES = [1, 1.25, 1.5, 0.85];
+let velocidade = 1;
+let infoAudio = null; // data/app/audio/info.json (baixado ao tocar "Ouvir")
+let modoAudio = false;
+const minutos = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+async function audioPronto(tipo, obj) {
+  if (emIngles() || !obj) return null; // o áudio é só em português
+  try {
+    if (!infoAudio || Date.now() - infoAudio.lido > 10 * 60 * 1000) infoAudio = { ...(await lerJson(`data/app/audio/info.json?${Date.now()}`)), lido: Date.now() };
+  } catch { return null; }
+  const i = infoAudio[tipo];
+  // Só vale o áudio da mesma versão (se o destaque foi refeito, o áudio antigo não serve)
+  return i && i.data === obj.dataReferencia && i.geradoEm === obj.geradoEm ? i : null;
+}
+
+function tocarAudio(info) {
+  pararFala();
+  modoAudio = true;
+  audio.src = `${info.arquivo}?${encodeURIComponent(info.geradoEm)}`;
+  audio.playbackRate = velocidade;
+  audio.play().catch(() => { modoAudio = false; aviso(emIngles() ? 'Could not play the audio' : 'Não deu para tocar o áudio'); tocador.hidden = true; });
+  document.getElementById('tocador-titulo').textContent = info.titulo || '';
+  document.getElementById('tocador-estado').textContent = emIngles() ? 'Listening' : 'Ouvindo';
+  ['tocador-voltar', 'tocador-velocidade'].forEach((id) => { document.getElementById(id).hidden = false; });
+  document.getElementById('tocador-velocidade').textContent = `${velocidade}x`.replace('.', ',');
+  tocador.hidden = false;
+  if ('mediaSession' in navigator) {
+    // Controles na tela de bloqueio do celular
+    navigator.mediaSession.metadata = new MediaMetadata({ title: info.titulo || 'Onda', artist: 'Onda — do mundo até você', artwork: [{ src: 'assets/icones/icone-512.png', sizes: '512x512', type: 'image/png' }] });
+  }
+}
+
+audio.addEventListener('timeupdate', () => {
+  if (modoAudio && audio.duration) document.getElementById('tocador-estado').textContent = `${minutos(audio.currentTime)} / ${minutos(audio.duration)}`;
+});
+audio.addEventListener('play', atualizarTocador);
+audio.addEventListener('pause', atualizarTocador);
+audio.addEventListener('ended', () => pararFala());
+
+document.getElementById('tocador-voltar').addEventListener('click', () => { audio.currentTime = Math.max(0, audio.currentTime - 15); });
+document.getElementById('tocador-velocidade').addEventListener('click', (e) => {
+  velocidade = VELOCIDADES[(VELOCIDADES.indexOf(velocidade) + 1) % VELOCIDADES.length];
+  audio.playbackRate = velocidade;
+  e.currentTarget.textContent = `${velocidade}x`.replace('.', ',');
+});
+
 document.getElementById('tocador-pausa').addEventListener('click', () => {
-  // Pausa "de verdade": cancela e, ao continuar, recomeça o pedaço atual (o pause do iPhone falha às vezes)
+  if (modoAudio) { if (audio.paused) audio.play(); else audio.pause(); return; }
+  // Voz do aparelho: pausa "de verdade" (cancela e, ao continuar, recomeça o pedaço atual; o pause do iPhone falha às vezes)
   fala.pausado = !fala.pausado;
   if (fala.pausado) speechSynthesis.cancel(); else falarPedaco();
   atualizarTocador();
@@ -770,13 +830,15 @@ document.getElementById('tocador-pausa').addEventListener('click', () => {
 document.getElementById('tocador-parar').addEventListener('click', pararFala);
 if (temVoz) speechSynthesis.addEventListener?.('voiceschanged', () => {}); // carrega a lista de vozes
 
-/** O que ler para cada botão "Ouvir". */
-function ouvirTipo(tipo) {
+/** O que ler para cada botão "Ouvir": o áudio gravado, se houver; senão, a voz do aparelho. */
+async function ouvirTipo(tipo) {
   if (tipo === 'analise') {
     const ed = rotaAtual().tela === 'edicao' ? estado.edicaoAberta : estado.analise;
-    ouvir(telas.textoParaOuvir('analise', ed), ed?.destaque?.titulo);
+    const pronto = await audioPronto('destaque', ed);
+    if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('analise', ed), ed?.destaque?.titulo);
   } else if (tipo === 'aula') {
-    ouvir(telas.textoParaOuvir('aula', estado.temaAberto), estado.temaAberto?.titulo);
+    const pronto = await audioPronto('tema', estado.temaAberto);
+    if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('aula', estado.temaAberto), estado.temaAberto?.titulo);
   } else if (tipo === 'fato') {
     const fato = acharFato(folha.dataset.fato);
     ouvir(telas.textoParaOuvir('fato', fato), fato?.titulo, { lingua: fato?.materias?.[0]?.idioma === 'en' ? 'en' : '' });

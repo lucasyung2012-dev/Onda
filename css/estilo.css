@@ -1811,3 +1811,9 @@ body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
 .tocador-texto strong { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tocador .botao-icone { width: 38px; height: 38px; box-shadow: none; background: var(--superficie-2); }
 @media (min-width: 900px) { .tocador { left: 120px; bottom: 20px; } }
+/* Tocador do áudio gravado: voltar 15 s e velocidade */
+.tocador { grid-template-columns: auto 1fr repeat(4, auto); gap: 6px; }
+.tocador [hidden] { display: none !important; }
+.tocador .tocador-texto-botao { width: auto; min-width: 38px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: var(--texto); }
+.tocador .tocador-texto-botao::before { display: none; }
+.tocador-texto small { font-variant-numeric: tabular-nums; }

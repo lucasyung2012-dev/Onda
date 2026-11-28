@@ -76,7 +76,9 @@
   <!-- Tocador do "Ouvir": aparece enquanto o app lê em voz alta -->
   <div id="tocador" class="tocador" hidden>
     <span class="icone i-ouvir" aria-hidden="true"></span>
-    <div class="tocador-texto"><small data-t="Ouvindo">Ouvindo</small><strong id="tocador-titulo"></strong></div>
+    <div class="tocador-texto"><small id="tocador-estado">Ouvindo</small><strong id="tocador-titulo"></strong></div>
+    <button class="botao-icone tocador-texto-botao" type="button" id="tocador-voltar" aria-label="Voltar 15 segundos" hidden>-15</button>
+    <button class="botao-icone tocador-texto-botao" type="button" id="tocador-velocidade" aria-label="Velocidade" hidden>1x</button>
     <button class="botao-icone" type="button" id="tocador-pausa" aria-label="Pausar"></button>
     <button class="botao-icone" type="button" id="tocador-parar" aria-label="Parar" style="--icone:var(--i-fechar)"></button>
   </div>

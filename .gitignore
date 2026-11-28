@@ -24,3 +24,8 @@ data/app/tema-en.json
 
 # Pasta montada na publicação do site (coletor/site.mjs)
 _site/
+
+# Áudio do dia ("Ouvir"): só o de hoje, no ramo "dados" (ver coletor/audio.mjs)
+data/app/audio/
+piper/
+vozes/
