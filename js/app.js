@@ -60,7 +60,7 @@ async function noIdioma(base) {
 
 async function carregar() {
   const opcional = (c) => lerJson(c).catch(() => null); // sem esses, o app funciona mesmo assim
-  const [dados, analise, tema, temas, edicoes, fontes, relatorio] = await Promise.all([
+  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas] = await Promise.all([
     lerJson('data/app/hoje.json'),
     noIdioma('analise'),
     noIdioma('tema'),
@@ -68,6 +68,7 @@ async function carregar() {
     opcional('data/app/edicoes.json'),
     opcional('data/fontes.json'),
     opcional('data/relatorio-coleta.json'),
+    opcional('data/app/capas.json'), // manchetes de cada caderno (primeira página)
   ]);
   // Domínio de cada fonte (para mostrar o logotipo dela no Explorar)
   dados.dominios = {};
@@ -76,7 +77,7 @@ async function carregar() {
     if (partes.length > 2 && ['www', 'rss', 'feeds', 'feed', 'moxie', 'english', 'en'].includes(partes[0])) partes.shift();
     dados.dominios[f.nome] = partes.join('.');
   }
-  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, areas: {} }); // as abas do jornal baixam de novo quando abrir
+  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, areas: {} }); // as abas do jornal baixam de novo quando abrir
 }
 
 /** Trocou o idioma: busca de novo a análise e o tema na língua escolhida. */
@@ -185,32 +186,44 @@ function htmlDaRota({ tela, partes }) {
       }
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
-    default: {
-      const html = telas.telaHoje(analise, dados, telas.resumoIndicadores(estado.indicadores), estado.tema);
-      const atraso = mensagemDeAtraso();
-      // Sexta, sábado e domingo: atalho para "Sua semana no Onda" no Hoje
-      const diaSemana = new Date(`${hojeData()}T12:00:00-03:00`).getUTCDay();
-      const comSemana = [5, 6, 0].includes(diaSemana) ? html.replace('<div class="atalhos cascata"', `${telas.atalhoSemana()}<div class="atalhos cascata"`) : html;
-      return atraso ? comSemana.replace('<div class="tela">', `<div class="tela">${telas.avisoAtraso(atraso)}`) : comSemana;
-    }
+    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, tema: estado.tema, indicadoresHtml: telas.resumoIndicadores(estado.indicadores), edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
 
-/** Acha um fato nas notícias de hoje (geopolítica) ou nas abas do jornal já abertas. */
+/** O caderno de Geopolítica: o Hoje de sempre (destaque, análise, também importa, tema). */
+function cadernoGeopolitica() {
+  const { dados, analise } = estado;
+  const html = telas.telaHoje(analise, dados, telas.resumoIndicadores(estado.indicadores), estado.tema);
+  // Sexta, sábado e domingo: atalho para "Sua semana no Onda"
+  const diaSemana = new Date(`${hojeData()}T12:00:00-03:00`).getUTCDay();
+  return [5, 6, 0].includes(diaSemana) ? html.replace('<div class="atalhos cascata"', `${telas.atalhoSemana()}<div class="atalhos cascata"`) : html;
+}
+
+/** Número da edição do jornal: quantos dias de destaque já saíram (contando hoje). */
+function numeroDaEdicao() {
+  const dias = new Set((estado.edicoes?.edicoes || []).map((e) => e.data));
+  if (estado.analise?.dataReferencia) dias.add(estado.analise.dataReferencia);
+  return dias.size || 1;
+}
+
+/** Acha um fato nas notícias de hoje (geopolítica), nas manchetes dos cadernos ou nas abas já abertas. */
 function acharFato(id) {
   return estado.dados.fatos.find((f) => f.id === id)
+    || Object.values(estado.capas?.cadernos || {}).flat().find((f) => f.id === id)
     || Object.values(estado.areas).flatMap((a) => a?.fatos || []).find((f) => f.id === id);
 }
 
 /** Aba do jornal: baixa o arquivo da área só na primeira vez que abre (o app fica leve). */
 function telaDaArea(area) {
-  if (!telas.AREAS_JORNAL.includes(area) || area === 'geopolitica') { location.hash = '#hoje'; return ''; }
+  if (area === 'geopolitica') return cadernoGeopolitica();
+  if (!telas.AREAS_JORNAL.includes(area)) { location.hash = '#hoje'; return ''; }
   const extra = { indicadoresHtml: area === 'economia' ? telas.resumoIndicadores(estado.indicadores) : '' };
   if (estado.areas[area]) return telas.telaArea(area, estado.areas[area], estado.dados, extra);
   const chave = location.hash;
   lerJson(`data/app/area-${area}.json`)
     .then((d) => { estado.areas[area] = d; if (location.hash === chave) conteudo.innerHTML = telas.telaArea(area, d, estado.dados, extra); })
-    .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaErro(emIngles() ? 'Could not load this section. Check your connection.' : 'Não deu para carregar esta aba. Confira a conexão.'); });
+    // Caderno novo, que a coleta ainda não preencheu: mostra o aviso de "ainda sem notícias"
+    .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaArea(area, { fatos: [], totalNoticias: 0, totalFontes: 0, geradoEm: estado.dados.geradoEm }, estado.dados, extra); });
   return telas.telaArea(area, null, estado.dados);
 }
 

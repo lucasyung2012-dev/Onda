@@ -74,6 +74,8 @@ const ICONES = {
   lampada: '<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10c1 1 1 2 1 3h6c0-1 0-2 1-3a6 6 0 0 0-4-10z"/>',
   calendario: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   pergunta: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/>',
+  controle: '<rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 10.5v4M5 12.5h4"/><circle cx="16" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/>',
+  claquete: '<rect x="3" y="9" width="18" height="11" rx="2"/><path d="M3 9l1.5-4.5 15.5 0L21 9M8.5 4.5L7 9M13.5 4.5L12 9M18.5 4.5L17 9"/>',
   corrente: '<path d="M4 12h4M16 12h4M8 8h8v8H8z"/>',
 };
 const iconeParte = (nome, cor) => `<span class="icone-parte" style="--cor:${cor}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES[nome] || ICONES.noticia}</svg></span>`;
@@ -345,14 +347,116 @@ function saudacao() {
 // ---------- Abas do jornal ----------
 // Geopolítica é o Hoje de sempre (destaque, análise, tema). As outras áreas
 // mostram as notícias e os artigos das fontes de cada uma.
-export const AREAS_JORNAL = ['geopolitica', 'economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude'];
+export const AREAS_JORNAL = ['geopolitica', 'economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude', 'games', 'cinema'];
 
-/** A barra de abas do jornal, no alto do Hoje e de cada área. */
+/** A barra dos cadernos do jornal: a primeira página e cada caderno. */
 export function barraAreas(atual) {
+  const en = emIngles();
   return `
-    <nav class="barra-areas" aria-label="${emIngles() ? 'Sections' : 'Editorias'}">
-      ${AREAS_JORNAL.map((a) => `<a href="${a === 'geopolitica' ? '#hoje' : `#area/${a}`}" style="--cor:${caixaDe(a)[3]}"${a === atual ? ' aria-current="page"' : ''}>${esc(nomeCaixa(a))}</a>`).join('')}
+    <nav class="barra-areas" aria-label="${en ? 'Sections' : 'Cadernos'}">
+      <a href="#hoje" style="--cor:var(--texto)"${atual === 'primeira' ? ' aria-current="page"' : ''}>${en ? 'Front page' : 'Primeira página'}</a>
+      ${AREAS_JORNAL.map((a) => `<a href="#area/${a}" style="--cor:${caixaDe(a)[3]}"${a === atual ? ' aria-current="page"' : ''}>${esc(nomeCaixa(a))}</a>`).join('')}
     </nav>`;
+}
+
+/** Título de jornal com a pílula do caderno (cor e ícone). */
+const rotuloCaderno = (a) => `<span class="rotulo-caderno" style="--cor:${caixaDe(a)[3]}">${esc(nomeCaixa(a))}</span>`;
+
+/**
+ * PRIMEIRA PÁGINA: o Onda como um jornal. Cabeçalho com o nome e a edição,
+ * a manchete (o destaque de geopolítica, com análise), "O dia em 5 linhas",
+ * a manchete de cada caderno, o tema do dia e os números.
+ */
+export function telaPrimeiraPagina(analise, dados, { capas = null, tema = null, indicadoresHtml = '', edicao = 1, aviso = '' } = {}) {
+  const en = emIngles();
+  const cadernos = capas?.cadernos || {};
+  const d = analise?.status === 'ok' ? analise.destaque : null;
+  const deHoje = analise?.dataReferencia === dados.dataReferencia;
+  const ptPrimeiro = (lista = []) => lista.find((f) => f.materias?.some((m) => m.idioma === 'pt')) || lista[0];
+
+  const cabecalhoJornal = `
+    <header class="cabecalho-jornal">
+      <small>${en ? 'Edition' : 'Edição'} nº ${edicao} · ${esc(dataPorExtenso(dados.dataReferencia))}</small>
+      <h1>Onda</h1>
+      <small>${en ? 'from the world to you' : 'do mundo até você'} · ${en ? 'updated' : 'atualizado às'} ${hora(dados.geradoEm)}</small>
+    </header>
+    ${barraAreas('primeira')}
+    ${aviso ? avisoAtraso(aviso) : ''}`;
+
+  // A manchete: o destaque do dia (geopolítica), com a análise completa
+  const manchete = d ? `
+    <section class="manchete">
+      <p class="rotulo">${rotuloCaderno('geopolitica')} ${deHoje ? t('Destaque do dia') : `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}`}</p>
+      <a class="capa" href="#analise">
+        ${imagem({ url: d.imagem, credito: d.credito, regiao: d.regioes[0], nomeRegiao: dados.nomesRegioes[d.regioes[0]] })}
+        <div class="capa-texto"><h2>${esc(d.titulo)}</h2><p class="frase-capa">${esc(d.emUmaFrase)}</p></div>
+      </a>
+      <div class="manchete-acoes">
+        ${seloMini(d.checagem)}
+        <a class="botao principal" href="#analise">${t('Ler a análise completa')} <span class="icone i-seta" aria-hidden="true"></span></a>
+        ${botaoOuvir('analise')}
+      </div>
+    </section>` : '';
+
+  // O dia em 5 linhas: a manchete, os 2 que mais importam e as manchetes de 2 cadernos
+  const linhas = [
+    d && { texto: d.titulo, href: '#analise', caderno: 'geopolitica' },
+    ...(analise?.tambemImporta || []).slice(0, 2).map((x) => ({ texto: x.tituloPt, fato: x.fatoId, caderno: 'geopolitica' })),
+    ...['economia', 'esporte', 'ciencia', 'tecnologia', 'saude'].map((a) => { const f = ptPrimeiro(cadernos[a]); return f && { texto: f.titulo, fato: f.id, caderno: a }; }),
+  ].filter(Boolean).slice(0, 5);
+  const cincoLinhas = linhas.length ? `
+    <section class="secao dia-em-5">
+      <div class="secao-cabeca"><h2>${en ? 'The day in 5 lines' : 'O dia em 5 linhas'}</h2></div>
+      <ol>${linhas.map((l) => `<li>${l.href ? `<a href="${l.href}">` : `<button type="button" data-fato="${esc(l.fato)}">`}${rotuloCaderno(l.caderno)}<span>${esc(l.texto)}</span>${l.href ? '</a>' : '</button>'}</li>`).join('')}</ol>
+    </section>` : '';
+
+  // A manchete de cada caderno, com foto e resumo
+  const outros = AREAS_JORNAL.filter((a) => a !== 'geopolitica' && cadernos[a]?.length);
+  const manchetesCadernos = outros.length ? `
+    <section class="secao">
+      <div class="secao-cabeca"><h2>${en ? 'In the sections' : 'Nos cadernos'}</h2></div>
+      <div class="grade-cadernos">${outros.map((a) => { const f = ptPrimeiro(cadernos[a]); return `
+        <article class="caderno-capa" style="--cor:${caixaDe(a)[3]}">
+          <button type="button" class="caderno-capa-noticia" data-fato="${esc(f.id)}">
+            ${f.imagem ? `<img src="${esc(f.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="sem-foto-caderno">${iconeParte(caixaDe(a)[2], caixaDe(a)[3])}</span>`}
+            <div>
+              ${rotuloCaderno(a)}
+              <h3>${esc(f.titulo)}</h3>
+              ${f.resumo ? `<p>${esc(f.resumo)}</p>` : ''}
+              <small>${f.fontes > 1 ? (en ? `${f.fontes} sources` : `${f.fontes} fontes`) : esc(f.materias?.[0]?.fonte || '')} · ${tempoRelativo(f.maisRecente)}</small>
+            </div>
+          </button>
+          <a class="ver-caderno" href="#area/${a}">${en ? 'Open section' : 'Ver o caderno'} <span class="icone i-seta" aria-hidden="true"></span></a>
+        </article>`; }).join('')}</div>
+    </section>` : '';
+
+  const temaOk = tema?.status === 'ok';
+  const temaHtml = temaOk ? `
+    <section class="secao">
+      <div class="secao-cabeca"><h2>${t('Tema do dia')}</h2></div>
+      <a class="tema-do-dia tema-atalho" href="#tema/${esc(tema.dataReferencia)}">
+        <p class="rotulo">${t('Entender o mundo')}</p>
+        <h3>${esc(tema.titulo)}</h3>
+        <p>${esc(tema.pergunta)}</p>
+      </a>
+    </section>` : '';
+
+  return `
+    <div class="tela primeira-pagina">
+      ${cabecalhoJornal}
+      <div class="primeira-grade">
+        <div>${manchete}${cincoLinhas}</div>
+        <div>${manchetesCadernos}</div>
+      </div>
+      ${temaHtml}
+      ${indicadoresHtml}
+      <div class="secao">
+        <div class="atalhos cascata">
+          <a class="atalho" href="#area/geopolitica" style="--i:1"><strong>${numero(dados.fatos.length)}</strong><span>${en ? 'world stories in the Geopolitics section' : 'fatos do mundo no caderno de Geopolítica'}</span></a>
+          <a class="atalho" href="#edicoes" style="--i:2"><strong>${en ? 'History' : 'Histórico'}</strong><span>${t('Edições anteriores')}</span></a>
+        </div>
+      </div>
+    </div>`;
 }
 
 /** Tela de uma área do jornal (economia, esporte, ciência...). */
@@ -395,7 +499,7 @@ export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) 
           <div class="carrossel">${emAlta.map((f) => `
             <button class="cartao-noticia" type="button" data-fato="${esc(f.id)}">
               <img src="${esc(f.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">
-              <div><h3>${esc(f.titulo)}</h3><small>${fonteDe(f)} · ${tempoRelativo(f.maisRecente)}</small></div>
+              <div><h3>${esc(f.titulo)}</h3>${f.resumo ? `<p>${esc(f.resumo)}</p>` : ''}<small>${fonteDe(f)} · ${tempoRelativo(f.maisRecente)}</small></div>
             </button>`).join('')}</div>
         </div>` : ''}
       ${indicadoresHtml}
@@ -932,6 +1036,8 @@ export const CAIXAS = {
   cultura: ['Cultura', 'Culture', 'olho', '#D98B3A'],
   esporte: ['Esporte', 'Sports', 'alvo', '#2E8B57'],
   'meio-ambiente': ['Meio ambiente', 'Environment', 'corrente', '#5A8F29'],
+  games: ['Games e internet', 'Games & internet', 'controle', '#7B4FD6'],
+  cinema: ['Cinema e séries', 'Film & TV', 'claquete', '#C2412D'],
   outros: ['Outros', 'Other', 'livro', '#6B7F92'],
 };
 const caixaDe = (c) => CAIXAS[c] || CAIXAS.outros;

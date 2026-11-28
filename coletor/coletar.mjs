@@ -117,7 +117,7 @@ function escolherDestaque(fatos, porId) {
 
 // As abas do jornal além da geopolítica. Cada uma vira um arquivo pequeno
 // (data/app/area-<id>.json), que o app só baixa quando você abre a aba.
-const AREAS = ['economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude'];
+const AREAS = ['economia', 'esporte', 'ciencia', 'tecnologia', 'cultura', 'saude', 'games', 'cinema'];
 const FATOS_POR_AREA = 40;
 const MATERIAS_POR_FATO_AREA = 6;
 
@@ -147,7 +147,16 @@ function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
         .map((f) => fatoParaApp(f, porId, MATERIAS_POR_FATO_AREA)),
     };
   }
-  return { areas, hoje: {
+  // Manchetes de cada caderno para a primeira página (arquivo pequeno): as 3 mais
+  // cobertas, preferindo as que têm foto e matéria em português.
+  const nota = (f) => f.fontes * 2 + (f.imagem ? 3 : 0) + (f.noticias.some((id) => porId.get(id)?.idioma === 'pt') ? 2 : 0);
+  const capas = { geradoEm: agora.toISOString(), dataReferencia: hoje, cadernos: {} };
+  for (const area of ['geopolitica', ...AREAS]) {
+    capas.cadernos[area] = todosOsFatos.filter((f) => (f.area || 'geopolitica') === area)
+      .sort((a, b) => nota(b) - nota(a) || b.maisRecente.localeCompare(a.maisRecente))
+      .slice(0, 3).map((f) => fatoParaApp(f, porId, 4));
+  }
+  return { areas, capas, hoje: {
     geradoEm: agora.toISOString(),
     dataReferencia: hoje,
     fuso: FUSO,
@@ -348,6 +357,7 @@ async function principal() {
   await gravarJson('data/app/hoje.json', app.hoje, { compacto: true });
   // Um arquivo pequeno por aba do jornal (economia, esporte, ciência...)
   for (const [area, dados] of Object.entries(app.areas)) await gravarJson(`data/app/area-${area}.json`, dados, { compacto: true });
+  await gravarJson('data/app/capas.json', app.capas, { compacto: true });
 
   // 8. Relatório da coleta.
   const comErro = relatorio.filter((r) => r.status === 'erro');

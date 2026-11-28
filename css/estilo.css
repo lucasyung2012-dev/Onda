@@ -1817,3 +1817,52 @@ body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
 .tocador .tocador-texto-botao { width: auto; min-width: 38px; padding: 0 8px; border-radius: 999px; font-size: 12.5px; font-weight: 800; color: var(--texto); }
 .tocador .tocador-texto-botao::before { display: none; }
 .tocador-texto small { font-variant-numeric: tabular-nums; }
+
+/* =============================================================
+   Primeira página (29/11): o Onda como jornal. Cabeçalho com o nome
+   e a edição, manchete, "O dia em 5 linhas" e a manchete de cada caderno.
+   ============================================================= */
+.cabecalho-jornal { text-align: center; padding: 6px 0 12px; border-bottom: 3px double var(--texto); }
+.cabecalho-jornal h1 { font-family: var(--fonte-titulo); font-size: 56px; line-height: 1; letter-spacing: -1.5px; margin: 4px 0 2px; }
+.cabecalho-jornal small { display: block; font-size: 12px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--texto-3); }
+
+.rotulo-caderno { display: inline-block; padding: 2px 8px; margin-right: 6px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; color: #fff; background: var(--cor); vertical-align: 1px; }
+
+.manchete { margin-top: 16px; display: grid; gap: 10px; }
+.manchete .capa { min-height: 360px; }
+.manchete-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.manchete-acoes .selo-mini { margin: 0; }
+
+.dia-em-5 ol { list-style: none; margin: 0; padding: 0; counter-reset: linha; display: grid; gap: 2px; }
+.dia-em-5 li { counter-increment: linha; }
+.dia-em-5 li > a, .dia-em-5 li > button {
+  display: grid; grid-template-columns: 30px 1fr; gap: 4px 10px; align-items: start; width: 100%;
+  padding: 10px 0; border: 0; border-bottom: 1px solid var(--divisor, var(--borda)); background: transparent;
+  text-align: left; text-decoration: none; color: var(--texto); font: inherit; cursor: pointer;
+}
+.dia-em-5 li > *::before { content: counter(linha); grid-row: span 2; font-family: var(--fonte-titulo); font-size: 26px; font-weight: 650; line-height: 1; color: var(--texto-3); }
+.dia-em-5 .rotulo-caderno { justify-self: start; }
+.dia-em-5 span:last-child { font-family: var(--fonte-titulo); font-size: 17px; font-weight: 600; line-height: 1.3; }
+
+.grade-cadernos { display: grid; gap: 12px; }
+.caderno-capa { border-radius: var(--raio); background: var(--superficie); box-shadow: var(--sombra-cartao, none); overflow: hidden; border-top: 4px solid var(--cor); }
+.caderno-capa-noticia { display: grid; grid-template-columns: 112px 1fr; gap: 12px; width: 100%; padding: 12px; border: 0; background: transparent; text-align: left; color: var(--texto); font: inherit; cursor: pointer; }
+.caderno-capa-noticia img, .sem-foto-caderno { width: 112px; height: 100px; border-radius: var(--raio-p); object-fit: cover; background: var(--superficie-2); }
+.sem-foto-caderno { display: grid; place-items: center; }
+.sem-foto-caderno .icone-parte { width: 44px; height: 44px; }
+.caderno-capa-noticia div { display: grid; gap: 5px; align-content: start; min-width: 0; }
+.caderno-capa-noticia .rotulo-caderno { justify-self: start; }
+.caderno-capa-noticia h3 { font-family: var(--fonte-titulo); font-size: 17px; font-weight: 600; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.caderno-capa-noticia p { font-size: 13.5px; line-height: 1.4; color: var(--texto-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.caderno-capa-noticia small { font-size: 12px; color: var(--texto-3); }
+.ver-caderno { display: flex; align-items: center; justify-content: flex-end; gap: 4px; padding: 0 12px 10px; font-size: 13px; font-weight: 700; color: var(--cor); text-decoration: none; }
+.ver-caderno .icone { width: 14px; height: 14px; }
+
+/* Em alta: com resumo, não só título e fonte */
+.cartao-noticia p { font-size: 13px; line-height: 1.4; color: var(--texto-2); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+@media (min-width: 1000px) {
+  .cabecalho-jornal h1 { font-size: 72px; }
+  .primeira-grade { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 28px; align-items: start; }
+  .primeira-grade > div > .secao:first-child { margin-top: 16px; }
+}
