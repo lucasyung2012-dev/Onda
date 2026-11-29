@@ -112,6 +112,10 @@ Aponte só problemas REAIS:
 - contradicao: o texto se contradiz;
 - implausivel: algo pouco verossímil (data impossível, cargo trocado, número absurdo), mesmo que pareça estar nas fontes;
 - brasil_forcado: ligação com o Brasil que as fontes não sustentam. ATENÇÃO: dizer que NÃO há efeito no Brasil (ex.: "não altera a rotina no Brasil agora") NÃO é problema; não marque.
+Confira com atenção especial (erros reais de 29/11):
+- ATRIBUIÇÃO: se o fato vem da reportagem de UM veículo ("segundo o Washington Post", "fontes anônimas disseram ao jornal X"), o texto, e o título também, tem de dizer "diz o X" ou "segundo o X". Afirmado como fato comprovado = "exagero", com a correção já atribuída.
+- SITUAÇÃO DE LEI OU PROJETO: "apresentada", "aprovada", "sancionada", "em vigor" têm de ser exatamente o que as fontes dizem. Trocar uma pela outra = "numero_errado".
+- FUTURO INVENTADO: competição, vaga, edição, ano ou evento futuro que as fontes não citam (ex.: "classificado para o Mundial de 2029") = "sem_fonte", com correção vazia.
 ${extra}
 Responda em JSON:
 {"conferidas": <quantas afirmações você conferiu no total>,
@@ -140,7 +144,7 @@ function filtrarCorrecoes(problemas, fontes) {
       return null;
     }
     if (!correcao.trim() && PROTEGIDAS[p.onde]) return { ...p, trecho: p.trecho, correcao: PROTEGIDAS[p.onde] };
-    if (!correcao.trim() && p.onde === 'emUmaFrase') return null; // a frase principal nunca some
+    if (!correcao.trim() && (p.onde === 'emUmaFrase' || p.onde === 'titulo')) return null; // a frase principal e o título nunca somem
     return p;
   }).filter(Boolean);
 }
@@ -179,6 +183,35 @@ export async function revisarDestaque(analise, usadas) {
   // As listas guardam o texto em campos diferentes
   const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse' };
   return revisar({ fontes, partes, suspeitos, alvo: analise, listas });
+}
+
+// ---------- Destaque do caderno ----------
+
+/**
+ * Revisa o destaque do caderno (muda `edicao` no lugar). Antes saía sem
+ * revisão nenhuma (29/11: "classificação para o Mundial de Clubes de 2029",
+ * que nenhuma matéria dizia). Primeiro sem IA: ponto com número que não
+ * está nas matérias sai. Depois a IA revisa o resto.
+ */
+export async function revisarCaderno(edicao, materias) {
+  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}): ${m.titulo}. ${(m.resumo || '').slice(0, 500)}`).join('\n');
+  const feitos = [];
+  edicao.pontos = (edicao.pontos || []).filter((p) => {
+    const ok = !numerosSuspeitos(p, fontes).length;
+    if (!ok) feitos.push({ onde: 'pontos', tipo: 'numero_errado', explicacao: 'número não encontrado nas matérias', antes: p, depois: '(removido)' });
+    return ok;
+  });
+  const partes = [
+    ['titulo', edicao.titulo],
+    ['emUmaFrase', edicao.emUmaFrase],
+    ['oQueAconteceu', edicao.oQueAconteceu],
+    ['porQueImporta', edicao.porQueImporta],
+    ...edicao.pontos.map((p, i) => [`pontos[${i}]`, p]),
+    ['chegaEmVoce.texto', edicao.chegaEmVoce?.texto],
+  ].filter(([, v]) => v);
+  const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
+  const r = await revisar({ fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto' } });
+  return { conferidas: r.conferidas + feitos.length, corrigidas: r.corrigidas + feitos.length, itens: [...feitos, ...r.itens].slice(0, 12), em: r.em };
 }
 
 // ---------- Tema ----------

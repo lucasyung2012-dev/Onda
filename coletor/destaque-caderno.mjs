@@ -20,6 +20,7 @@
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { perguntarIA, temIA } from './ia.mjs';
+import { revisarCaderno } from './revisor.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const RODIZIO = ['ciencia', 'esporte', 'economia', 'tecnologia', 'brasil', 'musica', 'saude', 'games', 'cultura', 'educacao', 'cinema'];
@@ -37,6 +38,7 @@ const inteiro = (i, max) => Number.isInteger(i) && i >= 0 && i < max;
 
 const REGRAS = `Você é o editor do Onda, um jornal pessoal de um estudante brasileiro de São Paulo, curioso e jovem.
 Regras: use SOMENTE as informações das matérias fornecidas; não invente fatos, números, datas, nomes ou citações. Separe fato de opinião. Não exagere o impacto no Brasil.
+Atribuição: fato que vem da reportagem de UM veículo ("segundo o Washington Post", "fontes disseram ao jornal X") sai sempre atribuído, no título e no texto ("diz o X", "segundo o X"), nunca como fato comprovado. A situação de uma lei ou projeto (apresentado, aprovado, sancionado, em vigor) é exatamente a que as fontes dizem. Nunca acrescente competição, vaga, edição, ano ou evento futuro que as fontes não citem.
 Estilo: português do Brasil, claro, direto e envolvente; frases curtas; explique termos difíceis. Responda apenas com JSON válido.`;
 
 /** A foto principal de uma matéria: a do link compartilhado (og:image ou twitter:image). */
@@ -151,6 +153,15 @@ Escolha o acontecimento MAIS IMPORTANTE ou mais interessante para um estudante b
     fontesUsadas: materias.slice(0, 8).map((m) => ({ fonte: m.fonteNome, pais: m.pais, titulo: m.titulo, link: m.link, idioma: m.idioma })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
+  // Quem escreve não é quem revisa: confere números, atribuição e futuro inventado
+  // contra as matérias. Se a revisão falhar, o destaque sai assim mesmo.
+  try {
+    edicao.revisao = await revisarCaderno(edicao, materias.slice(0, 8));
+    console.log(`  Revisão: ${edicao.revisao.conferidas} conferidas, ${edicao.revisao.corrigidas} corrigidas`);
+    for (const i of edicao.revisao.itens) console.log(`    [${i.tipo}] ${i.antes} -> ${i.depois}`);
+  } catch (erro) {
+    console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
+  }
   doDia.versoes.push(edicao);
   await gravarJson(`data/cadernos/${hoje}.json`, doDia);
   indice.usados = [...(indice.usados || []).filter((u) => u.data !== hoje), { data: hoje, area }].slice(-60);
