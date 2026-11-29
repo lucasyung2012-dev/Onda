@@ -22,6 +22,7 @@
 
 import { readFile, writeFile, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { perguntarIA, temIA } from './ia.mjs';
 
@@ -135,8 +136,10 @@ async function principal() {
   let primeiro = true;
   for (const [nome, obj, valido, material, titulo] of pedidos) {
     if (!valido(obj)) { console.log(`  ${nome}: não há conteúdo de hoje.`); continue; }
-    // Já gravado para esta versão? Não grava de novo.
-    if (info[nome]?.data === obj.dataReferencia && info[nome]?.geradoEm === obj.geradoEm) { console.log(`  ${nome}: áudio já está em dia.`); continue; }
+    // Já gravado para este MESMO texto? Não grava de novo. Compara o conteúdo, e não o
+    // horário: uma correção à mão no texto também refaz o áudio (29/11: o Mundial 2029 seguia no MP3).
+    const versao = createHash('sha1').update(material(obj)).digest('hex').slice(0, 12);
+    if (info[nome]?.data === obj.dataReferencia && info[nome]?.versao === versao) { console.log(`  ${nome}: áudio já está em dia.`); continue; }
     try {
       if (!primeiro) await esperar(PAUSA);
       primeiro = false;
@@ -144,7 +147,7 @@ async function principal() {
       const roteiro = await escreverRoteiro(nome, material(obj));
       console.log(`  ${roteiro.split(/\s+/).length} palavras. Gravando a voz…`);
       const { duracao, tamanho } = await gravar(roteiro, nome);
-      info[nome] = { data: obj.dataReferencia, geradoEm: obj.geradoEm, titulo: titulo(obj), duracao, arquivo: `data/app/audio/${nome}.mp3`, roteiro };
+      info[nome] = { data: obj.dataReferencia, geradoEm: obj.geradoEm, versao, titulo: titulo(obj), duracao, arquivo: `data/app/audio/${nome}.mp3`, roteiro };
       if (info.erros) delete info.erros[nome];
       console.log(`  ${nome}.mp3:${Math.round(duracao / 6) / 10} min, ${Math.round(tamanho / 1024)} KB`);
     } catch (erro) {
