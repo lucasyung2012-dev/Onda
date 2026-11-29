@@ -2424,3 +2424,32 @@ button.heroi-capa { width: 100%; border: 0; padding: 0; text-align: left; font: 
   .resumo-bloco { grid-template-columns: 1fr; }
   .cartao-topo.com-foto { min-height: 240px; }
 }
+
+/* =============================================================
+   Boletim do robô (#robo, 29/11): o que saiu bem e o que precisa de você.
+   ============================================================= */
+.link-boletim { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; margin-top: 10px; padding: 12px 14px; border-radius: var(--raio-p, 14px); background: var(--acento-fundo); color: var(--texto); text-decoration: none; }
+.link-boletim .icone { width: 22px; height: 22px; background: var(--acento); }
+.link-boletim strong { display: block; font-size: 14.5px; color: var(--acento); }
+.link-boletim small { font-size: 12.5px; color: var(--texto-2); }
+.tela-boletim { display: grid; gap: 12px; align-content: start; }
+.boletim-farol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.boletim-farol div { padding: 12px 6px; border-radius: 18px; background: var(--superficie); text-align: center; border: 1px solid var(--borda); }
+.boletim-farol strong { display: block; font-family: var(--fonte-titulo); font-size: 30px; line-height: 1.1; }
+.boletim-farol span { font-size: 12px; font-weight: 700; color: var(--texto-3); }
+.boletim-farol .voce strong { color: var(--perigo); }
+.boletim-farol .atencao strong { color: var(--alerta); }
+.boletim-farol .ok strong { color: var(--sucesso); }
+.boletim-tudo-certo { padding: 12px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sucesso) 14%, transparent); color: var(--texto); font-weight: 600; font-size: 14.5px; }
+.boletim-grupo { margin-top: 8px; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); }
+.boletim-grupo.voce { color: var(--perigo); }
+.boletim-grupo.atencao { color: var(--alerta); }
+.boletim-lista { display: grid; gap: 8px; }
+.boletim-item { display: grid; grid-template-columns: 12px 1fr auto; gap: 10px; align-items: start; padding: 12px; border-radius: 16px; background: var(--superficie); border: 1px solid var(--borda); color: var(--texto); text-decoration: none; }
+.boletim-item strong { display: block; font-size: 14.5px; line-height: 1.3; }
+.boletim-item small { display: block; margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--texto-2); overflow-wrap: anywhere; }
+.boletim-item > span { color: var(--texto-3); font-size: 20px; line-height: 1; }
+.boletim-ponto { width: 12px; height: 12px; margin-top: 4px; border-radius: 50%; background: var(--sucesso); }
+.boletim-item.atencao .boletim-ponto { background: var(--alerta); }
+.boletim-item.voce .boletim-ponto { background: var(--perigo); box-shadow: 0 0 0 4px color-mix(in srgb, var(--perigo) 22%, transparent); }
+.boletim-item.voce { border-color: color-mix(in srgb, var(--perigo) 40%, var(--borda)); }

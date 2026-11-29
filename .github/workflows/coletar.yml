@@ -57,6 +57,11 @@ jobs:
         continue-on-error: true
         run: node coletor/indicadores.mjs
 
+      # Boletim do robô (o que precisa de você), sem IA. Se falhar, a coleta segue.
+      - name: Boletim do robô
+        continue-on-error: true
+        run: node coletor/boletim.mjs
+
       # Substitui o ramo "dados" (um commit só, sem acumular histórico).
       # A main não recebe commit: assim o repositório não cresce a cada 3 horas.
       - name: Guardar as notícias

@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # Os arquivos que mudam a cada coleta (estão no .gitignore da main).
-ARQUIVOS=(data/noticias/*.json data/app/hoje.json data/app/area-*.json data/app/capas.json data/app/audio/* data/app/indicadores.json data/relatorio-coleta.json)
+ARQUIVOS=(data/noticias/*.json data/app/hoje.json data/app/area-*.json data/app/capas.json data/app/audio/* data/app/indicadores.json data/app/boletim.json data/relatorio-coleta.json)
 
 case "${1:-}" in
   baixar)

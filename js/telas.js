@@ -2441,6 +2441,41 @@ export function secaoSaude(itens) {
             <div><strong>${esc(x.nome)}</strong><small>${x.quando ? `${en ? 'last' : 'última vez'}: ${dataHora(x.quando)}` : (en ? 'no data' : 'sem dado')}${x.detalhe ? ` · ${esc(x.detalhe)}` : ''}</small></div>
           </div>`).join('')}
       </div>
+      <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
+    </section>`;
+}
+
+// ---------- BOLETIM DO ROBÔ ----------
+// O que o robô fez hoje e o que precisa de alguém olhar (coletor/boletim.mjs).
+// Vermelho = precisa de você; amarelo = de olho; verde = em dia.
+
+export function telaBoletim(b) {
+  const voltar = `<button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Voltar')}</button>`;
+  if (!b?.itens) return `<section class="tela tela-boletim">${voltar}<h1 class="titulo-tela">Boletim do robô</h1><p class="vazio">O boletim ainda não foi gerado. Ele sai na próxima rodada do robô (a cada 3 horas e às 5h).</p></section>`;
+  const c = b.contagem || {};
+  const NOMES = { voce: 'precisa de você', atencao: 'de olho', ok: 'em dia' };
+  const linha = (i) => `
+    <${i.link ? `a href="${esc(i.link)}"` : 'div'} class="boletim-item ${esc(i.nivel)}">
+      <i class="boletim-ponto" aria-hidden="true"></i>
+      <div><strong>${esc(i.titulo)}</strong>${i.detalhe ? `<small>${esc(i.detalhe)}</small>` : ''}</div>
+      ${i.link ? '<span aria-hidden="true">›</span>' : ''}
+    </${i.link ? 'a' : 'div'}>`;
+  const grupo = (nivel) => {
+    const lista = b.itens.filter((i) => i.nivel === nivel);
+    return lista.length ? `<h2 class="boletim-grupo ${nivel}">${NOMES[nivel]}</h2><div class="boletim-lista">${lista.map(linha).join('')}</div>` : '';
+  };
+  return `
+    <section class="tela tela-boletim">
+      ${voltar}
+      <h1 class="titulo-tela">Boletim do robô</h1>
+      <p class="subtitulo">${esc(dataPorExtenso(b.dataReferencia))} · atualizado ${esc(dataHora(b.geradoEm))}</p>
+      <div class="boletim-farol">
+        <div class="voce"><strong>${c.voce || 0}</strong><span>${NOMES.voce}</span></div>
+        <div class="atencao"><strong>${c.atencao || 0}</strong><span>${NOMES.atencao}</span></div>
+        <div class="ok"><strong>${c.ok || 0}</strong><span>${NOMES.ok}</span></div>
+      </div>
+      ${c.voce ? '' : '<p class="boletim-tudo-certo">Nada vermelho hoje. Pode ler tranquilo.</p>'}
+      ${grupo('voce')}${grupo('atencao')}${grupo('ok')}
     </section>`;
 }
 

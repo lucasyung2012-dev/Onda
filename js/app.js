@@ -144,6 +144,7 @@ function rotaAtual() {
 /** Qual aba do rodapé fica acesa para cada tela */
 function abaDaTela(tela) {
   if (['analise', 'edicoes', 'edicao', 'indicadores'].includes(tela)) return 'hoje';
+  if (tela === 'robo') return 'meu';
   if (tela === 'tema') return 'temas';
   if (['area', 'destaque', 'explorar'].includes(tela)) return 'hoje';
   if (tela === 'analise-minha' || tela === 'semana') return 'meu';
@@ -188,6 +189,14 @@ function htmlDaRota({ tela, partes }) {
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
     case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    case 'robo': {
+      // Boletim do robô: baixado só quando você abre (arquivo pequeno, ramo "dados")
+      const chave = location.hash;
+      lerJson('data/app/boletim.json')
+        .then((b) => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(b); })
+        .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
+      return '<p class="carregando">Carregando…</p>';
+    }
     default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
