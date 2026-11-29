@@ -158,13 +158,14 @@ function nucleoDe(textos) {
 // YouTube (chave gratuita YOUTUBE_API_KEY nos Secrets): cada busca gasta 100 dos
 // 10.000 pontos grátis por dia. Sem a chave, este passo é pulado.
 const CONFIAVEIS = /bbc|cultura|nerdologia|manual do mundo|ci[eê]ncia todo dia|kurzgesagt|politize|brasil escola|dw|ted|vox|estad[aã]o|folha|nexo|g1|globo|cnn|band|uol|senado|c[aâ]mara|ag[eê]ncia brasil|tv brasil|futura|sebrae|nunca vi 1 cientista|meteoro|atila|pirula|historiar|parab[oó]lica|mundo sem fim|o primo rico|me poupe|economista sincero/i;
+let ultimaBusca = null; // o resultado da última busca (para o teste do YouTube)
 async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
   const chave = process.env.YOUTUBE_API_KEY;
   if (!chave || !consulta) return [];
   try {
     const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25&videoEmbeddable=true&safeSearch=strict&relevanceLanguage=pt&regionCode=BR&videoDuration=medium&q=${encodeURIComponent(consulta)}&key=${chave}`;
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) }).then((x) => x.json());
-    if (r.error) { console.log(`  YouTube: ${r.error.message}`); return []; }
+    if (r.error) { console.log(`  YouTube: ${r.error.message}`); ultimaBusca = { consulta, erro: r.error.message }; return []; }
     const itens = (r.items || []).map((i) => ({
       id: i.id?.videoId,
       titulo: decodificar(i.snippet?.title || ''),
@@ -175,8 +176,9 @@ async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
     const doTema = itens.filter((v) => { const t = ` ${semAcento(v.titulo).replace(/[^a-z0-9]+/g, ' ')} `; return nucleo.some((p) => t.includes(` ${p}`)); });
     const ordem = [...doTema.filter((v) => CONFIAVEIS.test(v.canal)), ...doTema.filter((v) => !CONFIAVEIS.test(v.canal))];
     console.log(`  YouTube "${consulta}": ${itens.length} achados, ${doTema.length} do tema`);
+    ultimaBusca = { consulta, achados: itens.length, doTema: doTema.length };
     return ordem.slice(0, quantos);
-  } catch (erro) { console.log(`  YouTube: ${erro.message}`); return []; }
+  } catch (erro) { console.log(`  YouTube: ${erro.message}`); ultimaBusca = { consulta, erro: erro.message }; return []; }
 }
 
 // ---------- Fotos (Wikimedia Commons) ----------
@@ -295,6 +297,23 @@ const salvar = (caminho, dados) => writeFile(arquivo(caminho), JSON.stringify(da
 const ultima = (dia) => (dia?.versoes ? dia.versoes.at(-1) : dia);
 
 async function principal() {
+  // Teste do YouTube (botão "testar o YouTube"): busca o vídeo dos últimos temas, mesmo
+  // que os feeds já tenham, e grava o resultado num arquivo público, sem mexer em nada
+  // do app. Só nomes e endereços de vídeo; a chave nunca entra no arquivo.
+  if (process.env.TESTAR_YOUTUBE === 'sim') {
+    const { temas = [] } = await lerJson('data/app/temas.json', { temas: [] });
+    const titulos = [...new Set(temas.map((x) => x.titulo).filter(Boolean))].slice(0, 3);
+    const resultado = { em: new Date().toISOString(), temChave: Boolean(process.env.YOUTUBE_API_KEY), buscas: [] };
+    for (const titulo of titulos) {
+      ultimaBusca = null;
+      const nucleo = nucleoDe([titulo]).length ? nucleoDe([titulo]) : semAcento(titulo).split(/[^a-z0-9]+/).filter((p) => p.length >= 5);
+      const videos = await buscarNoYouTube(`${titulo} explicado`, nucleo);
+      resultado.buscas.push({ tema: titulo, ...(ultimaBusca || {}), videos: videos.map((v) => ({ ...v, link: `https://www.youtube.com/watch?v=${v.id}` })) });
+    }
+    await salvar('data/teste-youtube.json', resultado);
+    console.log(JSON.stringify(resultado, null, 2));
+    return;
+  }
   // 1. Destaque de geopolítica
   const analise = await maisRecente('data/analises');
   const a = ultima(analise?.dia);
