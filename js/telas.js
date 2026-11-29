@@ -715,7 +715,7 @@ export function telaDestaqueCaderno(dc, dados) {
         chapeu: en ? 'Story of the day' : 'Destaque do dia', titulo: dc.titulo, frase: dc.emUmaFrase,
         fontes: (dc.fontesUsadas || []).map((f) => f.fonte), total: dc.fontes,
       })}
-      <div class="acoes-leitura">${botaoOuvir('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))} <span class="icone i-seta" aria-hidden="true"></span></a></div>
+      <div class="acoes-leitura">${botaoOuvir('caderno')}${botaoCompartilhar('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))} <span class="icone i-seta" aria-hidden="true"></span></a></div>
       ${dc.pontos?.length ? `${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'Understand fast' : 'Para entender rápido')}
         ${resumoBlocos(dc.pontos.map((p, i) => ({ rotulo: `${i + 1}`, texto: p, icone: ['lampada', 'alvo', 'olho'][i] || 'check', cor: ['#4F86C6', '#8A7FD1', '#D9A21B'][i] || cor })))}` : ''}
       ${fr && (fr.onde || fr.quando || fr.quem) ? `<div class="painel-notas">${fatosRapidos([{ rotulo: en ? 'Where' : 'Onde', valor: fr.onde }, { rotulo: en ? 'When' : 'Quando', valor: fr.quando }, { rotulo: en ? 'Who' : 'Quem', valor: fr.quem }])}</div>` : ''}
@@ -1047,7 +1047,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         titulo: d.titulo, frase: d.emUmaFrase, fontes: d.fontesUsadas.map((f) => f.fonte),
         selo: seloMini(d.checagem), regiao: etiquetaRegiao(regiao, dados, 'sobre-foto'),
       })}
-      <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}</div>
+      <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}${botaoCompartilhar('analise')}</div>
       ${opcoes.historia || ''}
       ${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'The essentials' : 'O essencial')}
       ${resumoBlocos([
@@ -2445,6 +2445,50 @@ export function secaoSaude(itens) {
       </div>
       <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
     </section>`;
+}
+
+// ---------- CARTÃO PARA COMPARTILHAR (js/compartilhar.js) ----------
+
+export function botaoCompartilhar(tipo) {
+  const en = emIngles();
+  return `<button class="botao" type="button" data-compartilhar="${tipo}"><svg class="icone-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>${en ? 'Share' : 'Compartilhar'}</button>`;
+}
+
+const dataBR = (iso) => iso.split('-').reverse().join('/');
+const fotosDe = (principal, midia, extras = []) => [principal, ...extras.map((f) => f.url), ...(midia?.fotos || []).map((f) => f.url)].filter(Boolean);
+
+/** O que vai no cartão do destaque de geopolítica (hoje ou de um dia antigo). */
+export function cartaoDoDestaque(analise) {
+  const en = emIngles();
+  const d = analise.destaque; const r = d.emTrintaSegundos || {};
+  return {
+    titulo: d.titulo, data: dataBR(analise.dataReferencia), dataIso: analise.dataReferencia,
+    fotos: fotosDe(d.imagem, d.midia), credito: d.credito, cor: caixaDe('geopolitica')[3],
+    selo: { nivel: d.checagem?.nivel, fontes: d.fontesUsadas.length },
+    linhas: [
+      { rotulo: en ? 'What' : 'O quê', texto: r.oQue || primeiraFrase(d.oQueAconteceu) },
+      { rotulo: en ? 'Why' : 'Por quê', texto: r.porQue || primeiraFrase(d.porQueImporta) },
+      { rotulo: en ? 'For you' : 'E você', texto: r.voce || d.chegaEmVoce?.texto, cor: '#FFD166' },
+    ],
+    link: `${location.origin}${location.pathname}#edicao/${analise.dataReferencia}`,
+  };
+}
+
+/** O que vai no cartão do destaque do caderno. */
+export function cartaoDoCaderno(dc) {
+  const en = emIngles();
+  return {
+    titulo: dc.titulo, data: dataBR(dc.dataReferencia), dataIso: dc.dataReferencia,
+    fotos: fotosDe(dc.imagem, dc.midia, dc.fotos || []), credito: dc.credito, cor: caixaDe(dc.area)[3],
+    selo: { nivel: null, fontes: dc.fontes },
+    chamada: en ? `Story of the day · ${nomeCaixa(dc.area)}` : `Destaque do dia · ${nomeCaixa(dc.area)}`,
+    linhas: [
+      { rotulo: en ? 'What' : 'O quê', texto: dc.emUmaFrase },
+      { rotulo: en ? 'Why' : 'Por quê', texto: primeiraFrase(dc.porQueImporta || '') },
+      { rotulo: en ? 'For you' : 'E você', texto: dc.chegaEmVoce?.texto, cor: '#FFD166' },
+    ],
+    link: `${location.origin}${location.pathname}#destaque`,
+  };
 }
 
 // ---------- HISTÓRIAS QUE CONTINUAM ----------

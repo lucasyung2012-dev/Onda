@@ -14,6 +14,7 @@ import * as dropbox from './dropbox.js';
 import { gerarPrompt } from './prompt.js';
 import * as avisos from './avisos.js';
 import * as config from './config.js';
+import { abrirCompartilhar } from './compartilhar.js';
 import { dataCurta, semAcento } from './util.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
 import { t, emIngles, REGIOES_EN, TEMAS_EN } from './textos.js';
@@ -1030,7 +1031,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1139,6 +1140,13 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.dataset.compartilhar) {
+    // Cartão para compartilhar: o destaque aberto (hoje ou dia antigo) ou o do caderno
+    const tela = rotaAtual().tela;
+    const an = tela === 'edicao' ? estado.edicaoAberta : estado.analise;
+    if (alvo.dataset.compartilhar === 'caderno' && estado.destaqueCaderno) abrirCompartilhar(telas.cartaoDoCaderno(estado.destaqueCaderno));
+    else if (an?.destaque) abrirCompartilhar(telas.cartaoDoDestaque(an));
+  }
   else if (alvo.dataset.seguir) {
     const id = alvo.dataset.seguir;
     const lista = lerLocal(HIST_SEGUINDO, []);
