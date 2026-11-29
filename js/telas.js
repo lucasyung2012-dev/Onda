@@ -548,7 +548,7 @@ const tituloSecao = (chapeu, titulo, link = '') => `
  *   - Geopolítica do dia, A maré do dia (5 manchetes), Cadernos com foto,
  *     O mundo em números (painel do mar) e o Tema do dia.
  */
-export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '', desafioHtml = '', globoHtml = '' } = {}) {
+export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '', desafioHtml = '', globoHtml = '', gostos = [], chegaHtml = '' } = {}) {
   const en = emIngles();
   const cadernos = capas?.cadernos || {};
   const geo = analise?.status === 'ok' ? analise.destaque : null;
@@ -639,11 +639,11 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   const cadernosHtml = `
     <section class="secao-jornal">
       ${tituloSecao(en ? 'Dive in' : 'Mergulhe', en ? 'Sections' : 'Cadernos')}
-      <div class="ilhas">${AREAS_JORNAL.map((a) => {
+      <div class="ilhas">${[...gostos.filter((g) => AREAS_JORNAL.includes(g)), ...AREAS_JORNAL.filter((a) => !gostos.includes(a))].map((a) => {
         const [, , icone, cor] = caixaDe(a);
         const top = ptPrimeiro(cadernos[a] || []);
         return `
-        <a class="ilha" href="#area/${a}" style="--cor:${cor}">
+        <a class="ilha${gostos.includes(a) ? ' favorita' : ''}" href="#area/${a}" style="--cor:${cor}">
           ${top?.imagem ? `<img src="${esc(top.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
           <span class="ilha-icone">${iconeParte(icone, '#fff')}</span>
           <span class="ilha-texto"><strong>${esc(nomeCaixa(a))}</strong>${top ? `<small>${esc(top.titulo)}</small>` : `<small>${en ? 'Arriving soon' : 'Chegando'}</small>`}</span>
@@ -679,6 +679,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
         <div>${destaque}${geopolitica}</div>
         <div>${mare}</div>
       </div>
+      ${chegaHtml}
       ${historiasHtml}
       ${globoHtml}
       ${cadernosHtml}
@@ -2070,7 +2071,7 @@ export function telaErro(mensagem) {
 
 // ---------- CONFIGURAÇÕES ----------
 
-export function telaConfig(config, { conectado = false, roboLigado = false, saudeHtml = '', avisosHtml = '' } = {}) {
+export function telaConfig(config, { conectado = false, roboLigado = false, saudeHtml = '', avisosHtml = '', meuJornalHtml = '' } = {}) {
   // Grupo de opções lado a lado (como um seletor). Cada botão grava uma escolha.
   const opcoes = (chave, lista) => `
     <div class="opcoes" role="group">
@@ -2085,6 +2086,7 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
     <div class="tela">
       <button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Hoje')}</button>
       <h1 class="titulo-tela">${t('Configurações')}</h1>
+      ${meuJornalHtml}
 
       <section class="grupo-config">
         <h2>${t('Aparência')}</h2>
@@ -2447,6 +2449,60 @@ export function secaoSaude(itens) {
       </div>
       <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
     </section>`;
+}
+
+// ---------- MEU JORNAL (ideia 4): assuntos preferidos e cidade ----------
+
+// Capitais (para o tempo de hoje, pelo Open-Meteo: gratuito e sem chave)
+export const CIDADES = [
+  ['Rio Branco', -9.97, -67.81], ['Maceió', -9.67, -35.74], ['Macapá', 0.03, -51.07], ['Manaus', -3.12, -60.02], ['Salvador', -12.97, -38.5],
+  ['Fortaleza', -3.73, -38.53], ['Brasília', -15.79, -47.88], ['Vitória', -20.32, -40.34], ['Goiânia', -16.69, -49.26], ['São Luís', -2.53, -44.3],
+  ['Cuiabá', -15.6, -56.1], ['Campo Grande', -20.47, -54.62], ['Belo Horizonte', -19.92, -43.94], ['Belém', -1.46, -48.5], ['João Pessoa', -7.12, -34.86],
+  ['Curitiba', -25.43, -49.27], ['Recife', -8.05, -34.88], ['Teresina', -5.09, -42.8], ['Rio de Janeiro', -22.91, -43.17], ['Natal', -5.79, -35.21],
+  ['Porto Alegre', -30.03, -51.23], ['Porto Velho', -8.76, -63.9], ['Boa Vista', 2.82, -60.67], ['Florianópolis', -27.6, -48.55], ['São Paulo', -23.55, -46.63],
+  ['Aracaju', -10.91, -37.07], ['Palmas', -10.18, -48.33],
+].sort((a, b) => a[0].localeCompare(b[0], 'pt'));
+
+/** Grupo "Meu jornal" nas Configurações. */
+export function grupoMeuJornal(gostos = [], cidade = '') {
+  const en = emIngles();
+  return `
+      <section class="grupo-config">
+        <h2>${en ? 'My paper' : 'Meu jornal'}</h2>
+        <p class="subtitulo">${en ? 'Pick what you like most: those sections come first on the front page. Nothing disappears.' : 'Escolha do que você mais gosta: esses cadernos vêm primeiro na primeira página. Nada some.'}</p>
+        <div class="gostos">${AREAS_JORNAL.map((a) => `<button type="button" class="gosto" data-gosto="${a}" aria-pressed="${gostos.includes(a)}">${esc(nomeCaixa(a))}</button>`).join('')}</div>
+        <label class="cidade-escolha"><span>${en ? 'Your city (for today’s weather)' : 'Sua cidade (para o tempo de hoje)'}</span>
+          <select id="cidade-onda"><option value="">${en ? 'None' : 'Nenhuma'}</option>${CIDADES.map(([nome]) => `<option${nome === cidade ? ' selected' : ''}>${esc(nome)}</option>`).join('')}</select>
+        </label>
+      </section>`;
+}
+
+/** "Chega em você": o que tem efeito DIRETO no dia a dia (destaque, caderno, tema). */
+export function secaoChegaEmVoce(itens, cidade) {
+  const en = emIngles();
+  if (!itens.length && !cidade) return '';
+  return `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'For you' : 'Para você', en ? 'It reaches you' : 'Chega em você')}
+      ${cidade ? `<div class="tempo-cidade" id="tempo-cidade" data-cidade="${esc(cidade)}"><span class="tempo-icone" aria-hidden="true"></span><span>${esc(cidade)}: ${en ? 'loading the weather…' : 'carregando o tempo…'}</span></div>` : ''}
+      ${itens.map((i) => `
+        <a class="chega-item" href="${esc(i.href)}">
+          <small>${esc(i.rotulo)}</small>
+          <strong>${esc(i.titulo)}</strong>
+          <p>${esc(i.texto)}</p>
+        </a>`).join('')}
+    </section>`;
+}
+
+/** O tempo de hoje (texto curto) a partir da resposta do Open-Meteo. */
+export function textoTempo(cidade, r) {
+  const en = emIngles();
+  const d = r?.daily;
+  if (!d) return '';
+  const cod = d.weather_code?.[0];
+  const ceu = cod >= 95 ? (en ? 'thunderstorms' : 'tempestade') : cod >= 61 ? (en ? 'rain' : 'chuva') : cod >= 51 ? (en ? 'drizzle' : 'garoa') : cod >= 45 ? (en ? 'fog' : 'neblina') : cod >= 2 ? (en ? 'cloudy' : 'nublado') : (en ? 'sunny' : 'sol');
+  const chuva = d.precipitation_probability_max?.[0];
+  return `${cidade}: ${Math.round(d.temperature_2m_min[0])}° ${en ? 'to' : 'a'} ${Math.round(d.temperature_2m_max[0])}°, ${ceu}${chuva != null ? ` · ${en ? 'rain chance' : 'chance de chuva'} ${chuva}%` : ''}`;
 }
 
 // ---------- GLOBO VIVO (js/globo.js) ----------

@@ -180,7 +180,7 @@ function htmlDaRota({ tela, partes }) {
     case 'semana': return telas.telaSemana({ dataHoje: hojeData(), edicoes: estado.edicoes?.edicoes, temas: estado.temas?.temas, meus: meus.todos(), indicadores: estado.indicadores });
     case 'config': {
       atualizarSituacaoAvisos();
-      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()) });
+      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')) });
     }
     case 'analise-minha': return telas.telaMinhaAnalise(meus.pegar(partes[1]), dados);
     case 'explorar': {
@@ -215,7 +215,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globoHtml: telas.secaoGlobo(telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia)), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
+    default: setTimeout(preencherTempo, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globoHtml: telas.secaoGlobo(telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia)), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
 
@@ -469,6 +469,36 @@ function iniciarGlobo() {
     }))
     .then((g) => { estado.globo = g; estado.globoPontos = pontos; })
     .catch(() => { svg.innerHTML = '<text x="180" y="185" text-anchor="middle" class="globo-carregando">Sem conexão para desenhar o planeta.</text>'; });
+}
+
+// ---------- Meu jornal (ideia 4): assuntos preferidos e cidade, no aparelho ----------
+const GOSTOS = 'onda-gostos';
+const CIDADE = 'onda-cidade';
+
+/** O que chega DIRETO em você hoje (destaque, destaque do caderno e tema). */
+function itensChegaEmVoce() {
+  const en = emIngles();
+  const itens = [];
+  const geo = estado.analise?.status === 'ok' ? estado.analise.destaque : null;
+  const dc = estado.destaqueCaderno?.status === 'ok' ? estado.destaqueCaderno : null;
+  const tm = estado.tema?.status === 'ok' ? estado.tema : null;
+  if (geo?.chegaEmVoce?.tipo === 'direto') itens.push({ rotulo: en ? 'Geopolitics' : 'Geopolítica', titulo: geo.titulo, texto: geo.chegaEmVoce.texto, href: '#analise' });
+  if (dc?.chegaEmVoce?.tipo === 'direto') itens.push({ rotulo: dc.nomeCaderno, titulo: dc.titulo, texto: dc.chegaEmVoce.texto, href: '#destaque' });
+  if (tm?.chegaEmVoce?.tipo === 'direto') itens.push({ rotulo: en ? 'Topic of the day' : 'Tema do dia', titulo: tm.titulo, texto: tm.chegaEmVoce.texto, href: `#tema/${tm.dataReferencia}` });
+  return itens;
+}
+
+/** Busca o tempo de hoje da sua cidade (Open-Meteo: gratuito, sem chave) e põe na faixa. */
+function preencherTempo() {
+  const caixa = document.getElementById('tempo-cidade');
+  if (!caixa) return;
+  const cidade = caixa.dataset.cidade;
+  const c = telas.CIDADES.find(([nome]) => nome === cidade);
+  if (!c) return;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=America%2FSao_Paulo&forecast_days=1`;
+  fetch(url).then((r) => r.json())
+    .then((r) => { const txt = telas.textoTempo(cidade, r); const alvo = document.getElementById('tempo-cidade'); if (txt && alvo) alvo.lastElementChild.textContent = txt; })
+    .catch(() => { const alvo = document.getElementById('tempo-cidade'); if (alvo) alvo.remove(); });
 }
 
 const hojeData = () => estado.dados.dataReferencia;
@@ -1098,7 +1128,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1207,6 +1237,12 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.dataset.gosto) {
+    const lista = lerLocal(GOSTOS, []);
+    const ligado = !lista.includes(alvo.dataset.gosto);
+    gravarLocal(GOSTOS, ligado ? [...lista, alvo.dataset.gosto] : lista.filter((x) => x !== alvo.dataset.gosto));
+    alvo.setAttribute('aria-pressed', ligado);
+  }
   else if (alvo.dataset.globoDia !== undefined) { const p = estado.globoPontos?.[Number(alvo.dataset.globoDia)]; if (p) estado.globo?.escolher(p); }
   else if (alvo.dataset.desafioOp !== undefined) responderDesafio(Number(alvo.dataset.desafioOp));
   else if (alvo.hasAttribute('data-desafio-proxima')) {
@@ -1285,6 +1321,13 @@ function aplicarIdiomaNosDados() {
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
+
+// Sua cidade (Configurações › Meu jornal)
+document.addEventListener('change', (e) => {
+  if (e.target.id !== 'cidade-onda') return;
+  gravarLocal(CIDADE, e.target.value);
+  aviso(e.target.value ? `Cidade: ${e.target.value}` : 'Sem cidade');
+});
 
 window.addEventListener('hashchange', () => {
   if (estado.globo) { estado.globo.parar(); estado.globo = null; } // o globo para de girar quando sai da tela
