@@ -394,6 +394,50 @@ export function trocaCaderno(atual, cadernos = null) {
     </div>`;
 }
 
+// ---------- Páginas de leitura (destaque e destaque do caderno) ----------
+
+/** Capa de revista: a foto inteira com o título, a linha fina e os logos por cima. */
+function capaLeitura({ area = 'geopolitica', imagem: foto = '', credito = '', chapeu = '', titulo = '', frase = '', fontes = [], dados, total = 0, selo = '', regiao = '' }) {
+  const en = emIngles();
+  return `
+    <header class="capa-leitura" style="--cor:${caixaDe(area)[3]}">
+      ${foto ? `<img class="capa-leitura-foto" src="${esc(foto)}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(caixaDe(area)[2], '#fff')}</span>`}
+      <button class="voltar-flutuante" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
+      ${credito ? `<span class="credito">${en ? 'Photo' : 'Foto'}: ${esc(credito)}</span>` : ''}
+      <div class="capa-leitura-texto">
+        <p class="heroi-chapeu">${rotuloCaderno(area)}<span>${chapeu}</span></p>
+        <h1>${esc(titulo)}</h1>
+        ${frase ? `<p class="heroi-linha-fina">${esc(frase)}</p>` : ''}
+        <div class="heroi-meta">${logosFontes(fontes, dados, total)}${selo}${regiao}</div>
+      </div>
+    </header>`;
+}
+
+/** O resumo em 3 blocos coloridos com ícone (o quê, por quê, para você). */
+function resumoBlocos(itens) {
+  const lista = itens.filter((x) => x.texto);
+  if (!lista.length) return '';
+  return `<div class="resumo-blocos">${lista.map((x) => `
+    <div class="resumo-bloco" style="--cor:${x.cor}">
+      ${iconeParte(x.icone, '#fff')}
+      <div><span>${esc(x.rotulo)}</span><p>${esc(x.texto)}</p></div>
+    </div>`).join('')}</div>`;
+}
+
+/** As notas (0 a 10) em círculos que enchem. */
+function aneisNotas(n) {
+  if (!n) return '';
+  const anel = (chave, rotulo, cor) => {
+    const v = Number(n[chave]?.nota) || 0;
+    return `
+      <div class="anel" style="--cor:${cor}">
+        <svg viewBox="0 0 36 36" aria-hidden="true"><circle class="anel-fundo" cx="18" cy="18" r="15.9"/><circle class="anel-valor" cx="18" cy="18" r="15.9" stroke-dasharray="${v * 10} 100"/></svg>
+        <strong>${v}</strong><span>${t(rotulo)}</span>
+      </div>`;
+  };
+  return `<div class="aneis">${anel('geral', 'Importância', 'var(--acento)')}${anel('mundo', 'No mundo', '#4F86C6')}${anel('voce', 'Em você', 'var(--ouro)')}</div>`;
+}
+
 // ---------- Fotos e vídeos ----------
 // O vídeo aparece só como capa (a imagem do YouTube) com o play; ele só
 // carrega quando a pessoa toca (assim a tela fica leve e não gasta dados).
@@ -647,30 +691,32 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
 export function telaDestaqueCaderno(dc, dados) {
   const en = emIngles();
   if (dc?.status !== 'ok') return `<div class="tela"><p class="vazio">${en ? 'No story of the day yet.' : 'O destaque do dia ainda não chegou.'}</p></div>`;
-  const [, , icone, cor] = caixaDe(dc.area);
+  const [, , , cor] = caixaDe(dc.area);
   const fr = dc.fatosRapidos;
   // Sem foto nas matérias, a capa usa a primeira foto livre do Commons
   const capa = dc.imagem || dc.midia?.fotos?.[0]?.url || '';
+  const capitulo = (n, icone, titulo, corpo) => `
+    <section class="bloco cartao-parte capitulo" style="--cor:${cor}">
+      <div class="bloco-cabeca"><span class="capitulo-num">${String(n).padStart(2, '0')}</span>${iconeParte(icone, cor)}<h2>${titulo}</h2></div>
+      ${corpo}
+    </section>`;
+  let n = 0;
   return `
-    <div class="tela destaque-caderno" style="--cor:${cor}">
-      <div class="analise-capa">
-        ${capa ? `<img class="foto-cheia" src="${esc(capa)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(icone, '#fff')}</span>`}
-        <button class="voltar-flutuante" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
-      </div>
-      <div class="analise-cabeca">
-        <p class="farol-rotulo">${rotuloCaderno(dc.area)}<span>${en ? 'Story of the day' : 'Destaque do dia'}</span></p>
-        <h1>${esc(dc.titulo)}</h1>
-      </div>
-      <div class="uma-frase"><p class="rotulo ouro">${t('Em uma frase')}</p><p>${esc(dc.emUmaFrase)}</p></div>
-      <div class="manchete-acoes" style="margin-top:12px">${botaoOuvir('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Open section' : 'Abrir o caderno'} ${esc(nomeCaixa(dc.area))}</a></div>
-      ${blocoMidia(dc.midia, dc.fotos, { cor })}
-      ${dc.pontos?.length ? `<div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('lampada', cor)}<h2>${en ? 'Understand fast' : 'Para entender rápido'}</h2></div><ul class="farol-pontos">${dc.pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
-      ${fr && (fr.onde || fr.quando || fr.quem) ? `<div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('mapa', cor)}<h2>${en ? 'Quick facts' : 'Fatos rápidos'}</h2></div>${fatosRapidos([{ rotulo: en ? 'Where' : 'Onde', valor: fr.onde }, { rotulo: en ? 'When' : 'Quando', valor: fr.quando }, { rotulo: en ? 'Who' : 'Quem', valor: fr.quem }])}</div>` : ''}
-      <div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('noticia', cor)}<h2>${t('O que aconteceu')}</h2></div>${dobrado(dc.oQueAconteceu, { mostrar: 1 })}</div>
-      ${dc.porQueImporta ? `<div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('alvo', cor)}<h2>${en ? 'Why it matters' : 'Por que importa'}</h2></div><p>${esc(dc.porQueImporta)}</p></div>` : ''}
-      ${dc.chegaEmVoce?.texto ? `<div class="uma-frase" style="margin-top:14px"><p class="rotulo ouro">${t('Como chega em você')}</p><p>${esc(dc.chegaEmVoce.texto)}</p></div>` : ''}
-      <div class="cartao-parte" style="--cor:${cor}"><div class="bloco-cabeca">${iconeParte('link', cor)}<h2>${t('As fontes')} (${dc.fontesUsadas.length})</h2></div>
-        <ul class="fontes-usadas">${dc.fontesUsadas.map((f, i) => `<li><a class="fonte-usada" href="${esc(f.link)}" target="_blank" rel="noopener noreferrer"><span class="idx">${i + 1}</span><div><strong>${esc(f.fonte)}</strong><p>${esc(f.titulo)}</p></div><span class="icone i-externo" aria-hidden="true"></span></a></li>`).join('')}</ul></div>
+    <div class="tela tela-leitura destaque-caderno" style="--cor:${cor}">
+      ${capaLeitura({
+        area: dc.area, imagem: capa, credito: dc.imagem ? dc.credito : dc.midia?.fotos?.[0]?.credito, dados,
+        chapeu: en ? 'Story of the day' : 'Destaque do dia', titulo: dc.titulo, frase: dc.emUmaFrase,
+        fontes: (dc.fontesUsadas || []).map((f) => f.fonte), total: dc.fontes,
+      })}
+      <div class="acoes-leitura">${botaoOuvir('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))} <span class="icone i-seta" aria-hidden="true"></span></a></div>
+      ${dc.pontos?.length ? `${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'Understand fast' : 'Para entender rápido')}
+        ${resumoBlocos(dc.pontos.map((p, i) => ({ rotulo: `${i + 1}`, texto: p, icone: ['lampada', 'alvo', 'olho'][i] || 'check', cor: ['#4F86C6', '#8A7FD1', '#D9A21B'][i] || cor })))}` : ''}
+      ${fr && (fr.onde || fr.quando || fr.quem) ? `<div class="painel-notas">${fatosRapidos([{ rotulo: en ? 'Where' : 'Onde', valor: fr.onde }, { rotulo: en ? 'When' : 'Quando', valor: fr.quando }, { rotulo: en ? 'Who' : 'Quem', valor: fr.quem }])}</div>` : ''}
+      ${blocoMidia(dc.midia, dc.fotos, { cor, titulo: en ? 'See it' : 'Veja' })}
+      ${capitulo(++n, 'noticia', t('O que aconteceu'), dobrado(dc.oQueAconteceu, { mostrar: 1 }))}
+      ${dc.porQueImporta ? capitulo(++n, 'alvo', en ? 'Why it matters' : 'Por que importa', `<p class="lide">${esc(dc.porQueImporta)}</p>`) : ''}
+      ${dc.chegaEmVoce?.texto ? capitulo(++n, 'pessoa', t('Como chega em você'), `<div class="uma-frase"><p class="rotulo ouro">${esc(IMPACTO[dc.chegaEmVoce.tipo] || (en ? 'For you' : 'Para você'))}</p><p>${esc(dc.chegaEmVoce.texto)}</p></div>`) : ''}
+      ${capitulo(++n, 'link', `${t('As fontes')} (${dc.fontesUsadas.length})`, `<ul class="fontes-usadas">${dc.fontesUsadas.map((f, i) => `<li><a class="fonte-usada" href="${esc(f.link)}" target="_blank" rel="noopener noreferrer"><span class="idx">${i + 1}</span><div><strong>${esc(f.fonte)}</strong><p>${esc(f.titulo)}</p></div><span class="icone i-externo" aria-hidden="true"></span></a></li>`).join('')}</ul>`)}
       <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${esc(dc.ia?.aviso || '')} ${en ? 'Section of the day chosen in rotation.' : 'O caderno do destaque muda todo dia, em rodízio.'}</p>
     </div>`;
 }
@@ -869,8 +915,8 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const bloco = (num, titulo, corpo, id = '') => {
     const [icone, cor] = VISUAL[id] || ['noticia', 'var(--acento)'];
     return `
-    <section class="bloco cartao-parte entrar-lado" style="--cor:${cor}"${id ? ` id="${id}"` : ''}>
-      <div class="bloco-cabeca">${iconeParte(icone, cor)}<h2>${t(titulo)}</h2></div>
+    <section class="bloco cartao-parte capitulo entrar-lado" style="--cor:${cor}"${id ? ` id="${id}"` : ''}>
+      <div class="bloco-cabeca"><span class="capitulo-num">${String(num).padStart(2, '0')}</span>${iconeParte(icone, cor)}<h2>${t(titulo)}</h2></div>
       ${corpo}
     </section>`;
   };
@@ -987,28 +1033,27 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   ].filter(Boolean);
 
   return `
-    <div class="tela">
-      <div class="analise-capa">
-        ${imagem({ url: d.imagem, credito: d.credito, regiao, nomeRegiao: dados.nomesRegioes[regiao] })}
-        <button class="voltar-flutuante" type="button" data-voltar aria-label="Voltar"><span class="icone i-voltar" aria-hidden="true"></span></button>
+    <div class="tela tela-leitura">
+      ${capaLeitura({
+        area: 'geopolitica', imagem: d.imagem, credito: d.credito, dados,
+        chapeu: analise.dataReferencia === dados.dataReferencia ? (en ? 'Geopolitics of the day' : 'Geopolítica do dia') : `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}`,
+        titulo: d.titulo, frase: d.emUmaFrase, fontes: d.fontesUsadas.map((f) => f.fonte),
+        selo: seloMini(d.checagem), regiao: etiquetaRegiao(regiao, dados, 'sobre-foto'),
+      })}
+      <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}</div>
+      ${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'The essentials' : 'O essencial')}
+      ${resumoBlocos([
+        { rotulo: en ? 'What' : 'O quê', texto: r30.oQue || primeiraFrase(d.oQueAconteceu), icone: 'noticia', cor: '#4F86C6' },
+        { rotulo: en ? 'Why it matters' : 'Por que importa', texto: r30.porQue || d.criterio || primeiraFrase(d.porQueImporta), icone: 'alvo', cor: '#8A7FD1' },
+        { rotulo: en ? 'For you' : 'Para você', texto: r30.voce || d.emUmaFrase, icone: 'pessoa', cor: '#D9A21B' },
+      ])}
+      <div class="painel-notas">
+        ${aneisNotas(d.notas)}
+        ${seloChecagem(d.checagem, d.revisao)}
+        ${gaveta(en ? 'Why these scores?' : 'Por que essas notas?', notasDetalhe)}
       </div>
-      <div class="analise-cabeca">
-        <p class="rotulo ouro">${analise.dataReferencia === dados.dataReferencia ? t('Destaque do dia') : `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}`}</p>
-        <div class="etiquetas">${etiquetaRegiao(regiao, dados)}${etiquetaTema(d.temas[0], dados)}</div>
-        <h1>${esc(d.titulo)}</h1>
-      </div>
-      <div class="leitura-topo">
-        <div>
-          ${notas(d.notas)}
-          ${seloChecagem(d.checagem, d.revisao)}
-          ${gaveta(en ? 'Why these scores?' : 'Por que essas notas?', notasDetalhe)}
-          ${opcoes.botao || ''}
-          ${botaoOuvir('analise')}
-          ${resumo30}
-        </div>
-        ${ondeFoi}
-      </div>
-      ${blocoMidia(d.midia)}
+      ${blocoMidia(d.midia, [], { titulo: en ? 'See it' : 'Veja' })}
+      ${ondeFoi}
       <div class="leitura">
         ${menuPartes(partes.map(([id, , curto]) => [id, curto]))}
         <div class="leitura-corpo">${partes.map(([id, titulo, , corpo], i) => bloco(i + 1, titulo, corpo, id)).join('')}</div>
@@ -1306,6 +1351,9 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
   const caixa = tema.caixa || temasAnteriores.find((x) => x.data === tema.dataReferencia)?.caixa;
   const cartoes = [];
   const cartao = (rotulo, icone, cor, corpo, classe = '') => cartoes.push({ rotulo, icone, cor, corpo, classe });
+  // Fotos para abrir os cartões de texto: as do Commons e dos artigos (tema.midia) e a da capa
+  const fotosAula = [...new Set([...(tema.midia?.fotos || []).map((f) => f.url), tema.imagem?.url].filter(Boolean))];
+  const COM_FOTO = new Set(['Em uma frase', 'In one sentence', 'Como chegamos aqui', 'How we got here', 'Como funciona', 'How it works', 'Quem é quem', 'Who is who', 'E você com isso?', 'And you?', 'As formas de ver', 'Ways of seeing it']);
   const quiz = (q, qi, rotulo = '') => `
     <div class="quiz" data-quiz="${qi}">
       <p class="quiz-pergunta">${rotulo}${esc(q.pergunta)}</p>
@@ -1452,7 +1500,10 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
         ${capa}
         ${cartoes.map((c, i) => `
           <section class="cartao-aula ${c.classe}" data-cartao="${i + 1}" style="--cor:${c.cor}">
-            ${c.rotulo ? `<div class="bloco-cabeca">${iconeParte(c.icone, c.cor)}<h2>${esc(c.rotulo)}</h2><span class="conta">${i + 2}/${total}</span></div>` : ''}
+            ${c.rotulo ? (() => {
+              const foto = COM_FOTO.has(c.rotulo) && fotosAula.length ? fotosAula[[...cartoes.slice(0, i + 1)].filter((x) => COM_FOTO.has(x.rotulo)).length % fotosAula.length] : '';
+              return `<div class="cartao-topo${foto ? ' com-foto' : ''}">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentElement.classList.remove('com-foto');this.remove()">` : ''}<div class="cartao-topo-texto">${iconeParte(c.icone, '#fff')}<h2>${esc(c.rotulo)}</h2><span class="conta">${i + 2}/${total}</span></div></div>`;
+            })() : ''}
             ${c.corpo}
           </section>`).join('')}
       </div>

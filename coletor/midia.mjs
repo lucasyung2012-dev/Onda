@@ -132,7 +132,7 @@ async function escolherVideos(palavras, areas, { dias = 3, quantos = 2, nucleo =
     const rara = noTitulo.some((p) => frequencia.get(p) <= 2 && (!nucleo.length || nucleo.includes(p)));
     const pontos = noTitulo.reduce((s, p) => s + 2 / frequencia.get(p), 0) + naDesc.reduce((s, p) => s + 1 / frequencia.get(p), 0);
     return { v, pontos, distintas: todas.length, noTitulo: noTitulo.length, rara };
-  }).filter((x) => x.distintas >= 2 && x.noTitulo >= 1 && x.rara)
+  }).filter((x) => x.noTitulo >= 2 && x.rara) // 2 palavras do assunto no TÍTULO (29/11: "nuclear" sozinho trouxe a usina de Zaporizhzhia)
     .sort((a, b) => b.pontos - a.pontos || b.v.publicado.localeCompare(a.v.publicado));
   return pontuados.slice(0, quantos).map(({ v }) => ({ id: v.id, titulo: v.titulo, canal: v.canal, publicado: v.publicado }));
 }
