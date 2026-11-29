@@ -216,12 +216,25 @@ async function principal() {
   // 2. Baixa todos os feeds ao mesmo tempo. Se um falhar, os outros seguem.
   const resultados = await Promise.all(
     fontes.map(async (fonte) => {
-      try {
-        const itens = lerFeed(await baixarFeed(fonte.feed));
+      const ler = async (url) => {
+        const itens = lerFeed(await baixarFeed(url));
         if (itens.length === 0) throw new Error('o feed veio vazio ou num formato desconhecido');
-        return { fonte, itens, erro: null };
+        return itens;
+      };
+      const motivo = (erro) => (erro.name === 'TimeoutError' ? 'demorou demais para responder' : erro.message);
+      try {
+        return { fonte, itens: await ler(fonte.feed), erro: null };
       } catch (erro) {
-        return { fonte, itens: [], erro: erro.name === 'TimeoutError' ? 'demorou demais para responder' : erro.message };
+        // Feed reserva (Google Notícias, só as matérias do site): alguns sites
+        // recusam as máquinas do GitHub, mas não o Google (29/11: Guardian 403,
+        // CBC sem resposta, ESPN vazio, todos normais fora do GitHub).
+        if (fonte.reserva) {
+          try {
+            const itens = (await ler(fonte.reserva)).map((i) => ({ ...i, titulo: i.titulo.replace(/\s+-\s+[^-]{2,40}$/, '') }));
+            return { fonte, itens, erro: null, viaReserva: motivo(erro) };
+          } catch { /* a reserva também falhou: vale o erro do feed principal */ }
+        }
+        return { fonte, itens: [], erro: motivo(erro) };
       }
     }),
   );
@@ -231,7 +244,7 @@ async function principal() {
   const novas = [];
   const relatorio = [];
 
-  for (const { fonte, itens, erro } of resultados) {
+  for (const { fonte, itens, erro, viaReserva } of resultados) {
     let aceitas = 0;
     let antigas = 0;
     let comImagem = 0;
@@ -278,6 +291,7 @@ async function principal() {
       nome: fonte.nome,
       status: erro ? 'erro' : 'ok',
       erro: erro || undefined,
+      viaReserva: viaReserva || undefined, // o motivo de o feed principal ter falhado
       itensNoFeed: itens.length,
       aceitas,
       descartadasPorIdade: antigas,
