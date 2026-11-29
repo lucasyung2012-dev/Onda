@@ -164,13 +164,43 @@ const gritando = (t) => { const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, ''); retur
 // Título que promete EXPLICAR vale mais que título de opinião ou de notícia quente
 const DIDATICO = /entenda|explica|como funciona|o que [eé]|para leigos|resumo|em \d+ minutos|guia|aula|hist[oó]ria d/i;
 let ultimaBusca = null; // o resultado da última busca (para o teste do YouTube)
+// Título em inglês num app em português: perde ponto (teste de 29/11: "How Geopolitical Conflict Impacts...")
+const EM_INGLES = /\b(the|how|what|why|and|of|explained|impacts?)\b/i;
+const notaVideo = (v) => {
+  const doisAnos = Date.now() - 2 * 365 * 864e5;
+  return (CONFIAVEIS.test(v.canal) ? 3 : 0) + (DIDATICO.test(v.titulo) ? 2 : 0) + (Date.parse(v.publicado) > doisAnos ? 1 : 0) - (EM_INGLES.test(v.titulo) ? 2 : 0);
+};
+
+/**
+ * Busca no YouTube e, se nenhum vídeo BOM aparecer (confiável ou didático, nota 2+),
+ * tenta uma segunda vez com "entenda" + a primeira parte do tema (teste de 29/11:
+ * "Bolsas de Valores e Geopolítica" só achou opinião política). Custa 100 pontos
+ * da cota por busca (10.000 por dia).
+ */
 async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
+  const primeira = await buscarUmaVez(consulta, nucleo);
+  if (!primeira) return [];
+  let todos = primeira.lista;
+  const diag = { ...ultimaBusca };
+  if (todos.filter((v) => notaVideo(v) >= 2).length < quantos) {
+    const parte = consulta.replace(/\s+explicado$/i, '').split(/\s+e\s+|:|\s+-\s+/)[0].trim();
+    const segunda = await buscarUmaVez(`entenda ${parte}`, nucleo);
+    if (segunda) {
+      todos = [...todos, ...segunda.lista.filter((v) => !todos.some((x) => x.id === v.id))];
+      diag.segundaBusca = { ...ultimaBusca };
+    }
+  }
+  ultimaBusca = diag;
+  return todos.map((v, i) => ({ v, n: notaVideo(v), i })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.v).slice(0, quantos);
+}
+
+async function buscarUmaVez(consulta, nucleo) {
   const chave = process.env.YOUTUBE_API_KEY;
-  if (!chave || !consulta) return [];
+  if (!chave || !consulta) return null;
   try {
     const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25&videoEmbeddable=true&safeSearch=strict&relevanceLanguage=pt&regionCode=BR&videoDuration=medium&q=${encodeURIComponent(consulta)}&key=${chave}`;
     const r = await fetch(url, { signal: AbortSignal.timeout(20000) }).then((x) => x.json());
-    if (r.error) { console.log(`  YouTube: ${r.error.message}`); ultimaBusca = { consulta, erro: r.error.message }; return []; }
+    if (r.error) { console.log(`  YouTube: ${r.error.message}`); ultimaBusca = { consulta, erro: r.error.message }; return null; }
     const itens = (r.items || []).map((i) => ({
       id: i.id?.videoId,
       titulo: decodificar(i.snippet?.title || ''),
@@ -179,15 +209,12 @@ async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
     })).filter((v) => v.id && !/#shorts?/i.test(v.titulo));
     // O título precisa falar do tema (pelo menos uma palavra do núcleo); canais confiáveis primeiro
     const doTema = itens.filter((v) => { const t = ` ${semAcento(v.titulo).replace(/[^a-z0-9]+/g, ' ')} `; return nucleo.some((p) => t.includes(` ${p}`)); });
-    // Nota: canal confiável +3, título didático +2, dos últimos 2 anos +1 (o tema pode ter mudado: lei aprovada, etc.)
-    const doisAnos = Date.now() - 2 * 365 * 864e5;
-    const nota = (v) => (CONFIAVEIS.test(v.canal) ? 3 : 0) + (DIDATICO.test(v.titulo) ? 2 : 0) + (Date.parse(v.publicado) > doisAnos ? 1 : 0);
-    const ordem = doTema.filter((v) => !CACA_CLIQUE.test(v.titulo) && !gritando(v.titulo))
-      .map((v, i) => ({ v, n: nota(v), i })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.v);
+    // A nota (canal confiável, título didático, recente, em português) é dada em buscarNoYouTube
+    const lista = doTema.filter((v) => !CACA_CLIQUE.test(v.titulo) && !gritando(v.titulo));
     console.log(`  YouTube "${consulta}": ${itens.length} achados, ${doTema.length} do tema`);
     ultimaBusca = { consulta, achados: itens.length, doTema: doTema.length };
-    return ordem.slice(0, quantos);
-  } catch (erro) { console.log(`  YouTube: ${erro.message}`); ultimaBusca = { consulta, erro: erro.message }; return []; }
+    return { lista };
+  } catch (erro) { console.log(`  YouTube: ${erro.message}`); ultimaBusca = { consulta, erro: erro.message }; return null; }
 }
 
 // ---------- Fotos (Wikimedia Commons) ----------
