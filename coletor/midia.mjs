@@ -330,7 +330,8 @@ async function principal() {
     // Artigo com poucas fotos? Completa com o Commons, só com fotos que falam do tema
     // (29/11: a reforma tributária só achou um retrato do presidente)
     if (t.midia.fotos.length < 4) {
-      const termos = [t.titulo, ...(doIndice.palavras || []).map((p) => p.replace(/\(.*?\)/g, '').trim())];
+      // Siglas soltas ficam de fora (29/11: "ICMS" trouxe um centro de matemática e um avião)
+      const termos = [t.titulo, ...(doIndice.palavras || []).map((p) => p.replace(/\(.*?\)/g, '').trim()).filter((p) => !/^[A-Z0-9/.\s-]+$/.test(p))];
       const mais = await fotosCommons(termos, 8 - t.midia.fotos.length);
       t.midia.fotos.push(...mais.filter((f) => !t.midia.fotos.some((x) => x.url === f.url)));
     }
