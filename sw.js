@@ -12,7 +12,7 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v52';
+const VERSAO = 'onda-v53';
 
 const ARQUIVOS_DO_APP = [
   './',
@@ -31,6 +31,7 @@ const ARQUIVOS_DO_APP = [
   'js/avisos.js',
   'js/compartilhar.js',
   'js/globo.js',
+  'js/pergunte.js',
   'manifest.webmanifest',
   'assets/logo/onda.svg',
   'assets/logo/onda-mini.svg',

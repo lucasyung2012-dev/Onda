@@ -15,6 +15,7 @@ import { gerarPrompt } from './prompt.js';
 import * as avisos from './avisos.js';
 import * as config from './config.js';
 import { abrirCompartilhar } from './compartilhar.js';
+import { abrirPergunte } from './pergunte.js';
 import { dataCurta, semAcento } from './util.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
 import { t, emIngles, REGIOES_EN, TEMAS_EN } from './textos.js';
@@ -1128,7 +1129,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1237,6 +1238,12 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.dataset.perguntar) {
+    // Pergunte ao Onda: sobre o destaque aberto (hoje ou dia antigo) ou o do caderno
+    const an = rotaAtual().tela === 'edicao' ? estado.edicaoAberta : estado.analise;
+    if (alvo.dataset.perguntar === 'caderno' && estado.destaqueCaderno) abrirPergunte({ tipo: 'caderno', data: estado.destaqueCaderno.dataReferencia, titulo: estado.destaqueCaderno.titulo });
+    else if (an?.destaque) abrirPergunte({ tipo: 'analise', data: an.dataReferencia, titulo: an.destaque.titulo });
+  }
   else if (alvo.dataset.gosto) {
     const lista = lerLocal(GOSTOS, []);
     const ligado = !lista.includes(alvo.dataset.gosto);

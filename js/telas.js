@@ -7,6 +7,7 @@
 
 import { esc, tempoRelativo, dataHora, hora, dataPorExtenso, dataCurta, numero, corRegiao, semAcento } from './util.js';
 import { t, emIngles } from './textos.js';
+import { PORTEIRO } from './pergunte.js';
 
 // ---------- Nomes bonitos ----------
 
@@ -718,7 +719,7 @@ export function telaDestaqueCaderno(dc, dados) {
         chapeu: en ? 'Story of the day' : 'Destaque do dia', titulo: dc.titulo, frase: dc.emUmaFrase,
         fontes: (dc.fontesUsadas || []).map((f) => f.fonte), total: dc.fontes,
       })}
-      <div class="acoes-leitura">${botaoOuvir('caderno')}${botaoCompartilhar('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))} <span class="icone i-seta" aria-hidden="true"></span></a></div>
+      <div class="acoes-leitura">${botaoOuvir('caderno')}${botaoPerguntar('caderno')}${botaoCompartilhar('caderno')}<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))} <span class="icone i-seta" aria-hidden="true"></span></a></div>
       ${dc.pontos?.length ? `${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'Understand fast' : 'Para entender rápido')}
         ${resumoBlocos(dc.pontos.map((p, i) => ({ rotulo: `${i + 1}`, texto: p, icone: ['lampada', 'alvo', 'olho'][i] || 'check', cor: ['#4F86C6', '#8A7FD1', '#D9A21B'][i] || cor })))}` : ''}
       ${fr && (fr.onde || fr.quando || fr.quem) ? `<div class="painel-notas">${fatosRapidos([{ rotulo: en ? 'Where' : 'Onde', valor: fr.onde }, { rotulo: en ? 'When' : 'Quando', valor: fr.quando }, { rotulo: en ? 'Who' : 'Quem', valor: fr.quem }])}</div>` : ''}
@@ -1050,7 +1051,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         titulo: d.titulo, frase: d.emUmaFrase, fontes: d.fontesUsadas.map((f) => f.fonte),
         selo: seloMini(d.checagem), regiao: etiquetaRegiao(regiao, dados, 'sobre-foto'),
       })}
-      <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}${botaoCompartilhar('analise')}</div>
+      <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}${botaoPerguntar('analise')}${botaoCompartilhar('analise')}</div>
       ${opcoes.historia || ''}
       ${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'The essentials' : 'O essencial')}
       ${resumoBlocos([
@@ -2689,6 +2690,13 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
 }
 
 // ---------- CARTÃO PARA COMPARTILHAR (js/compartilhar.js) ----------
+
+/** Botão "Perguntar" (só aparece depois que o porteiro da Cloudflare estiver no ar). */
+export function botaoPerguntar(tipo) {
+  if (!PORTEIRO) return '';
+  const en = emIngles();
+  return `<button class="botao" type="button" data-perguntar="${tipo}"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'Ask' : 'Perguntar'}</button>`;
+}
 
 export function botaoCompartilhar(tipo) {
   const en = emIngles();
