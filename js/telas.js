@@ -543,7 +543,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
       </div>
     </section>`;
   const destaque = dc ? heroi({
-    area: dc.area, href: '#destaque', imagem: dc.imagem, credito: dc.credito, chapeu: en ? 'Story of the day' : 'Destaque do dia',
+    area: dc.area, href: '#destaque', imagem: dc.imagem || dc.midia?.fotos?.[0]?.url, credito: dc.imagem ? dc.credito : dc.midia?.fotos?.[0]?.credito, chapeu: en ? 'Story of the day' : 'Destaque do dia',
     titulo: dc.titulo, frase: dc.emUmaFrase, fontes: (dc.fontesUsadas || []).map((f) => f.fonte), total: dc.fontes,
     fotos: [...(dc.fotos || []), ...(dc.midia?.fotos || [])], video: dc.midia?.videos?.[0], pontos: dc.pontos, botao: en ? 'Read the story' : 'Ler o destaque', ouvir: 'caderno',
   }) : geo ? heroi({
@@ -649,10 +649,12 @@ export function telaDestaqueCaderno(dc, dados) {
   if (dc?.status !== 'ok') return `<div class="tela"><p class="vazio">${en ? 'No story of the day yet.' : 'O destaque do dia ainda não chegou.'}</p></div>`;
   const [, , icone, cor] = caixaDe(dc.area);
   const fr = dc.fatosRapidos;
+  // Sem foto nas matérias, a capa usa a primeira foto livre do Commons
+  const capa = dc.imagem || dc.midia?.fotos?.[0]?.url || '';
   return `
     <div class="tela destaque-caderno" style="--cor:${cor}">
       <div class="analise-capa">
-        ${dc.imagem ? `<img class="foto-cheia" src="${esc(dc.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(icone, '#fff')}</span>`}
+        ${capa ? `<img class="foto-cheia" src="${esc(capa)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : `<span class="farol-sem-foto">${iconeParte(icone, '#fff')}</span>`}
         <button class="voltar-flutuante" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
       </div>
       <div class="analise-cabeca">

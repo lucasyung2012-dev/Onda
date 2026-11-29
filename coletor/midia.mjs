@@ -256,7 +256,13 @@ async function principal() {
     const palavras = palavrasChave(textos, c.palavras || []);
     console.log(`Caderno (${c.area}): palavras ${palavras.join(', ')}`);
     const nucleo = nucleoDe([c.titulo, ...(c.fontesUsadas || []).map((f) => f.titulo)]);
-    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons([...(c.palavras || []), c.fatosRapidos?.onde].filter(Boolean), 4), em: new Date().toISOString() };
+    // Fotos: primeiro os nomes completos (ex.: "Centro de Lançamento de Alcântara"), depois
+    // "lugar + assunto"; nomes soltos e ambíguos por último (29/11: "Alcântara" trouxe uma ponte na Espanha)
+    const ondeC = (c.fatosRapidos?.onde || '').split(',')[0].trim();
+    const assuntoC = nucleo.filter((w) => /^[a-z]{5,}$/.test(w) && !semAcento(ondeC).includes(w)).slice(0, 2).join(' ');
+    const compostos = (c.palavras || []).filter((p) => p.trim().includes(' '));
+    const termosC = [...compostos, ondeC && assuntoC ? `${ondeC} ${assuntoC}` : '', assuntoC, ...(c.palavras || []).filter((p) => !compostos.includes(p))];
+    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons(termosC, 5), em: new Date().toISOString() };
     console.log(`  ${c.midia.videos.length} vídeo(s), ${c.midia.fotos.length} foto(s)`);
     await salvar(caderno.caminho, caderno.dia);
   }
