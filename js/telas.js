@@ -548,7 +548,7 @@ const tituloSecao = (chapeu, titulo, link = '') => `
  *   - Geopolítica do dia, A maré do dia (5 manchetes), Cadernos com foto,
  *     O mundo em números (painel do mar) e o Tema do dia.
  */
-export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '' } = {}) {
+export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '' } = {}) {
   const en = emIngles();
   const cadernos = capas?.cadernos || {};
   const geo = analise?.status === 'ok' ? analise.destaque : null;
@@ -679,6 +679,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
         <div>${destaque}${geopolitica}</div>
         <div>${mare}</div>
       </div>
+      ${historiasHtml}
       ${cadernosHtml}
       ${numeros}
       ${temaHtml}
@@ -1047,6 +1048,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         selo: seloMini(d.checagem), regiao: etiquetaRegiao(regiao, dados, 'sobre-foto'),
       })}
       <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}</div>
+      ${opcoes.historia || ''}
       ${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'The essentials' : 'O essencial')}
       ${resumoBlocos([
         { rotulo: en ? 'What' : 'O quê', texto: r30.oQue || primeiraFrase(d.oQueAconteceu), icone: 'noticia', cor: '#4F86C6' },
@@ -2443,6 +2445,92 @@ export function secaoSaude(itens) {
       </div>
       <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
     </section>`;
+}
+
+// ---------- HISTÓRIAS QUE CONTINUAM ----------
+// Os destaques ligados entre os dias, como capítulos (coletor/historias.mjs).
+
+const dataDiaMes = (d) => d.split('-').reverse().slice(0, 2).join('/');
+const contaNovos = (h, desde) => (desde ? h.capitulos.filter((c) => c.data > desde).length : 0);
+
+/** Botão Seguir / Seguindo (troca sozinho ao tocar). */
+export function botaoSeguir(id, seguindo) {
+  const en = emIngles();
+  return `<button type="button" class="botao-seguir${seguindo ? ' seguindo' : ''}" data-seguir="${esc(id)}" aria-pressed="${seguindo}">${seguindo ? (en ? 'Following ✓' : 'Seguindo ✓') : (en ? 'Follow this story' : 'Seguir esta história')}</button>`;
+}
+
+/** Faixa no destaque: "Capítulo 3 de: Rússia, OTAN e…" → abre a linha do tempo. */
+export function faixaHistoria(h, data) {
+  const en = emIngles();
+  const n = h.capitulos.findIndex((c) => c.data === data) + 1;
+  return `
+    <a class="faixa-historia" href="#historia/${esc(h.id)}">
+      <span class="faixa-historia-num">${en ? 'Ch.' : 'Cap.'} ${n}</span>
+      <span><small>${en ? `Story in progress · ${h.capitulos.length} chapters` : `História em andamento · ${h.capitulos.length} capítulos`}</small><strong>${esc(h.nome)}</strong></span>
+      <span aria-hidden="true">›</span>
+    </a>`;
+}
+
+/** Seção da primeira página: as histórias em andamento, com os capítulos novos. */
+export function secaoHistorias(lista) {
+  if (!lista?.length) return '';
+  const en = emIngles();
+  return `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'Keep following' : 'Continue acompanhando', en ? 'Stories in progress' : 'Histórias em andamento')}
+      <div class="historias-trilho">${lista.map((h) => {
+        const ultimo = h.capitulos.at(-1);
+        const novos = contaNovos(h, h.desde);
+        return `
+        <a class="historia-cartao" href="#historia/${esc(h.id)}">
+          <div class="historia-foto">${ultimo.imagem ? `<img src="${esc(ultimo.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+            ${novos ? `<span class="historia-novos">${novos} ${en ? (novos > 1 ? 'new' : 'new') : (novos > 1 ? 'novos' : 'novo')}</span>` : ''}
+            ${h.seguindo ? `<span class="historia-seguindo">${en ? 'Following' : 'Seguindo'}</span>` : ''}</div>
+          <div class="historia-texto">
+            <small>${h.capitulos.length} ${en ? 'chapters' : 'capítulos'} · ${en ? 'last' : 'último'} ${dataDiaMes(ultimo.data)}</small>
+            <strong>${esc(h.nome)}</strong>
+            <p>${esc(ultimo.titulo)}</p>
+          </div>
+        </a>`;
+      }).join('')}</div>
+    </section>`;
+}
+
+/** A página de uma história: capa, "desde a sua última visita" e a linha do tempo. */
+export function telaHistoria(h, { desde = null, seguindo = false } = {}) {
+  const en = emIngles();
+  const caps = [...h.capitulos].reverse(); // o mais novo em cima
+  const ultimo = h.capitulos.at(-1);
+  const novos = contaNovos(h, desde);
+  const hoje = (c) => `#edicao/${c.data}`;
+  return `
+    <div class="tela tela-historia">
+      <header class="historia-capa">
+        ${ultimo.imagem ? `<img src="${esc(ultimo.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+        <button class="voltar-flutuante" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
+        <div>
+          <small>${en ? 'Story in progress' : 'História em andamento'} · ${h.capitulos.length} ${en ? 'chapters' : 'capítulos'}</small>
+          <h1>${esc(h.nome)}</h1>
+          <p>${en ? 'From' : 'De'} ${dataDiaMes(h.capitulos[0].data)} ${en ? 'to' : 'a'} ${dataDiaMes(ultimo.data)}</p>
+        </div>
+      </header>
+      ${novos ? `<p class="historia-desde"><span class="historia-desde-ponto" aria-hidden="true"></span>${en ? `Since your last visit (${dataDiaMes(desde)}): ${novos} new chapter${novos > 1 ? 's' : ''}` : `Desde a sua última visita (${dataDiaMes(desde)}): ${novos} ${novos > 1 ? 'capítulos novos' : 'capítulo novo'}`}</p>` : ''}
+      <ol class="historia-linha">${caps.map((c) => {
+        const n = h.capitulos.indexOf(c) + 1;
+        const novo = desde && c.data > desde;
+        return `
+        <li class="historia-cap${novo ? ' novo' : ''}">
+          <a href="${hoje(c)}">
+            <span class="historia-cap-data">${dataDiaMes(c.data)} · ${en ? 'ch.' : 'cap.'} ${n}${novo ? `<i>${en ? 'new' : 'novo'}</i>` : ''}</span>
+            <strong>${esc(c.titulo)}</strong>
+            ${c.frase ? `<p>${esc(c.frase)}</p>` : ''}
+            ${c.porque ? `<small class="historia-liga"><span aria-hidden="true">↳</span> ${esc(c.porque)}</small>` : ''}
+          </a>
+        </li>`;
+      }).join('')}</ol>
+      <div class="historia-acoes">${botaoSeguir(h.id, seguindo)}</div>
+      <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'The robot links the stories of each day with the help of AI. A link can be wrong: each chapter opens the full analysis with its sources.' : 'O robô liga os destaques dos dias com a ajuda da IA. Uma ligação pode errar: cada capítulo abre a análise completa, com as fontes.'}</p>
+    </div>`;
 }
 
 // ---------- BOLETIM DO ROBÔ ----------

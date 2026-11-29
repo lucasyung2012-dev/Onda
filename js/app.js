@@ -60,7 +60,7 @@ async function noIdioma(base) {
 
 async function carregar() {
   const opcional = (c) => lerJson(c).catch(() => null); // sem esses, o app funciona mesmo assim
-  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas, destaqueCaderno] = await Promise.all([
+  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas, destaqueCaderno, historias] = await Promise.all([
     lerJson('data/app/hoje.json'),
     noIdioma('analise'),
     noIdioma('tema'),
@@ -70,6 +70,7 @@ async function carregar() {
     opcional('data/relatorio-coleta.json'),
     opcional('data/app/capas.json'), // manchetes de cada caderno (primeira página)
     opcional('data/app/destaque-caderno.json'), // destaque do dia (caderno do rodízio)
+    opcional('data/app/historias.json'), // histórias que continuam (capítulos ligados entre os dias)
   ]);
   // Domínio de cada fonte (para mostrar o logotipo dela no Explorar)
   dados.dominios = {};
@@ -78,7 +79,7 @@ async function carregar() {
     if (partes.length > 2 && ['www', 'rss', 'feeds', 'feed', 'moxie', 'english', 'en'].includes(partes[0])) partes.shift();
     dados.dominios[f.nome] = partes.join('.');
   }
-  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, areas: {} }); // as abas do jornal baixam de novo quando abrir
+  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, historias, areas: {} }); // as abas do jornal baixam de novo quando abrir
 }
 
 /** Trocou o idioma: busca de novo a análise e o tema na língua escolhida. */
@@ -154,12 +155,12 @@ function abaDaTela(tela) {
 function htmlDaRota({ tela, partes }) {
   const { dados, analise } = estado;
   switch (tela) {
-    case 'analise': return telas.telaAnalise(analise, dados, { botao: analise?.destaque ? botaoPara(analise.destaque.fatoId) : '' });
+    case 'analise': return telas.telaAnalise(analise, dados, { botao: analise?.destaque ? botaoPara(analise.destaque.fatoId) : '', historia: faixaDaHistoria(analise?.dataReferencia) });
     case 'area': return telaDaArea(partes[1]);
     case 'temas': return telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
     case 'edicoes': return telas.telaEdicoes(htmlHistorico());
     // Telas de dias antigos: baixam o arquivo do dia e depois se desenham.
-    case 'edicao': return carregarDepois('analises', partes[1], (ed) => { estado.edicaoAberta = ed; return telas.telaAnalise(ed, dados, { comOutros: true, botao: botaoPara(ed.destaque.fatoId) }); });
+    case 'edicao': return carregarDepois('analises', partes[1], (ed) => { estado.edicaoAberta = ed; return telas.telaAnalise(ed, dados, { comOutros: true, botao: botaoPara(ed.destaque.fatoId), historia: faixaDaHistoria(ed.dataReferencia) }); });
     case 'tema': {
       // #tema/DATA = aula em cartões; #tema/DATA/texto = tudo numa página só
       const anteriores = estado.temas?.temas || [];
@@ -189,6 +190,13 @@ function htmlDaRota({ tela, partes }) {
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
     case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    case 'historia': {
+      const h = (estado.historias?.historias || []).find((x) => x.id === partes[1]);
+      if (!h) return telas.telaErro('Não achei essa história.');
+      const html = telas.telaHistoria(h, { desde: novosDesde(h), seguindo: lerLocal(HIST_SEGUINDO, []).includes(h.id) });
+      const vistas = lerLocal(HIST_VISTAS, {}); vistas[h.id] = h.atualizado; gravarLocal(HIST_VISTAS, vistas); // da próxima vez, só o que vier depois é "novo"
+      return html;
+    }
     case 'robo': {
       // Boletim do robô: baixado só quando você abre (arquivo pequeno, ramo "dados")
       const chave = location.hash;
@@ -197,7 +205,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
+    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
 
@@ -354,6 +362,45 @@ function aviso(texto) {
   el.textContent = texto;
   document.body.appendChild(el);
   setTimeout(() => el.remove(), 2400);
+}
+
+// ---------- Histórias que continuam (coletor/historias.mjs) ----------
+const HIST_VISTAS = 'onda-historias-vistas';     // { id: data do último capítulo que você viu }
+const HIST_SEGUINDO = 'onda-historias-seguindo'; // [ids]
+const lerLocal = (chave, padrao) => { try { return JSON.parse(localStorage.getItem(chave)) ?? padrao; } catch { return padrao; } };
+const gravarLocal = (chave, valor) => { try { localStorage.setItem(chave, JSON.stringify(valor)); } catch { /* modo privado */ } };
+
+/** O dia da sua visita anterior (para marcar o que é "novo desde a última vez"). */
+const visitaAnterior = (() => {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const v = lerLocal('onda-visitas', null);
+  if (v?.data === hoje) return v.anterior || null;
+  gravarLocal('onda-visitas', { data: hoje, anterior: v?.data || null });
+  return v?.data || null;
+})();
+
+/** A partir de que dia os capítulos de uma história contam como novos para você. */
+function novosDesde(h) {
+  const visto = lerLocal(HIST_VISTAS, {})[h.id];
+  const datas = [visto, visitaAnterior].filter(Boolean).sort();
+  return datas.at(-1) || null; // sem visita anterior: nada é "novo"
+}
+
+/** As histórias com 2+ capítulos ativas nos últimos 10 dias; as que você segue primeiro. */
+function historiasEmAndamento() {
+  const hoje = estado.dados?.dataReferencia;
+  const seguindo = lerLocal(HIST_SEGUINDO, []);
+  return (estado.historias?.historias || [])
+    .filter((h) => h.capitulos.length >= 2 && hoje && (Date.parse(hoje) - Date.parse(h.atualizado)) / 864e5 <= 10)
+    .map((h) => ({ ...h, desde: novosDesde(h), seguindo: seguindo.includes(h.id) }))
+    .sort((a, b) => b.seguindo - a.seguindo || b.atualizado.localeCompare(a.atualizado))
+    .slice(0, 6);
+}
+
+/** A faixa "Capítulo N de ..." no destaque do dia (só se a história tiver 2+ capítulos). */
+function faixaDaHistoria(data) {
+  const h = (estado.historias?.historias || []).find((x) => x.capitulos.length >= 2 && x.capitulos.some((c) => c.data === data));
+  return h ? telas.faixaHistoria(h, data) : '';
 }
 
 const hojeData = () => estado.dados.dataReferencia;
@@ -983,7 +1030,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1092,6 +1139,14 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.dataset.seguir) {
+    const id = alvo.dataset.seguir;
+    const lista = lerLocal(HIST_SEGUINDO, []);
+    const seguindo = !lista.includes(id);
+    gravarLocal(HIST_SEGUINDO, seguindo ? [...lista, id] : lista.filter((x) => x !== id));
+    alvo.outerHTML = telas.botaoSeguir(id, seguindo);
+    aviso(seguindo ? 'Seguindo: ela aparece primeiro na primeira página' : 'Você parou de seguir esta história');
+  }
   else if (alvo.hasAttribute('data-voltar')) {
     const { tela } = rotaAtual();
     const pai = { explorar: 'explorar', tema: 'temas', edicao: 'edicoes' }[tela] || 'hoje';
