@@ -157,7 +157,12 @@ function nucleoDe(textos) {
 // qualquer vídeo bom sobre o assunto, de qualquer época. Usa a busca oficial do
 // YouTube (chave gratuita YOUTUBE_API_KEY nos Secrets): cada busca gasta 100 dos
 // 10.000 pontos grátis por dia. Sem a chave, este passo é pulado.
-const CONFIAVEIS = /bbc|cultura|nerdologia|manual do mundo|ci[eê]ncia todo dia|kurzgesagt|politize|brasil escola|dw|ted|vox|estad[aã]o|folha|nexo|g1|globo|cnn|band|uol|senado|c[aâ]mara|ag[eê]ncia brasil|tv brasil|futura|sebrae|nunca vi 1 cientista|meteoro|atila|pirula|historiar|parab[oó]lica|mundo sem fim|o primo rico|me poupe|economista sincero/i;
+const CONFIAVEIS = /bbc|cultura|nerdologia|manual do mundo|ci[eê]ncia todo dia|kurzgesagt|politize|brasil escola|dw|ted|vox|estad[aã]o|folha|nexo|g1|globo|cnn|band|uol|senado|c[aâ]mara|ag[eê]ncia brasil|tv brasil|futura|sebrae|nunca vi 1 cientista|meteoro|atila|pirula|historiar|parab[oó]lica|mundo sem fim/i;
+// Caça-clique fica de fora (teste de 29/11: "URGENTE: NOVA REFORMA TRIBUTÁRIA | VOCÊ VAI PAGAR MAIS IMPOSTO?")
+const CACA_CLIQUE = /urgente|bomba|chocante|ningu[eé]m te conta|voc[eê] n[aã]o vai acreditar|acabou|exposed|pol[eê]mica|!!|\?\?/i;
+const gritando = (t) => { const letras = t.replace(/[^A-Za-zÀ-ÿ]/g, ''); return letras.length > 15 && letras.replace(/[^A-ZÀ-Þ]/g, '').length / letras.length > 0.6; };
+// Título que promete EXPLICAR vale mais que título de opinião ou de notícia quente
+const DIDATICO = /entenda|explica|como funciona|o que [eé]|para leigos|resumo|em \d+ minutos|guia|aula|hist[oó]ria d/i;
 let ultimaBusca = null; // o resultado da última busca (para o teste do YouTube)
 async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
   const chave = process.env.YOUTUBE_API_KEY;
@@ -174,7 +179,11 @@ async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
     })).filter((v) => v.id && !/#shorts?/i.test(v.titulo));
     // O título precisa falar do tema (pelo menos uma palavra do núcleo); canais confiáveis primeiro
     const doTema = itens.filter((v) => { const t = ` ${semAcento(v.titulo).replace(/[^a-z0-9]+/g, ' ')} `; return nucleo.some((p) => t.includes(` ${p}`)); });
-    const ordem = [...doTema.filter((v) => CONFIAVEIS.test(v.canal)), ...doTema.filter((v) => !CONFIAVEIS.test(v.canal))];
+    // Nota: canal confiável +3, título didático +2, dos últimos 2 anos +1 (o tema pode ter mudado: lei aprovada, etc.)
+    const doisAnos = Date.now() - 2 * 365 * 864e5;
+    const nota = (v) => (CONFIAVEIS.test(v.canal) ? 3 : 0) + (DIDATICO.test(v.titulo) ? 2 : 0) + (Date.parse(v.publicado) > doisAnos ? 1 : 0);
+    const ordem = doTema.filter((v) => !CACA_CLIQUE.test(v.titulo) && !gritando(v.titulo))
+      .map((v, i) => ({ v, n: nota(v), i })).sort((a, b) => b.n - a.n || a.i - b.i).map((x) => x.v);
     console.log(`  YouTube "${consulta}": ${itens.length} achados, ${doTema.length} do tema`);
     ultimaBusca = { consulta, achados: itens.length, doTema: doTema.length };
     return ordem.slice(0, quantos);
