@@ -155,7 +155,7 @@ function htmlDaRota({ tela, partes }) {
   switch (tela) {
     case 'analise': return telas.telaAnalise(analise, dados, { botao: analise?.destaque ? botaoPara(analise.destaque.fatoId) : '' });
     case 'area': return telaDaArea(partes[1]);
-    case 'temas': return telas.telaTemas(estado.tema, estado.temas, htmlFila());
+    case 'temas': return telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
     case 'edicoes': return telas.telaEdicoes(htmlHistorico());
     // Telas de dias antigos: baixam o arquivo do dia e depois se desenham.
     case 'edicao': return carregarDepois('analises', partes[1], (ed) => { estado.edicaoAberta = ed; return telas.telaAnalise(ed, dados, { comOutros: true, botao: botaoPara(ed.destaque.fatoId) }); });
@@ -435,6 +435,7 @@ function htmlMeu() {
     aba: estado.abaMeu,
     dataHoje: hojeData(),
     guardadas: meus.guardadas(),
+    aulasLidas: lerLidas(),
   });
 }
 
@@ -667,7 +668,7 @@ function atualizarHistorico() {
 meus.aoMudar(() => {
   const tela = rotaAtual().tela;
   if (tela === 'meu') conteudo.innerHTML = htmlMeu();
-  if (tela === 'temas') conteudo.innerHTML = telas.telaTemas(estado.tema, estado.temas, htmlFila());
+  if (tela === 'temas') conteudo.innerHTML = telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
 });
 
 // ---------- Minha análise: salva enquanto você digita ----------
@@ -852,8 +853,9 @@ async function ouvirTipo(tipo) {
     const pronto = await audioPronto('destaque', ed);
     if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('analise', ed), ed?.destaque?.titulo);
   } else if (tipo === 'aula') {
-    const pronto = await audioPronto('tema', estado.temaAberto);
-    if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('aula', estado.temaAberto), estado.temaAberto?.titulo);
+    const tm = rotaAtual().tela === 'tema' ? estado.temaAberto : estado.tema; // na tela Temas, o tema de hoje
+    const pronto = await audioPronto('tema', tm);
+    if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('aula', tm), tm?.titulo);
   } else if (tipo === 'caderno') {
     const pronto = await audioPronto('caderno', estado.destaqueCaderno);
     if (pronto) tocarAudio(pronto); else ouvir(telas.textoParaOuvir('caderno', estado.destaqueCaderno), estado.destaqueCaderno?.titulo);
@@ -906,7 +908,22 @@ function iniciarAula() {
   let n = 0;
   try { n = Number(localStorage.getItem(`onda-aula-${aula.dataset.aula}`)) || 0; } catch { /* sem memória */ }
   if (n >= Number(aula.dataset.total) - 1) n = 0;
+  try { localStorage.setItem(`onda-aula-total-${aula.dataset.aula}`, aula.dataset.total); } catch { /* sem memória */ }
   irParaCartao(n, { rolar: false });
+}
+
+/** Para a tela Temas: onde você parou na aula de hoje e os seus números. */
+function opcoesTemas() {
+  const lidas = lerLidas();
+  const data = estado.tema?.dataReferencia;
+  let progresso = 0;
+  let total = 0;
+  try {
+    progresso = Number(localStorage.getItem(`onda-aula-${data}`)) || 0;
+    total = Number(localStorage.getItem(`onda-aula-total-${data}`)) || 0;
+  } catch { /* sem memória */ }
+  if (total && progresso >= total - 1) progresso = 0; // já terminou: começa de novo
+  return { progresso, total, lidas: lidas.length, seguidos: telas.diasSeguidos(lidas) };
 }
 
 // Arrastar o dedo para o lado passa o cartão (menos em cima de listas que deslizam)

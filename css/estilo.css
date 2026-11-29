@@ -2153,10 +2153,10 @@ body { background: var(--fundo); font-size: 16.5px; line-height: 1.6; }
   .numeros-mar { margin-left: 0; margin-right: 0; padding: 26px 28px 28px; }
 }
 /* Na primeira página, a barra do alto vira parte do mar */
-body:has(.primeira-pagina) .topo { background: #021B2B; border-bottom-color: transparent; color: #fff; }
-body:has(.primeira-pagina) .topo .marca small { color: rgba(234, 247, 250, 0.7); }
-body:has(.primeira-pagina) .topo .botao-icone { background: rgba(255, 255, 255, 0.1); box-shadow: none; }
-body:has(.primeira-pagina) .topo .botao-icone::before { background: #fff; }
+:root:not([data-tema="claro"]) body:has(.primeira-pagina) .topo { background: #021B2B; border-bottom-color: transparent; color: #fff; }
+:root:not([data-tema="claro"]) body:has(.primeira-pagina) .topo .marca small { color: rgba(234, 247, 250, 0.7); }
+:root:not([data-tema="claro"]) body:has(.primeira-pagina) .topo .botao-icone { background: rgba(255, 255, 255, 0.1); box-shadow: none; }
+:root:not([data-tema="claro"]) body:has(.primeira-pagina) .topo .botao-icone::before { background: #fff; }
 
 /* =============================================================
    Visual 5 nas telas de dentro (29/11): cada caderno tem a sua faixa
@@ -2250,3 +2250,96 @@ button.heroi-capa { width: 100%; border: 0; padding: 0; text-align: left; font: 
 .visor { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; align-content: center; gap: 12px; padding: 20px; background: rgba(2, 10, 18, 0.94); cursor: zoom-out; animation: subir 0.25s ease both; }
 .visor img { max-width: 100%; max-height: 78vh; border-radius: 12px; object-fit: contain; }
 .visor p { max-width: 640px; text-align: center; font-size: 13.5px; line-height: 1.45; color: rgba(255, 255, 255, 0.85); }
+
+/* =============================================================
+   Modo dia limpo (29/11): de dia, o mar vira espuma clara com letras
+   escuras; de noite continua o mar profundo. Vale para o topo da
+   primeira página, as faixas dos cadernos, os Temas e os números.
+   ============================================================= */
+:root[data-tema="claro"] .mar-topo {
+  color: var(--texto);
+  background: linear-gradient(180deg, #DDEEEF 0%, #E9F3F1 55%, var(--fundo) 100%);
+}
+:root[data-tema="claro"] .mar-topo::before { background: radial-gradient(circle, rgba(255, 196, 92, 0.28), transparent 62%); }
+:root[data-tema="claro"] .mar-linha { color: var(--texto-3); border-bottom-color: var(--divisor); }
+:root[data-tema="claro"] .mar-topo h1 { color: #0A2E40; text-shadow: none; }
+:root[data-tema="claro"] .mar-lema { color: var(--texto-2); }
+:root[data-tema="claro"] .mar-numeros span { color: var(--texto-3); background: rgba(255, 255, 255, 0.75); box-shadow: 0 2px 10px rgba(10, 46, 64, 0.06); }
+:root[data-tema="claro"] .mar-numeros strong { color: #0A2E40; }
+:root[data-tema="claro"] .mar-ondas .onda-1 { fill: rgba(11, 110, 114, 0.07); }
+:root[data-tema="claro"] .mar-ondas .onda-2 { fill: rgba(11, 110, 114, 0.11); }
+:root[data-tema="claro"] body:has(.primeira-pagina) .topo { background: #DDEEEF; border-bottom-color: transparent; }
+
+/* Faixas dos cadernos e dos Temas: tom claro da cor do caderno */
+:root[data-tema="claro"] .faixa-caderno {
+  color: var(--texto);
+  background: linear-gradient(175deg, color-mix(in srgb, var(--cor) 20%, #fff), color-mix(in srgb, var(--cor) 7%, var(--fundo)) 85%);
+}
+:root[data-tema="claro"] .faixa-caderno::before { background: radial-gradient(circle, rgba(255, 255, 255, 0.7), transparent 62%); }
+:root[data-tema="claro"] .faixa-titulo h1 { color: color-mix(in srgb, var(--cor) 70%, #061620); }
+:root[data-tema="claro"] .faixa-titulo .icone-parte { background: var(--cor); }
+:root[data-tema="claro"] .faixa-chapeu { color: color-mix(in srgb, var(--cor) 75%, #061620); }
+:root[data-tema="claro"] .faixa-sub { color: var(--texto-2); }
+:root[data-tema="claro"] .faixa-caderno .volta-primeira { color: var(--texto-2); }
+:root[data-tema="claro"] .faixa-caderno .volta-primeira .icone { background: var(--texto-2); }
+:root[data-tema="claro"] .faixa-caderno .menu-cadernos summary { background: #fff; color: var(--texto); box-shadow: var(--sombra-cartao); }
+:root[data-tema="claro"] .faixa-caderno .menu-cadernos summary .icone { background: var(--texto); }
+:root[data-tema="claro"] .faixa-caderno .mar-ondas .onda-1 { fill: color-mix(in srgb, var(--cor) 10%, transparent); }
+:root[data-tema="claro"] .faixa-caderno .mar-ondas .onda-2 { fill: color-mix(in srgb, var(--cor) 16%, transparent); }
+
+/* O mundo em números: de dia, painel claro com cartões brancos */
+:root[data-tema="claro"] .numeros-mar { color: var(--texto); background: linear-gradient(180deg, #E3F0F0, #EEF4F1); }
+:root[data-tema="claro"] .numeros-mar .secao-jornal-cabeca { border-bottom-color: var(--divisor); }
+:root[data-tema="claro"] .numeros-mar .secao-jornal-cabeca h2 { color: var(--texto); }
+:root[data-tema="claro"] .numeros-mar .chapeu, :root[data-tema="claro"] .numeros-mar .link-secao { color: var(--acento); }
+:root[data-tema="claro"] .numeros-mar .numero-mar { background: #fff; color: var(--texto); box-shadow: var(--sombra-cartao); }
+:root[data-tema="claro"] .numeros-mar .numero-mar .nome { color: var(--texto-2); }
+:root[data-tema="claro"] .numeros-mar .numero-mar .mare small { color: var(--texto-3); }
+:root[data-tema="claro"] .numeros-mar .grafico-linha, :root[data-tema="claro"] .numeros-mar polyline, :root[data-tema="claro"] .numeros-mar path { stroke: var(--acento); }
+
+/* =============================================================
+   Temas e Meu Onda reorganizados (29/11)
+   ============================================================= */
+.tela-temas, .tela-meu { padding-top: 0; }
+.heroi-tema .heroi-capa { min-height: 400px; background: linear-gradient(160deg, var(--cor), #1B1050 85%); }
+.heroi-tema .chip-caixa { margin: 0; }
+.progresso-tema { display: grid; gap: 6px; padding: 12px 14px; border-radius: 16px; background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.progresso-tema > span { position: relative; display: block; height: 8px; border-radius: 4px; background: var(--superficie-2); overflow: hidden; }
+.progresso-tema > span::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); border-radius: 4px; background: var(--cor); }
+.progresso-tema small { font-size: 12.5px; font-weight: 700; color: var(--texto-2); }
+
+/* Números pessoais (temas e Meu Onda) */
+.numeros-pessoais { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.numeros-pessoais.cinco { grid-template-columns: repeat(5, minmax(0, 1fr)); position: relative; z-index: 3; margin-top: -48px; }
+.numeros-pessoais div { display: grid; gap: 2px; justify-items: center; text-align: center; padding: 12px 6px; border-radius: 18px; background: var(--superficie); box-shadow: var(--sombra-cartao, none); }
+.numeros-pessoais strong { font-family: var(--fonte-titulo); font-size: 26px; line-height: 1; }
+.numeros-pessoais strong small { font-size: 14px; color: var(--texto-3); }
+.numeros-pessoais span { font-size: 11px; line-height: 1.25; color: var(--texto-3); }
+@media (max-width: 560px) {
+  .numeros-pessoais.cinco { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .numeros-pessoais.cinco div:nth-child(n+4) { grid-column: span 1; }
+}
+
+/* Atalhos do Meu Onda */
+.atalhos-meu { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.atalho-meu { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; padding: 12px; border-radius: 18px; background: var(--superficie); box-shadow: var(--sombra-cartao, none); text-decoration: none; color: var(--texto); }
+.atalho-meu .icone-parte { width: 40px; height: 40px; background: var(--cor); }
+.atalho-meu strong { display: block; font-family: var(--fonte-titulo); font-size: 16px; line-height: 1.15; }
+.atalho-meu small { display: block; font-size: 12px; color: var(--texto-3); line-height: 1.3; }
+
+/* Arquivo de temas: cartões maiores */
+.tela-temas .cartao-tema { box-shadow: var(--sombra-cartao, none); border-radius: 18px; }
+.tela-temas .cartao-tema-img { height: 120px; }
+.tela-temas .cartao-tema-texto strong { font-size: 16px; line-height: 1.25; }
+.tela-temas .caixinha-temas .cartao-tema { width: 220px; }
+
+@media (min-width: 1000px) {
+  .numeros-pessoais { max-width: 720px; }
+  .atalhos-meu { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .heroi-tema .heroi-capa { min-height: 460px; }
+}
+/* O ícone pinta o próprio --cor de branco; a cor do fundo vem do pai */
+.faixa-caderno { --cor-pai: var(--cor); }
+.atalho-meu { --cor-pai: var(--cor); }
+:root[data-tema="claro"] .faixa-titulo .icone-parte { background: var(--cor-pai); }
+.atalho-meu .icone-parte { background: var(--cor-pai); }

@@ -39,6 +39,18 @@ const REGRAS = `Você é o editor do Onda, um jornal pessoal de um estudante bra
 Regras: use SOMENTE as informações das matérias fornecidas; não invente fatos, números, datas, nomes ou citações. Separe fato de opinião. Não exagere o impacto no Brasil.
 Estilo: português do Brasil, claro, direto e envolvente; frases curtas; explique termos difíceis. Responda apenas com JSON válido.`;
 
+/** A foto principal de uma matéria: a do link compartilhado (og:image ou twitter:image). */
+async function fotoDaMateria(link) {
+  try {
+    const r = await fetch(link, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OndaRadar/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return '';
+    const html = (await r.text()).slice(0, 300000);
+    const tag = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i);
+    const url = tag && (tag[0].match(/content=["']([^"']+)/i) || [])[1];
+    return url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '';
+  } catch { return ''; }
+}
+
 /** Próximo caderno do rodízio que ainda não saiu nesta volta e tem notícia boa hoje. */
 function escolherCaderno(indice, porArea) {
   const usados = indice.usados || [];
@@ -110,6 +122,13 @@ Escolha o acontecimento MAIS IMPORTANTE ou mais interessante para um estudante b
   const materias = fato.noticias.map((id) => porId.get(id)).filter(Boolean);
   // Fotos: as das próprias matérias (sem repetir), com o crédito do veículo
   const fotos = [...new Map(materias.filter((m) => m.imagem).map((m) => [m.imagem, { url: m.imagem, credito: m.fonteNome }])).values()].slice(0, 4);
+  // Sem foto no feed? Abre as matérias e pega a foto principal de cada uma (a que
+  // aparece quando o link é compartilhado). 29/11: o destaque do foguete saiu sem foto.
+  for (const m of materias.slice(0, 4)) {
+    if (fotos.length >= 3) break;
+    const url = await fotoDaMateria(m.link);
+    if (url && !fotos.some((f) => f.url === url)) fotos.push({ url, credito: m.fonteNome });
+  }
   const edicao = {
     status: 'ok',
     geradoEm: agora.toISOString(),

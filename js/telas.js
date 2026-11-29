@@ -1174,52 +1174,69 @@ function caixinhas(temas) {
   return [...grupos.entries()];
 }
 
-export function telaTemas(tema, indice, filaHtml = '') {
+export function telaTemas(tema, indice, filaHtml = '', { progresso = 0, total = 0, seguidos = 0, lidas = 0 } = {}) {
   const en = emIngles();
   const temHoje = tema?.status === 'ok';
   const anteriores = (indice?.temas || []).filter((x) => !temHoje || x.data !== tema.dataReferencia);
+  const caixaHoje = temHoje && (tema.caixa || (indice?.temas || []).find((x) => x.data === tema.dataReferencia)?.caixa);
   let capa;
   if (temHoje) {
-    const { partes, minutos } = tamanhoDaAula(tema);
+    const { minutos } = tamanhoDaAula(tema);
+    const comecou = progresso > 0;
     capa = `
-      <a class="tema-do-dia tema-capa" href="#tema/${esc(tema.dataReferencia)}">
-        ${tema.imagem?.url ? `<img class="tema-capa-img" src="${esc(tema.imagem.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : ''}
-        <div class="tema-capa-texto">
-          ${(() => { const c = tema.caixa || (indice?.temas || []).find((x) => x.data === tema.dataReferencia)?.caixa; return c ? chipCaixa(c) : ''; })()}
-          <p class="rotulo">${t('Tema do dia')} · ${esc(dataCurta(tema.dataReferencia))}${tema.sugeridoPorVoce ? ` · ${en ? 'your suggestion' : 'sugerido por você'}` : ''}</p>
-          <h2>${esc(tema.titulo)}</h2>
-          <p class="tema-pergunta">${esc(tema.pergunta)}</p>
-          <div class="tema-info">
-            <span>${partes} ${en ? 'parts' : 'partes'}</span><span>${minutos} min ${en ? 'read' : 'de leitura'}</span>${tema.teste?.length ? `<span>${en ? 'quick quiz' : 'teste rápido'}</span>` : ''}
+      <section class="heroi heroi-tema" style="--cor:${caixaDe(caixaHoje || 'geopolitica')[3]}">
+        <a class="heroi-capa" href="#tema/${esc(tema.dataReferencia)}">
+          ${tema.imagem?.url ? `<img src="${esc(tema.imagem.url)}" alt="" referrerpolicy="no-referrer" onload="this.classList.add('carregou')" onerror="this.remove()">` : ''}
+          <div class="heroi-texto">
+            <p class="heroi-chapeu">${caixaHoje ? chipCaixa(caixaHoje) : ''}<span>${t('Tema do dia')} · ${esc(dataCurta(tema.dataReferencia))}${tema.sugeridoPorVoce ? ` · ${en ? 'your pick' : 'pedido seu'}` : ''}</span></p>
+            <h2>${esc(tema.titulo)}</h2>
+            <p class="heroi-linha-fina">${esc(tema.pergunta)}</p>
+            <span class="tema-info-linha"><span>${en ? 'Lesson in cards' : 'Aula em cartões'}</span><span>${minutos} min</span>${tema.teste?.length ? `<span>${en ? 'quiz' : 'teste'}</span>` : ''}<span>${en ? 'audio' : 'áudio'}</span></span>
           </div>
-          <span class="botao" style="margin-top:14px;background:rgba(255,255,255,.16);border:0;color:#fff">${t('Ler a explicação')} <span class="icone i-seta" aria-hidden="true"></span></span>
+        </a>
+        ${comecou && total ? `<div class="progresso-tema"><span style="--p:${Math.round((progresso / Math.max(1, total - 1)) * 100)}%"></span><small>${en ? `Card ${progresso + 1} of ${total}` : `Cartão ${progresso + 1} de ${total}`}</small></div>` : ''}
+        <div class="heroi-acoes">
+          <a class="botao principal" href="#tema/${esc(tema.dataReferencia)}">${comecou ? (en ? 'Continue the lesson' : 'Continuar a aula') : (en ? 'Start the lesson' : 'Começar a aula')} <span class="icone i-seta" aria-hidden="true"></span></a>
+          ${botaoOuvir('aula')}
         </div>
-      </a>`;
+      </section>`;
   } else {
     capa = `
       <div class="tema-do-dia" style="margin-top:18px">
         <p class="rotulo">${t('Tema do dia')}</p>
         <h2>${en ? 'The first topic arrives with the first analysis' : 'O primeiro tema chega com a primeira análise'}</h2>
-        <p>${en ? 'Every day at 7 a.m., Onda picks a subject to understand the world and explains it from the beginning to you, using only sources you can check.' : 'Todo dia, às 7h, o Onda escolhe um assunto para entender o mundo e explica do começo até você, usando só fontes que dá para conferir.'}</p>
+        <p>${en ? 'Every day at 7 a.m., Onda picks a subject to understand the world and explains it from the beginning to you.' : 'Todo dia, às 7h, o Onda escolhe um assunto para entender o mundo e explica do começo até você.'}</p>
       </div>`;
   }
+
+  // Seus números nos temas
+  const numerosTema = `
+    <div class="numeros-pessoais">
+      <div><strong>${seguidos}</strong><span>${en ? 'days in a row' : 'dias seguidos'}</span></div>
+      <div><strong>${lidas}</strong><span>${en ? 'lessons finished' : 'aulas concluídas'}</span></div>
+      <div><strong>${(indice?.temas || []).length}</strong><span>${en ? 'topics in the archive' : 'temas no arquivo'}</span></div>
+    </div>`;
 
   // Cores dos cartões sem imagem (variam com o título, sempre as mesmas para cada tema)
   const cores = ['#13628A', '#5B4BC4', '#1FA594', '#C2557A', '#D98B3A', '#4F86C6'];
   const cor = (texto) => cores[[...texto].reduce((s, c) => s + c.charCodeAt(0), 0) % cores.length];
 
   return `
-    <div class="tela">
+    <div class="tela tela-temas">
       <header class="faixa-caderno faixa-temas" style="--cor:#5B4BC4">
         <p class="faixa-chapeu">${t('Temas')}</p>
         <div class="faixa-titulo">${iconeParte('livro', '#fff')}<h1>${t('Entender o mundo')}</h1></div>
-        <p class="faixa-sub">${en ? 'Not news: the explanation of a subject, from the beginning to your daily life.' : 'Não é notícia: é a explicação de um assunto, do começo até o seu dia a dia.'}</p>
+        <p class="faixa-sub">${en ? 'Not news: one subject a day, explained from the beginning to your daily life.' : 'Não é notícia: um assunto por dia, explicado do começo até o seu dia a dia.'}</p>
         ${marAnimado()}
       </header>
       ${capa}
-      ${filaHtml}
-      <div class="secao">
-        <div class="secao-cabeca"><h2>${t('Temas anteriores')}</h2><span>${anteriores.length}</span></div>
+      ${numerosTema}
+      <section class="secao-jornal">
+        ${tituloSecao(en ? 'You choose' : 'Você escolhe', en ? 'Topic queue' : 'Fila de temas')}
+        ${filaHtml.replace(/<div class="secao">\s*<div class="secao-cabeca">[\s\S]*?<\/div>/, '<div>')}
+      </section>
+      <section class="secao-jornal">
+        ${tituloSecao(en ? 'Archive' : 'Arquivo', t('Temas anteriores'), `<span class="link-secao">${anteriores.length}</span>`)}
         ${anteriores.length
           ? caixinhas(anteriores).map(([c, lista]) => `
             <div class="caixinha" style="--cor:${caixaDe(c)[3]}">
@@ -1231,7 +1248,7 @@ export function telaTemas(tema, indice, filaHtml = '') {
                 </a>`).join('')}</div>
             </div>`).join('')
           : `<p class="vazio">${t('Os temas vão se acumulando aqui, um por dia.')}</p>`}
-      </div>
+      </section>
     </div>`;
 }
 
@@ -1819,20 +1836,14 @@ function nomeDaSemana(dataIso, hojeIso) {
   return `${dataCurta(s.toISOString().slice(0, 10))} – ${dataCurta(fim.toISOString().slice(0, 10))}`;
 }
 
-export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, dados, historico, aba, dataHoje, guardadas = [] }) {
+export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, dados, historico, aba, dataHoje, guardadas = [], aulasLidas = [] }) {
+  const aulasSeguidas = diasSeguidos(aulasLidas);
   const en = emIngles();
   // Seus números
   const analises = todos.filter((i) => i.minha?.texto).length;
   const dias = new Set(todos.map((i) => i.data));
   let seguidos = 0;
   for (let d = new Date(`${dataHoje}T12:00:00Z`); dias.has(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() - 1)) seguidos++;
-  const numeros = `
-    <div class="meus-numeros">
-      <div class="cartao"><strong>${hoje.length}<small>/${limite}</small></strong><span>${en ? 'today' : 'hoje'}</span></div>
-      <div class="cartao"><strong>${analises}</strong><span>${en ? 'analyses' : 'análises'}</span></div>
-      <div class="cartao ouro"><strong>${seguidos}</strong><span>${en ? 'days in a row' : 'dias seguidos'}</span></div>
-    </div>`;
-
   let conta;
   if (!situacao.configurado) {
     conta = `<p class="subtitulo">${en ? 'Saved only on this device.' : 'Salvo só neste aparelho.'}</p>`;
@@ -1849,41 +1860,68 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
     </div>`;
   }
 
-  const abas = [['hoje', en ? 'Today' : 'Hoje'], ['anteriores', en ? 'Earlier' : 'Anteriores'], ['guardadas', en ? 'Saved' : 'Guardadas'], ['calendario', en ? 'Calendar' : 'Calendário']];
+  const abas = [['hoje', en ? 'Following' : 'Acompanhando'], ['guardadas', en ? 'Saved' : 'Guardadas'], ['calendario', en ? 'Calendar' : 'Calendário']];
   const abaAtual = abas.some(([a]) => a === aba) ? aba : 'hoje';
   let corpo;
   if (abaAtual === 'hoje') {
-    corpo = hoje.length
-      ? `<div class="importa cascata">${hoje.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`
-      : `<p class="vazio">${en ? 'Tap ☆ Follow on a story (the story of the day, the other 5 or Explore).' : 'Toque em ☆ Acompanhar numa notícia (no destaque, nos 5 do dia ou no Explorar).'}</p>`;
-  } else if (abaAtual === 'anteriores') {
+    // Hoje primeiro; depois as semanas anteriores
     const grupos = {};
     for (const it of anteriores) (grupos[nomeDaSemana(it.data, dataHoje)] ||= []).push(it);
-    corpo = anteriores.length
-      ? Object.entries(grupos).map(([semana, lista]) => `
-          <p class="rotulo" style="margin:16px 0 8px">${esc(semana)} · ${lista.length}</p>
-          <div class="importa cascata">${lista.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`).join('')
-      : `<p class="vazio">${en ? 'Stories you followed on other days show up here.' : 'As notícias que você acompanhou em outros dias aparecem aqui.'}</p>`;
+    corpo = `
+      <p class="rotulo" style="margin:4px 0 8px">${en ? 'Today' : 'Hoje'} · ${hoje.length}/${limite}</p>
+      ${hoje.length
+        ? `<div class="importa cascata">${hoje.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`
+        : `<p class="vazio">${en ? 'Tap ☆ Follow on a story to keep an eye on it.' : 'Toque em ☆ Acompanhar numa notícia para ficar de olho nela.'}</p>`}
+      ${Object.entries(grupos).map(([semana, lista]) => `
+        <p class="rotulo" style="margin:18px 0 8px">${esc(semana)} · ${lista.length}</p>
+        <div class="importa cascata">${lista.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`).join('')}`;
   } else if (abaAtual === 'guardadas') {
     corpo = guardadas.length
-      ? `<p class="subtitulo" style="margin-bottom:12px">${guardadas.length} ${en ? (guardadas.length === 1 ? 'saved story' : 'saved stories') : (guardadas.length === 1 ? 'notícia guardada' : 'notícias guardadas')}</p>
-         <div class="guardadas cascata">${guardadas.map((it, i) => linhaGuardada(it, i)).join('')}</div>`
+      ? `<div class="guardadas cascata">${guardadas.map((it, i) => linhaGuardada(it, i)).join('')}</div>`
       : `<p class="vazio">${en ? 'Tap Save on any story to keep it here forever, with no daily limit.' : 'Toque em Guardar em qualquer notícia para ela ficar aqui para sempre, sem limite por dia.'}</p>`;
   } else {
-    corpo = `<p class="subtitulo" style="margin-bottom:12px">${en ? 'Each day keeps the Onda edition (story of the day + 5) and what you followed.' : 'Cada dia guarda sozinho a edição do Onda (destaque + 5) e o que você acompanhou.'}</p>${historico}`;
+    corpo = `<p class="subtitulo" style="margin-bottom:12px">${en ? 'Each day keeps the Onda edition and what you followed.' : 'Cada dia guarda sozinho a edição do Onda e o que você acompanhou.'}</p>${historico}`;
   }
 
+  const atalho = (href, icone, cor, titulo, sub) => `
+    <a class="atalho-meu" href="${href}" style="--cor:${cor}">${iconeParte(icone, '#fff')}<span><strong>${titulo}</strong><small>${sub}</small></span></a>`;
+
   return `
-    <div class="tela">
-      ${cabecalho('Meu Onda', 'O que você acompanha')}
-      ${numeros}
-      ${atalhoSemana()}
-      <div style="margin-top:12px">${conta}</div>
-      <div class="segmentos" style="--qtd:4;--pos:${abas.findIndex(([a]) => a === abaAtual)};margin-top:18px" role="group">
-        <span class="indicador"></span>
-        ${abas.map(([a, nome]) => `<button type="button" data-aba-meu="${a}" aria-pressed="${a === abaAtual}">${nome}</button>`).join('')}
+    <div class="tela tela-meu">
+      <header class="faixa-caderno" style="--cor:#C9A227">
+        <p class="faixa-chapeu">${en ? 'Your corner' : 'O seu canto'}</p>
+        <div class="faixa-titulo">${iconeParte('pessoa', '#fff')}<h1>${t('Meu Onda')}</h1></div>
+        <p class="faixa-sub">${en ? 'What you follow, save and learn, all in one place.' : 'O que você acompanha, guarda e aprende, num lugar só.'}</p>
+        ${marAnimado()}
+      </header>
+      <div class="numeros-pessoais cinco">
+        <div><strong>${hoje.length}<small>/${limite}</small></strong><span>${en ? 'following today' : 'acompanhando hoje'}</span></div>
+        <div><strong>${seguidos}</strong><span>${en ? 'days in a row' : 'dias seguidos'}</span></div>
+        <div><strong>${aulasSeguidas}</strong><span>${en ? 'lesson streak' : 'aulas seguidas'}</span></div>
+        <div><strong>${guardadas.length}</strong><span>${en ? 'saved' : 'guardadas'}</span></div>
+        <div><strong>${analises}</strong><span>${en ? 'analyses' : 'análises'}</span></div>
       </div>
-      <div style="margin-top:14px">${corpo}</div>
+      <section class="secao-jornal">
+        ${tituloSecao(en ? 'Shortcuts' : 'Atalhos', en ? 'Go to' : 'Ir para')}
+        <div class="atalhos-meu">
+          ${atalho('#semana', 'calendario', '#5B4BC4', en ? 'Your week' : 'Sua semana', en ? 'summary of the last 7 days' : 'resumo dos últimos 7 dias')}
+          ${atalho('#temas', 'livro', '#1FA594', en ? 'Topic queue' : 'Fila de temas', en ? 'suggest what to learn' : 'sugira o que aprender')}
+          ${atalho('#edicoes', 'ampulheta', '#D98B3A', en ? 'History' : 'Histórico', en ? 'previous editions' : 'edições anteriores')}
+          ${atalho('#config', 'engrenagem', '#4F86C6', t('Configurações'), en ? 'theme, language, alerts' : 'tema, idioma, avisos')}
+        </div>
+      </section>
+      <section class="secao-jornal">
+        ${tituloSecao(en ? 'Sync' : 'Sincronizar', en ? 'Phone and iPad' : 'Celular e iPad')}
+        ${conta}
+      </section>
+      <section class="secao-jornal">
+        ${tituloSecao(en ? 'Your list' : 'A sua lista', en ? 'Stories' : 'Notícias')}
+        <div class="segmentos" style="--qtd:3;--pos:${abas.findIndex(([a]) => a === abaAtual)}" role="group">
+          <span class="indicador"></span>
+          ${abas.map(([a, nome]) => `<button type="button" data-aba-meu="${a}" aria-pressed="${a === abaAtual}">${nome}</button>`).join('')}
+        </div>
+        <div style="margin-top:14px">${corpo}</div>
+      </section>
       ${situacao.conectado ? `<button class="botao-texto" type="button" data-dropbox="desconectar" style="margin-top:28px">${t('Desconectar este aparelho')}</button>` : ''}
     </div>`;
 }
