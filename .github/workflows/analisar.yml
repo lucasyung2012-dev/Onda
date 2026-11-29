@@ -94,6 +94,8 @@ jobs:
       - name: Fotos e vídeos
         if: always() && (github.event.inputs.parte == '' || github.event.inputs.parte == 'tudo' || github.event.inputs.parte == 'refazer o destaque' || github.event.inputs.parte == 'só o tema do dia' || github.event.inputs.parte == 'só o destaque do caderno' || github.event.inputs.parte == 'só fotos e vídeos')
         continue-on-error: true
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}   # busca de vídeo para o tema (gratuita; sem ela, o passo é pulado)
         run: node coletor/midia.mjs
 
       # O "holograma": mapas do lugar do fato (mundo, país e região).

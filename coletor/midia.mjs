@@ -152,6 +152,33 @@ function nucleoDe(textos) {
   return [...contagem.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k]) => k);
 }
 
+// ---------- Busca no YouTube (só para o tema) ----------
+// Os feeds dos canais só mostram os 15 vídeos mais recentes; para o tema serve
+// qualquer vídeo bom sobre o assunto, de qualquer época. Usa a busca oficial do
+// YouTube (chave gratuita YOUTUBE_API_KEY nos Secrets): cada busca gasta 100 dos
+// 10.000 pontos grátis por dia. Sem a chave, este passo é pulado.
+const CONFIAVEIS = /bbc|cultura|nerdologia|manual do mundo|ci[eê]ncia todo dia|kurzgesagt|politize|brasil escola|dw|ted|vox|estad[aã]o|folha|nexo|g1|globo|cnn|band|uol|senado|c[aâ]mara|ag[eê]ncia brasil|tv brasil|futura|sebrae|nunca vi 1 cientista|meteoro|atila|pirula|historiar|parab[oó]lica|mundo sem fim|o primo rico|me poupe|economista sincero/i;
+async function buscarNoYouTube(consulta, nucleo, quantos = 2) {
+  const chave = process.env.YOUTUBE_API_KEY;
+  if (!chave || !consulta) return [];
+  try {
+    const url = `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=25&videoEmbeddable=true&safeSearch=strict&relevanceLanguage=pt&regionCode=BR&videoDuration=medium&q=${encodeURIComponent(consulta)}&key=${chave}`;
+    const r = await fetch(url, { signal: AbortSignal.timeout(20000) }).then((x) => x.json());
+    if (r.error) { console.log(`  YouTube: ${r.error.message}`); return []; }
+    const itens = (r.items || []).map((i) => ({
+      id: i.id?.videoId,
+      titulo: decodificar(i.snippet?.title || ''),
+      canal: decodificar(i.snippet?.channelTitle || ''),
+      publicado: i.snippet?.publishedAt || '',
+    })).filter((v) => v.id && !/#shorts?/i.test(v.titulo));
+    // O título precisa falar do tema (pelo menos uma palavra do núcleo); canais confiáveis primeiro
+    const doTema = itens.filter((v) => { const t = ` ${semAcento(v.titulo).replace(/[^a-z0-9]+/g, ' ')} `; return nucleo.some((p) => t.includes(` ${p}`)); });
+    const ordem = [...doTema.filter((v) => CONFIAVEIS.test(v.canal)), ...doTema.filter((v) => !CONFIAVEIS.test(v.canal))];
+    console.log(`  YouTube "${consulta}": ${itens.length} achados, ${doTema.length} do tema`);
+    return ordem.slice(0, quantos);
+  } catch (erro) { console.log(`  YouTube: ${erro.message}`); return []; }
+}
+
 // ---------- Fotos (Wikimedia Commons) ----------
 const limparHtml = (s) => String(s || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 // Fotos que não ajudam a entender a notícia (29/11: saíram resultado de eleição e reunião repetida)
@@ -327,6 +354,11 @@ async function principal() {
       fotos: await fotosDosArtigos(t.fontes, 8),
       em: new Date().toISOString(),
     };
+    // Nenhum vídeo nos feeds? Busca no YouTube um vídeo que explique o tema (de qualquer época)
+    if (!t.midia.videos.length) {
+      const nucleoT = nucleoDe([t.titulo]).length ? nucleoDe([t.titulo]) : palavras.filter((p) => p.length >= 5).slice(0, 4);
+      t.midia.videos = await buscarNoYouTube(`${t.titulo} explicado`, nucleoT);
+    }
     // Artigo com poucas fotos? Completa com o Commons, só com fotos que falam do tema
     // (29/11: a reforma tributária só achou um retrato do presidente)
     if (t.midia.fotos.length < 4) {
