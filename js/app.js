@@ -61,7 +61,7 @@ async function noIdioma(base) {
 
 async function carregar() {
   const opcional = (c) => lerJson(c).catch(() => null); // sem esses, o app funciona mesmo assim
-  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas, destaqueCaderno, historias] = await Promise.all([
+  const [dados, analise, tema, temas, edicoes, fontes, relatorio, capas, destaqueCaderno, historias, desafio] = await Promise.all([
     lerJson('data/app/hoje.json'),
     noIdioma('analise'),
     noIdioma('tema'),
@@ -72,6 +72,7 @@ async function carregar() {
     opcional('data/app/capas.json'), // manchetes de cada caderno (primeira página)
     opcional('data/app/destaque-caderno.json'), // destaque do dia (caderno do rodízio)
     opcional('data/app/historias.json'), // histórias que continuam (capítulos ligados entre os dias)
+    opcional('data/app/desafio.json'), // desafio do dia (3 perguntas e a aposta da semana)
   ]);
   // Domínio de cada fonte (para mostrar o logotipo dela no Explorar)
   dados.dominios = {};
@@ -80,7 +81,7 @@ async function carregar() {
     if (partes.length > 2 && ['www', 'rss', 'feeds', 'feed', 'moxie', 'english', 'en'].includes(partes[0])) partes.shift();
     dados.dominios[f.nome] = partes.join('.');
   }
-  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, historias, areas: {} }); // as abas do jornal baixam de novo quando abrir
+  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, historias, desafio, areas: {} }); // as abas do jornal baixam de novo quando abrir
 }
 
 /** Trocou o idioma: busca de novo a análise e o tema na língua escolhida. */
@@ -191,6 +192,10 @@ function htmlDaRota({ tela, partes }) {
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
     case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    case 'desafio': {
+      const ver = estado.desafioVer ?? null;
+      return telas.telaDesafio(estado.desafio, progressoDesafio(), { verExplicacao: ver });
+    }
     case 'historia': {
       const h = (estado.historias?.historias || []).find((x) => x.id === partes[1]);
       if (!h) return telas.telaErro('Não achei essa história.');
@@ -206,7 +211,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
+    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
 
@@ -402,6 +407,48 @@ function historiasEmAndamento() {
 function faixaDaHistoria(data) {
   const h = (estado.historias?.historias || []).find((x) => x.capitulos.length >= 2 && x.capitulos.some((c) => c.data === data));
   return h ? telas.faixaHistoria(h, data) : '';
+}
+
+// ---------- Desafio do dia (coletor/desafio.mjs) ----------
+// Progresso no aparelho: { dias: { 'AAAA-MM-DD': { respostas: [i, ...], acertos } }, apostas: { id: 'sim' | 'nao' } }
+const DESAFIO = 'onda-desafio';
+const lerDesafioLocal = () => { const d = lerLocal(DESAFIO, {}); return { dias: d.dias || {}, apostas: d.apostas || {} }; };
+
+/** Sequência, nível, conquistas: tudo calculado do que está guardado no aparelho. */
+function progressoDesafio() {
+  const local = lerDesafioLocal();
+  const data = estado.dados?.dataReferencia;
+  const dias = Object.keys(local.dias).filter((d) => local.dias[d].respostas?.length).sort();
+  const diaAntes = (iso) => new Date(Date.parse(`${iso}T12:00:00Z`) - 864e5).toISOString().slice(0, 10);
+  // Sequência atual: termina hoje ou ontem (ainda dá tempo de jogar hoje)
+  let sequencia = 0;
+  let cursor = local.dias[data]?.respostas?.length ? data : diaAntes(data);
+  while (local.dias[cursor]?.respostas?.length) { sequencia++; cursor = diaAntes(cursor); }
+  let melhorSequencia = 0; let corrida = 0; let anterior = null;
+  for (const d of dias) { corrida = anterior && diaAntes(d) === anterior ? corrida + 1 : 1; melhorSequencia = Math.max(melhorSequencia, corrida); anterior = d; }
+  const acertos = dias.reduce((s, d) => s + (local.dias[d].acertos || 0), 0);
+  const perfeitos = dias.filter((d) => local.dias[d].perfeito).length;
+  const apostasCertas = (estado.desafio?.apostas || []).filter((a) => a.resultado && a.resultado !== 'incerto' && local.apostas[a.id] === a.resultado).length;
+  return { data, hoje: local.dias[data] || null, dias: dias.length, sequencia, melhorSequencia, acertos, perfeitos, apostasCertas, apostas: local.apostas, nivel: telas.nivelDesafio(acertos) };
+}
+
+function responderDesafio(i) {
+  const d = estado.desafio; const data = estado.dados.dataReferencia;
+  if (!d?.perguntas?.length || d.dataReferencia !== data) return;
+  const local = lerDesafioLocal();
+  const hoje = local.dias[data] || { respostas: [], acertos: 0 };
+  const n = hoje.respostas.length;
+  if (n >= d.perguntas.length) return;
+  hoje.respostas.push(i);
+  if (i === d.perguntas[n].certa) hoje.acertos++;
+  if (hoje.respostas.length === d.perguntas.length && hoje.acertos === d.perguntas.length) hoje.perfeito = true;
+  local.dias[data] = hoje;
+  // Guarda só os últimos 400 dias
+  const chaves = Object.keys(local.dias).sort();
+  for (const k of chaves.slice(0, Math.max(0, chaves.length - 400))) delete local.dias[k];
+  gravarLocal(DESAFIO, local);
+  estado.desafioVer = n; // mostra a explicação da pergunta que acabou de responder
+  conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
 }
 
 const hojeData = () => estado.dados.dataReferencia;
@@ -1031,7 +1078,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1140,6 +1187,19 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.dataset.desafioOp !== undefined) responderDesafio(Number(alvo.dataset.desafioOp));
+  else if (alvo.hasAttribute('data-desafio-proxima')) {
+    estado.desafioVer = null;
+    conteudo.innerHTML = telas.telaDesafio(estado.desafio, progressoDesafio());
+    document.querySelector('.desafio-barras')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  } else if (alvo.dataset.aposta) {
+    const [id, voto] = alvo.dataset.aposta.split('|');
+    const local = lerDesafioLocal();
+    local.apostas[id] = voto;
+    gravarLocal(DESAFIO, local);
+    conteudo.innerHTML = telas.telaDesafio(estado.desafio, progressoDesafio(), { verExplicacao: estado.desafioVer ?? null });
+    aviso(voto === 'sim' ? 'Aposta registrada: sim' : 'Aposta registrada: não');
+  }
   else if (alvo.dataset.compartilhar) {
     // Cartão para compartilhar: o destaque aberto (hoje ou dia antigo) ou o do caderno
     const tela = rotaAtual().tela;

@@ -548,7 +548,7 @@ const tituloSecao = (chapeu, titulo, link = '') => `
  *   - Geopolítica do dia, A maré do dia (5 manchetes), Cadernos com foto,
  *     O mundo em números (painel do mar) e o Tema do dia.
  */
-export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '' } = {}) {
+export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '', desafioHtml = '' } = {}) {
   const en = emIngles();
   const cadernos = capas?.cadernos || {};
   const geo = analise?.status === 'ok' ? analise.destaque : null;
@@ -683,6 +683,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
       ${cadernosHtml}
       ${numeros}
       ${temaHtml}
+      ${desafioHtml}
       <div class="rodape-jornal">
         ${ondaDesenho('onda-divisor')}
         <div class="atalhos">
@@ -2444,6 +2445,136 @@ export function secaoSaude(itens) {
           </div>`).join('')}
       </div>
       <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
+    </section>`;
+}
+
+// ---------- DESAFIO DO DIA (coletor/desafio.mjs) ----------
+// 3 perguntas sobre o dia, aposta da semana, sequência, nível e conquistas
+// em pixel. O progresso fica no aparelho (o app calcula em progressoDesafio).
+
+const NIVEIS_DESAFIO = [[0, 'Grumete', 'Deckhand'], [10, 'Marinheiro', 'Sailor'], [30, 'Navegador', 'Navigator'], [60, 'Imediato', 'First mate'], [100, 'Capitão', 'Captain'], [160, 'Almirante', 'Admiral']];
+export function nivelDesafio(acertos) {
+  let i = 0;
+  NIVEIS_DESAFIO.forEach(([min], k) => { if (acertos >= min) i = k; });
+  const [, pt, en] = NIVEIS_DESAFIO[i];
+  const prox = NIVEIS_DESAFIO[i + 1];
+  return { numero: i + 1, nome: emIngles() ? en : pt, faltam: prox ? prox[0] - acertos : 0 };
+}
+
+// Conquistas desenhadas em pixel (8×8), sem emoji
+const PIXEL = {
+  primeiro: '<rect x="3" y="1" width="2" height="5" fill="#45D0C4"/><rect x="2" y="2" width="1" height="1" fill="#45D0C4"/><rect x="2" y="6" width="4" height="1" fill="#45D0C4"/>',
+  tres: '<rect x="3" y="0" width="2" height="1" fill="#F2A65A"/><rect x="2" y="1" width="4" height="2" fill="#F2A65A"/><rect x="1" y="3" width="6" height="3" fill="#F0827A"/><rect x="3" y="4" width="2" height="2" fill="#FFD166"/><rect x="2" y="6" width="4" height="1" fill="#F0827A"/>',
+  sete: '<rect x="2" y="0" width="4" height="1" fill="#FFD166"/><rect x="1" y="1" width="6" height="3" fill="#F2A65A"/><rect x="0" y="3" width="8" height="3" fill="#F0827A"/><rect x="2" y="3" width="4" height="3" fill="#FFD166"/><rect x="1" y="6" width="6" height="2" fill="#F0827A"/>',
+  perfeito: '<rect x="3" y="0" width="2" height="2" fill="#FFD166"/><rect x="0" y="2" width="8" height="2" fill="#FFD166"/><rect x="1" y="4" width="6" height="1" fill="#FFD166"/><rect x="1" y="5" width="2" height="3" fill="#FFD166"/><rect x="5" y="5" width="2" height="3" fill="#FFD166"/>',
+  trinta: '<rect x="1" y="1" width="6" height="6" fill="#1d4d6e"/><rect x="2" y="2" width="2" height="2" fill="#7BD389"/><rect x="4" y="4" width="2" height="2" fill="#7BD389"/><rect x="0" y="3" width="1" height="2" fill="#45D0C4"/><rect x="7" y="3" width="1" height="2" fill="#45D0C4"/>',
+  profeta: '<rect x="2" y="0" width="4" height="1" fill="#B49CF2"/><rect x="1" y="1" width="6" height="4" fill="#B49CF2"/><rect x="3" y="2" width="2" height="2" fill="#fff"/><rect x="2" y="5" width="4" height="1" fill="#8A7FD1"/><rect x="1" y="6" width="6" height="2" fill="#8A7FD1"/>',
+};
+const CONQUISTAS = [
+  ['primeiro', 'Primeiro desafio', 'First challenge', (p) => p.dias >= 1],
+  ['tres', '3 dias seguidos', '3-day streak', (p) => p.melhorSequencia >= 3],
+  ['sete', '7 dias seguidos', '7-day streak', (p) => p.melhorSequencia >= 7],
+  ['perfeito', '3 de 3', 'Perfect day', (p) => p.perfeitos >= 1],
+  ['trinta', '30 acertos', '30 right', (p) => p.acertos >= 30],
+  ['profeta', 'Profeta (3 apostas)', 'Prophet (3 bets)', (p) => p.apostasCertas >= 3],
+];
+const pixel = (id) => `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${PIXEL[id]}</svg>`;
+
+/** O cartão do desafio na primeira página. */
+export function secaoDesafio(desafio, p) {
+  if (!desafio?.perguntas?.length || desafio.dataReferencia !== p.data) return '';
+  const en = emIngles();
+  const hoje = p.hoje;
+  const total = desafio.perguntas.length;
+  const feito = hoje && hoje.respostas.length >= total;
+  const sequencia = p.sequencia ? (en ? `${p.sequencia}-day streak` : `${p.sequencia} ${p.sequencia > 1 ? 'dias seguidos' : 'dia seguido'}`) : (en ? 'Start your streak' : 'Comece a sua sequência');
+  return `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'Play' : 'Jogue', en ? 'Challenge of the day' : 'Desafio do dia')}
+      <a class="desafio-capa" href="#desafio">
+        <span class="desafio-capa-icone">${pixel(feito ? 'perfeito' : 'tres')}</span>
+        <span class="desafio-capa-texto">
+          <strong>${feito ? (en ? `You got ${hoje.acertos}/${total} today` : `Você fez ${hoje.acertos}/${total} hoje`) : (en ? `${total} questions about today` : `${total} perguntas sobre o dia de hoje`)}</strong>
+          <small>${sequencia} · ${en ? 'level' : 'nível'} ${p.nivel.numero} ${esc(p.nivel.nome)}</small>
+        </span>
+        <span class="desafio-capa-botao">${feito ? (en ? 'See' : 'Ver') : (en ? 'Play' : 'Jogar')}</span>
+      </a>
+    </section>`;
+}
+
+/** A tela do desafio. p = progresso (do aparelho); verExplicacao = índice da pergunta recém-respondida. */
+export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
+  const en = emIngles();
+  const voltar = `<button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Voltar')}</button>`;
+  const titulo = en ? 'Challenge of the day' : 'Desafio do dia';
+  if (!desafio?.perguntas?.length || desafio.dataReferencia !== p.data) {
+    return `<section class="tela tela-desafio">${voltar}<h1 class="titulo-tela">${titulo}</h1><p class="vazio">${en ? 'Today’s challenge has not arrived yet. It comes with the morning story.' : 'O desafio de hoje ainda não chegou. Ele sai junto com o destaque, de manhã.'}</p></section>`;
+  }
+  const qs = desafio.perguntas;
+  const resp = p.hoje?.respostas || [];
+  const atual = verExplicacao ?? resp.length; // a pergunta na tela
+  const barras = qs.map((q, i) => `<i class="${i < resp.length ? (resp[i] === q.certa ? 'feito' : 'errou') : ''}"></i>`).join('');
+  let corpo = '';
+  if (atual < qs.length) {
+    const q = qs[atual];
+    const respondida = resp.length > atual;
+    const opcoes = q.opcoes.map((o, i) => {
+      const classe = respondida ? (i === q.certa ? ' certa' : i === resp[atual] ? ' errada' : '') : '';
+      return `<button type="button" class="desafio-op${classe}" ${respondida ? 'disabled' : `data-desafio-op="${i}"`}>${esc(o)}</button>`;
+    }).join('');
+    const proxima = atual + 1 < qs.length ? (en ? 'Next' : 'Próxima') : (en ? 'See result' : 'Ver resultado');
+    corpo = `
+      <div class="desafio-pergunta">
+        <small>${atual + 1} ${en ? 'of' : 'de'} ${qs.length} · ${esc(q.caderno)}</small>
+        <h2>${esc(q.pergunta)}</h2>
+        <div class="desafio-opcoes">${opcoes}</div>
+        ${respondida ? `
+          <div class="desafio-explica"><strong>${resp[atual] === q.certa ? (en ? 'Right!' : 'Acertou!') : (en ? 'Almost.' : 'Quase.')}</strong> ${esc(q.explicacao)} <a href="${esc(q.link)}">${en ? 'Read it' : 'Ler'} →</a></div>
+          <button type="button" class="botao desafio-proxima" data-desafio-proxima>${proxima}</button>` : ''}
+      </div>`;
+  } else {
+    const a = p.hoje.acertos;
+    const frase = a === qs.length ? (en ? 'Perfect! See you tomorrow.' : 'Perfeito! Até amanhã.') : a ? (en ? 'Nice! Your streak goes on.' : 'Boa! A sequência continua.') : (en ? 'Tomorrow there is more. Your streak goes on.' : 'Amanhã tem mais. A sequência continua.');
+    corpo = `
+      <div class="desafio-fim"><strong>${a}/${qs.length}</strong><p>${frase}</p></div>
+      <div class="desafio-revisao">${qs.map((q, i) => `
+        <div class="desafio-rev ${resp[i] === q.certa ? 'ok' : 'erro'}"><small>${esc(q.caderno)}</small><strong>${esc(q.pergunta)}</strong><p>${esc(q.opcoes[q.certa])}. ${esc(q.explicacao)}</p></div>`).join('')}</div>`;
+  }
+  // Apostas: a aberta (com Sim/Não) e as já conferidas
+  const apostas = desafio.apostas || [];
+  const aberta = apostas.find((x) => !x.resultado);
+  const conferidas = apostas.filter((x) => x.resultado).slice(-3).reverse();
+  const meu = (id) => p.apostas[id];
+  const dm = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+  const htmlAberta = aberta ? `
+        <small>${en ? 'Bet of the week' : 'Aposta da semana'} · ${en ? 'checked on' : 'confere em'} ${dm(aberta.prazo)}</small>
+        <strong>${esc(aberta.pergunta)}</strong>
+        <div class="desafio-aposta-botoes">${['sim', 'nao'].map((v) => `<button type="button" data-aposta="${esc(aberta.id)}|${v}" aria-pressed="${meu(aberta.id) === v}">${v === 'sim' ? (en ? 'Yes' : 'Sim') : (en ? 'No' : 'Não')}</button>`).join('')}</div>
+        <p>${en ? 'On the deadline, the robot checks the news and tells you if you got it.' : 'No prazo, o robô confere nas notícias e te diz se você acertou.'}</p>` : '';
+  const htmlConferidas = conferidas.map((x) => {
+    const voto = meu(x.id);
+    const r = x.resultado === 'incerto' ? (en ? 'Could not confirm' : 'Não deu para confirmar') : x.resultado === 'sim' ? (en ? 'It happened' : 'Aconteceu') : (en ? 'It did not happen' : 'Não aconteceu');
+    const selo = !voto || x.resultado === 'incerto' ? '' : voto === x.resultado ? `<b class="ok">${en ? 'you got it' : 'você acertou'}</b>` : `<b class="erro">${en ? 'you missed' : 'você errou'}</b>`;
+    return `<div class="desafio-aposta-velha"><strong>${esc(x.pergunta)}</strong><span>${r} ${selo}</span>${x.porque ? `<small>${esc(x.porque)}</small>` : ''}</div>`;
+  }).join('');
+  const apostaHtml = aberta || conferidas.length ? `<div class="desafio-aposta">${htmlAberta}${htmlConferidas}</div>` : '';
+  const conquistas = CONQUISTAS.map(([id, pt, ingl, ok]) => `<div class="conquista${ok(p) ? '' : ' bloqueada'}">${pixel(id)}<span>${en ? ingl : pt}</span></div>`).join('');
+  const faltam = p.nivel.faltam ? ` · ${en ? `${p.nivel.faltam} to go` : `faltam ${p.nivel.faltam}`}` : '';
+  return `
+    <section class="tela tela-desafio">
+      ${voltar}
+      <h1 class="titulo-tela">${titulo}</h1>
+      <div class="desafio-placar">
+        <div><strong class="chama">${p.sequencia}</strong><span>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
+        <div><strong>${en ? 'Lv.' : 'Nív.'} ${p.nivel.numero}</strong><span>${esc(p.nivel.nome)}${faltam}</span></div>
+        <div><strong>${p.hoje?.acertos || 0}/${qs.length}</strong><span>${en ? 'today' : 'hoje'}</span></div>
+      </div>
+      <div class="desafio-barras">${barras}</div>
+      ${corpo}
+      ${apostaHtml}
+      <h2 class="desafio-sub">${en ? 'Achievements' : 'Conquistas'}</h2>
+      <div class="desafio-conquistas">${conquistas}</div>
+      <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'Questions written by AI from today’s Onda texts; the robot checks that each right answer is in the text. Your progress stays on this device.' : 'Perguntas escritas por IA a partir dos textos de hoje do Onda; o robô confere se a resposta certa está no texto. O seu progresso fica neste aparelho.'}</p>
     </section>`;
 }
 

@@ -2521,3 +2521,65 @@ button.heroi-capa { width: 100%; border: 0; padding: 0; text-align: left; font: 
 .compartilhar-formatos { justify-content: center; }
 .compartilhar-enviar { width: 100%; justify-content: center; }
 .compartilhar-enviar { background: var(--acento); color: var(--acento-texto); border-color: transparent; font-weight: 700; }
+
+/* =============================================================
+   Desafio do dia (29/11): perguntas, aposta da semana e conquistas.
+   ============================================================= */
+.desafio-capa { display: grid; grid-template-columns: 56px 1fr auto; gap: 12px; align-items: center; padding: 14px; border-radius: 22px; background: linear-gradient(135deg, var(--ouro-fundo), var(--superficie)); border: 1px solid var(--borda); color: var(--texto); text-decoration: none; box-shadow: var(--sombra-cartao, none); }
+.desafio-capa-icone { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--superficie-2); }
+.desafio-capa-icone svg { width: 36px; height: 36px; image-rendering: pixelated; }
+.desafio-capa-texto strong { display: block; font-family: var(--fonte-titulo); font-size: 18px; line-height: 1.2; }
+.desafio-capa-texto small { font-size: 12.5px; color: var(--texto-2); }
+.desafio-capa-botao { padding: 9px 16px; border-radius: 999px; background: var(--acento); color: var(--acento-texto); font-weight: 700; font-size: 14px; }
+.tela-desafio { display: grid; gap: 14px; align-content: start; }
+.desafio-placar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.desafio-placar div { padding: 12px 6px; border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); text-align: center; }
+.desafio-placar strong { display: block; font-family: var(--fonte-titulo); font-size: 24px; line-height: 1.15; }
+.desafio-placar span { font-size: 11.5px; font-weight: 700; color: var(--texto-3); }
+.desafio-placar .chama { color: var(--alerta); }
+.desafio-barras { display: flex; gap: 6px; }
+.desafio-barras i { flex: 1; height: 7px; border-radius: 4px; background: var(--superficie-3); }
+.desafio-barras i.feito { background: var(--sucesso); }
+.desafio-barras i.errou { background: var(--perigo); }
+.desafio-pergunta { display: grid; gap: 12px; padding: 16px; border-radius: 22px; background: var(--superficie); border: 1px solid var(--borda); }
+.desafio-pergunta small { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); }
+.desafio-pergunta h2 { font-family: var(--fonte-texto); font-size: 18px; font-weight: 650; line-height: 1.35; }
+.desafio-opcoes { display: grid; gap: 8px; }
+.desafio-op { text-align: left; padding: 13px 14px; border-radius: 14px; border: 2px solid var(--borda); background: var(--superficie-2); color: var(--texto); font-size: 15px; font-weight: 600; transition: transform 0.1s; }
+.desafio-op:active { transform: scale(0.98); }
+.desafio-op.certa { border-color: var(--sucesso); background: color-mix(in srgb, var(--sucesso) 16%, transparent); }
+.desafio-op.errada { border-color: var(--perigo); background: color-mix(in srgb, var(--perigo) 14%, transparent); }
+.desafio-op:disabled { cursor: default; }
+.desafio-explica { padding: 12px 14px; border-radius: 14px; background: var(--superficie-2); font-size: 14.5px; line-height: 1.5; color: var(--texto-2); }
+.desafio-explica strong { color: var(--texto); }
+.desafio-explica a { color: var(--acento); font-weight: 700; white-space: nowrap; }
+.desafio-proxima { justify-self: stretch; background: var(--acento); color: var(--acento-texto); border-color: transparent; font-weight: 700; }
+.desafio-fim { display: grid; justify-items: center; gap: 4px; padding: 20px; border-radius: 22px; background: var(--superficie); border: 1px solid var(--borda); text-align: center; }
+.desafio-fim strong { font-family: var(--fonte-titulo); font-size: 44px; line-height: 1; }
+.desafio-fim p { color: var(--texto-2); }
+.desafio-revisao { display: grid; gap: 8px; }
+.desafio-rev { display: grid; gap: 3px; padding: 12px 14px; border-radius: 16px; background: var(--superficie); border-left: 4px solid var(--sucesso); }
+.desafio-rev.erro { border-left-color: var(--perigo); }
+.desafio-rev small { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); }
+.desafio-rev strong { font-size: 14.5px; line-height: 1.3; }
+.desafio-rev p { font-size: 13.5px; color: var(--texto-2); }
+.desafio-aposta { display: grid; gap: 10px; padding: 16px; border-radius: 22px; background: linear-gradient(135deg, var(--ouro-fundo), var(--superficie)); border: 1px solid var(--ouro-fundo); }
+.desafio-aposta > small { font-size: 11.5px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ouro); }
+.desafio-aposta > strong { font-size: 16px; line-height: 1.35; }
+.desafio-aposta > p { font-size: 13px; color: var(--texto-3); }
+.desafio-aposta-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.desafio-aposta-botoes button { padding: 11px; border-radius: 14px; border: 2px solid var(--borda); background: var(--superficie-2); color: var(--texto); font-weight: 700; font-size: 15px; }
+.desafio-aposta-botoes button[aria-pressed="true"] { border-color: var(--ouro); background: var(--ouro-fundo); }
+.desafio-aposta-velha { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid var(--borda); }
+.desafio-aposta-velha strong { font-size: 14px; line-height: 1.3; }
+.desafio-aposta-velha span { font-size: 13px; color: var(--texto-2); }
+.desafio-aposta-velha b { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; }
+.desafio-aposta-velha b.ok { background: color-mix(in srgb, var(--sucesso) 20%, transparent); color: var(--sucesso); }
+.desafio-aposta-velha b.erro { background: color-mix(in srgb, var(--perigo) 18%, transparent); color: var(--perigo); }
+.desafio-aposta-velha small { font-size: 12px; color: var(--texto-3); }
+.desafio-sub { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--texto-3); margin-top: 4px; }
+.desafio-conquistas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+@media (min-width: 700px) { .desafio-conquistas { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+.desafio-conquistas .conquista { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; border-radius: 16px; background: var(--superficie); border: 1px solid var(--borda); font-size: 11.5px; font-weight: 700; color: var(--texto-2); text-align: center; line-height: 1.2; }
+.desafio-conquistas .conquista svg { width: 38px; height: 38px; image-rendering: pixelated; }
+.desafio-conquistas .conquista.bloqueada { opacity: 0.38; filter: grayscale(1); }
