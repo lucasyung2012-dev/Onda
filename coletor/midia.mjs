@@ -61,7 +61,7 @@ const CANAIS = [
 ];
 
 // ---------- Palavras do assunto ----------
-const VAZIAS = new Set('para pela pelo pelos pelas com sem sobre entre como mais menos apos após antes depois durante contra desde onde quando quem qual quais porque this that with from into over after before about their they have will would says said news video novo nova novos novas diz dizem afirma ano anos dia dias hoje ontem brasil'.split(' '));
+const VAZIAS = new Set('para pela pelo pelos pelas com sem sobre entre como mais menos apos após antes depois durante contra desde onde quando quem qual quais porque this that with from into over after before about their they have will would says said news video novo nova novos novas diz dizem afirma ano anos dia dias hoje ontem brasil and the for are was not but its our you all has had how why what new out still than then them also just like only very much your here there were been being'.split(' '));
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 /** Nomes próprios e termos fortes de um texto (palavras com maiúscula no meio da frase, siglas). */
@@ -124,7 +124,8 @@ async function escolherVideos(palavras, areas, { dias = 3, quantos = 2, nucleo =
   const frequencia = new Map(palavras.map((p) => [p, textos.filter((t) => t.titulo.includes(` ${p} `) || t.desc.includes(` ${p} `)).length]));
   const pontuados = candidatos.map((v, i) => {
     const { titulo, desc } = textos[i];
-    const noTitulo = palavras.filter((p) => titulo.includes(` ${p} `));
+    // Só palavras de 4+ letras contam (29/11: "and" + "services" trouxeram um vídeo sobre pensões no Reino Unido)
+    const noTitulo = palavras.filter((p) => p.length >= 4 && titulo.includes(` ${p} `));
     const naDesc = palavras.filter((p) => !noTitulo.includes(p) && desc.includes(` ${p} `));
     const todas = [...noTitulo, ...naDesc];
     // 29/11, 2ª versão: a palavra rara precisa estar no TÍTULO do vídeo e ser do NÚCLEO
@@ -182,6 +183,42 @@ function fotosDasPaginas(paginas, fotos, vistas, quantas) {
   }
 }
 
+/**
+ * A foto precisa falar do termo buscado: pelo menos uma palavra dele (4+ letras)
+ * no nome do arquivo ou na legenda. 29/11: a busca por "Irã" trouxe o
+ * apresentador Ira Flatow; "Estados Unidos", um lago no Alasca.
+ */
+function falaDoTermo(foto, termo) {
+  const texto = ` ${semAcento(`${foto.link} ${foto.legenda}`).replace(/[^a-z0-9]+/g, ' ')} `;
+  return semAcento(termo).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !VAZIAS.has(w)).some((w) => texto.includes(` ${w}`));
+}
+
+/** A foto principal de uma matéria: a do link compartilhado (og:image ou twitter:image). */
+async function fotoDaMateria(link) {
+  try {
+    const r = await fetch(link, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OndaRadar/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
+    if (!r.ok) return '';
+    const html = (await r.text()).slice(0, 300000);
+    const tag = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i);
+    const url = tag && (tag[0].match(/content=["']([^"']+)/i) || [])[1];
+    return url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '';
+  } catch { return ''; }
+}
+
+/** Fotos das próprias matérias (as mais ligadas à notícia), com o crédito do veículo. */
+async function fotosDasMaterias(fontes, quantas = 4, ja = []) {
+  const fotos = [];
+  for (const f of (fontes || []).slice(0, 8)) {
+    if (fotos.length >= quantas) break;
+    const url = f.link ? await fotoDaMateria(f.link) : '';
+    // Fotos genéricas do site (logo, avatar) ficam de fora
+    if (!url || /logo|avatar|default|placeholder|share-?image|og-?image\.(png|jpg)/i.test(url)) continue;
+    if (ja.includes(url) || fotos.some((x) => x.url === url)) continue;
+    fotos.push({ url, credito: f.fonte, legenda: f.titulo || '', link: f.link });
+  }
+  return fotos;
+}
+
 async function fotosCommons(termos, quantas = 6) {
   const fotos = [];
   const vistas = new Set();
@@ -191,8 +228,9 @@ async function fotosCommons(termos, quantas = 6) {
       const url = `https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=10&gsrsearch=${encodeURIComponent(`${termo} filetype:bitmap`)}&prop=imageinfo&iiprop=url|size|mime|extmetadata&iiurlwidth=1000`;
       const r = await fetch(url, { headers: { 'User-Agent': NAVEGADOR }, signal: AbortSignal.timeout(20000) }).then((x) => x.json());
       // No máximo 2 fotos por busca, para variar o assunto
-      const antes = fotos.length;
-      fotosDasPaginas(Object.values(r?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)), fotos, vistas, Math.min(quantas, antes + 2));
+      const achadas = [];
+      fotosDasPaginas(Object.values(r?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)), achadas, vistas, 10);
+      fotos.push(...achadas.filter((f) => falaDoTermo(f, termo)).slice(0, Math.min(2, quantas - fotos.length)));
     } catch (erro) { console.log(`  Commons (${termo}): ${erro.message}`); }
   }
   return fotos;
@@ -241,9 +279,14 @@ async function principal() {
     const nomes = semAcento(`${cidade} ${d.fatosRapidos?.quem || ''}`);
     // O assunto (as 2 palavras principais que não são nome de pessoa ou lugar), ex.: "nuclear submarine"
     const assuntoEn = nucleo.filter((w) => /^[a-z]{5,}$/.test(w) && !nomes.includes(w)).slice(0, 2).join(' ');
-    const termosFoto = [cidade && assuntoEn ? `${cidade} ${assuntoEn}` : '', assuntoEn, ...(d.fatosRapidos?.quem || '').split(',').map((x) => x.trim()), cidade];
+    // Pessoas citadas (ex.: "Elon Musk"); países soltos ficam de fora (29/11: "Estados Unidos" trouxe um lago no Alasca)
+    const pessoas = (d.quemDisse || []).filter((q) => !/m[ií]dia|jornal|ag[eê]ncia|governo|minist/i.test(`${q.cargo} ${q.quem}`)).map((q) => q.quem);
+    const termosFoto = [cidade && assuntoEn ? `${cidade} ${assuntoEn}` : '', assuntoEn, ...pessoas, cidade];
     console.log(`Destaque: palavras ${palavras.join(', ')} | núcleo ${nucleo.join(', ')}`);
-    d.midia = { videos: await escolherVideos(palavras, ['geral'], { nucleo }), fotos: await fotosCommons(termosFoto, 6), em: new Date().toISOString() };
+    d.midia = { videos: await escolherVideos(palavras, ['geral'], { nucleo }), fotos: [], em: new Date().toISOString() };
+    // Fotos: primeiro as das próprias matérias (são da notícia de hoje), depois o Commons
+    const dasMaterias = await fotosDasMaterias(d.fontesUsadas, 4, [d.imagem]);
+    d.midia.fotos = [...dasMaterias, ...(await fotosCommons(termosFoto, 6 - dasMaterias.length))];
     console.log(`  ${d.midia.videos.length} vídeo(s), ${d.midia.fotos.length} foto(s)`);
     await salvar(analise.caminho, analise.dia);
   }
@@ -284,6 +327,13 @@ async function principal() {
       fotos: await fotosDosArtigos(t.fontes, 8),
       em: new Date().toISOString(),
     };
+    // Artigo com poucas fotos? Completa com o Commons, só com fotos que falam do tema
+    // (29/11: a reforma tributária só achou um retrato do presidente)
+    if (t.midia.fotos.length < 4) {
+      const termos = [t.titulo, ...(doIndice.palavras || []).map((p) => p.replace(/\(.*?\)/g, '').trim())];
+      const mais = await fotosCommons(termos, 8 - t.midia.fotos.length);
+      t.midia.fotos.push(...mais.filter((f) => !t.midia.fotos.some((x) => x.url === f.url)));
+    }
     console.log(`  ${t.midia.videos.length} vídeo(s), ${t.midia.fotos.length} foto(s)`);
     await salvar(tema.caminho, tema.dia);
   }

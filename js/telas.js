@@ -25,6 +25,12 @@ const AFIRMACAO = traduzido({
 });
 // ---------- Peças para deixar a leitura leve ----------
 
+/** Tira as marcas de fonte que a IA deixa no meio do texto: "(fonte [3])", "[2]", "(0, 1)". */
+const semMarcas = (s) => String(s || '')
+  .replace(/\s*\((?:fontes?|sources?)\s*\[?[\d,\s]+\]?\)/gi, '')
+  .replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '')
+  .replace(/\s*\(\d(?:\s*,\s*\d)+\)/g, '');
+
 /** Primeira frase de um texto (resumo de reserva quando o robô não mandou um). */
 function primeiraFrase(texto, max = 170) {
   // Tira as marcas de fonte do meio do texto, como "(fonte [0])" ou "[2]".
@@ -37,7 +43,7 @@ function primeiraFrase(texto, max = 170) {
 
 /** Texto dobrado: mostra os primeiros parágrafos e guarda o resto em "Ler mais". */
 function dobrado(texto, { mostrar = 1, rotulo = '' } = {}) {
-  const ps = (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`);
+  const ps = (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(semMarcas(p))}</p>`);
   if (ps.length <= mostrar) return `<div class="texto-longo">${ps.join('')}</div>`;
   return `<div class="texto-longo">${ps.slice(0, mostrar).join('')}</div>
     <details class="dobra"><summary>${esc(rotulo || (emIngles() ? 'Read more' : 'Ler mais'))}</summary><div class="texto-longo">${ps.slice(mostrar).join('')}</div></details>`;
@@ -1346,7 +1352,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
   if (!tema?.titulo) return `<div class="tela"><p class="vazio">Tema não encontrado.</p></div>`;
   if (tema.formato !== 2) return telaTemaV1(tema);
   const en = emIngles();
-  const paragrafos = (texto) => (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
+  const paragrafos = (texto) => (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(semMarcas(p))}</p>`).join('');
   const lerMais = (texto) => (texto ? gaveta(en ? 'Read more' : 'Ler mais', `<div class="texto-longo">${paragrafos(texto)}</div>`) : '');
   const caixa = tema.caixa || temasAnteriores.find((x) => x.data === tema.dataReferencia)?.caixa;
   const cartoes = [];
@@ -1519,7 +1525,7 @@ export function telaTema(tema, temasAnteriores = []) {
   if (!tema?.titulo) return `<div class="tela"><p class="vazio">Tema não encontrado.</p></div>`;
   if (tema.formato !== 2) return telaTemaV1(tema);
 
-  const paragrafos = (texto) => (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
+  const paragrafos = (texto) => (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(semMarcas(p))}</p>`).join('');
   const en = emIngles();
   const lerCapitulo = en ? 'Read the chapter' : 'Ler o capítulo';
   const blocos = [];
@@ -1582,7 +1588,7 @@ export function telaTema(tema, temasAnteriores = []) {
         ${v.quemDefende ? `<p><span class="rotulo acento">${en ? 'Who holds it' : 'Quem defende'}</span> ${esc(v.quemDefende)}</p>` : ''}
         ${v.porQue ? `<p><span class="rotulo acento">${en ? 'Why' : 'Por quê'}</span> ${esc(v.porQue)}</p>` : ''}
         ${v.criticas ? `<p class="vertente-critica"><span class="rotulo">${en ? 'What critics say' : 'O que os críticos dizem'}</span> ${esc(v.criticas)}</p>` : ''}
-        ${v.hoje ? `<p><span class="rotulo ouro">${en ? 'How it shows up today' : 'Como aparece hoje'}</span> ${esc(v.hoje)}</p>` : ''}
+        ${v.hoje ? `<p><span class="rotulo ouro">${en ? 'How it shows up today' : 'Como aparece hoje'}</span> ${esc(semMarcas(v.hoje))}</p>` : ''}
         ${v.fontes?.length ? `<ul class="guardada-fontes">${v.fontes.map((f) => `<li><a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.fonte)}</a></li>`).join('')}</ul>` : ''}
       </article>`).join('');
     bloco('As vertentes', `
@@ -1667,7 +1673,7 @@ export function telaTema(tema, temasAnteriores = []) {
 /** Explicação de um tema no formato antigo (até 20/11/2026). */
 function telaTemaV1(tema) {
   if (!tema?.titulo) return `<div class="tela"><p class="vazio">Tema não encontrado.</p></div>`;
-  const paragrafos = (texto) => texto.split(/\n+/).filter(Boolean).map((p) => `<p>${esc(p)}</p>`).join('');
+  const paragrafos = (texto) => texto.split(/\n+/).filter(Boolean).map((p) => `<p>${esc(semMarcas(p))}</p>`).join('');
   const bloco = (num, titulo, corpo) => `
     <section class="bloco entrar-lado">
       <div class="bloco-cabeca"><span class="num">${num}</span><h2>${t(titulo)}</h2></div>${corpo}
