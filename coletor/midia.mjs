@@ -216,6 +216,8 @@ function fotosDasPaginas(paginas, fotos, vistas, quantas) {
  * apresentador Ira Flatow; "Estados Unidos", um lago no Alasca.
  */
 function falaDoTermo(foto, termo) {
+  // Legenda em outra escrita (chinês, russo, árabe…) quase sempre é de outro país (29/11: protesto em Taiwan na Reforma Tributária)
+  if (/[Ѐ-ӿ؀-ۿ֐-׿฀-๿぀-ヿ㐀-鿿가-힯]/.test(foto.legenda || '')) return false;
   const texto = ` ${semAcento(`${foto.link} ${foto.legenda}`).replace(/[^a-z0-9]+/g, ' ')} `;
   return semAcento(termo).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !VAZIAS.has(w)).some((w) => texto.includes(` ${w}`));
 }
