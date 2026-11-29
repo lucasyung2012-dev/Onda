@@ -192,6 +192,10 @@ function htmlDaRota({ tela, partes }) {
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
     case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    case 'globo': {
+      setTimeout(iniciarGlobo, 0); // o desenho entra depois que a tela aparece
+      return telas.telaGlobo(telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia));
+    }
     case 'desafio': {
       const ver = estado.desafioVer ?? null;
       return telas.telaDesafio(estado.desafio, progressoDesafio(), { verExplicacao: ver });
@@ -211,7 +215,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
+    default: return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globoHtml: telas.secaoGlobo(telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia)), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
   }
 }
 
@@ -449,6 +453,22 @@ function responderDesafio(i) {
   gravarLocal(DESAFIO, local);
   estado.desafioVer = n; // mostra a explicação da pergunta que acabou de responder
   conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
+}
+
+// ---------- Globo vivo (js/globo.js) ----------
+/** Desenha o globo depois que a tela entra (o d3 e o mapa só baixam aqui). */
+function iniciarGlobo() {
+  const svg = document.getElementById('globo');
+  if (!svg) return;
+  const pontos = telas.pontosDoGlobo(estado.edicoes?.edicoes, estado.dados?.dataReferencia);
+  import('./globo.js')
+    .then(({ montarGlobo }) => montarGlobo(svg, pontos, (p) => {
+      const caixa = document.getElementById('globo-cartao');
+      if (caixa) caixa.innerHTML = telas.cartaoGlobo(p);
+      document.querySelectorAll('[data-globo-dia]').forEach((b) => b.classList.toggle('ativo', pontos[Number(b.dataset.globoDia)] === p));
+    }))
+    .then((g) => { estado.globo = g; estado.globoPontos = pontos; })
+    .catch(() => { svg.innerHTML = '<text x="180" y="185" text-anchor="middle" class="globo-carregando">Sem conexão para desenhar o planeta.</text>'; });
 }
 
 const hojeData = () => estado.dados.dataReferencia;
@@ -1078,7 +1098,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1187,6 +1207,7 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.dataset.globoDia !== undefined) { const p = estado.globoPontos?.[Number(alvo.dataset.globoDia)]; if (p) estado.globo?.escolher(p); }
   else if (alvo.dataset.desafioOp !== undefined) responderDesafio(Number(alvo.dataset.desafioOp));
   else if (alvo.hasAttribute('data-desafio-proxima')) {
     estado.desafioVer = null;
@@ -1266,6 +1287,7 @@ function aplicarIdiomaNosDados() {
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
 
 window.addEventListener('hashchange', () => {
+  if (estado.globo) { estado.globo.parar(); estado.globo = null; } // o globo para de girar quando sai da tela
   if (folhaAberta) fecharFolha({ veioDoVoltar: true });
   desenhar();
 });

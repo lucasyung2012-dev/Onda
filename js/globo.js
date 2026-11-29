@@ -1,0 +1,80 @@
+// =============================================================
+// globo.js — Globo vivo (ideia 6, 29/11/2026).
+//
+// Um planeta que gira sozinho, com os destaques da semana acesos no
+// lugar onde aconteceram (coordenadas do holograma, guardadas no
+// índice das edições). Arraste para girar; toque num ponto para abrir.
+//
+// O desenho usa o d3 e o mapa do mundo (world-atlas), baixados só
+// quando a tela do globo abre (~120 KB, uma vez; depois o navegador guarda).
+// =============================================================
+
+const D3 = 'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js';
+const TOPO = 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js';
+const MUNDO = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json';
+
+let carregando = null;
+function carregarScript(src) {
+  return new Promise((ok, falha) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const s = document.createElement('script');
+    s.src = src; s.async = true; s.onload = ok; s.onerror = () => falha(new Error('sem conexão'));
+    document.head.append(s);
+  });
+}
+const prepararBibliotecas = () => (carregando ||= Promise.all([carregarScript(D3), carregarScript(TOPO)]).then(() => fetch(MUNDO).then((r) => r.json())));
+
+/**
+ * Desenha o globo dentro de `svgEl` (um <svg viewBox="0 0 360 360">).
+ * pontos: [{ data, lat, lon, hoje }]. aoEscolher(ponto) é chamado no toque.
+ * Devolve { escolher(ponto), parar() }.
+ */
+export async function montarGlobo(svgEl, pontos, aoEscolher) {
+  const mundo = await prepararBibliotecas();
+  const { d3, topojson } = window;
+  const svg = d3.select(svgEl);
+  svg.selectAll('*').remove();
+  const raio = 165; const centro = [180, 180];
+  const proj = d3.geoOrthographic().scale(raio).translate(centro).clipAngle(90).rotate([-(pontos[0]?.lon || 0), -(pontos[0]?.lat || 20) * 0.6]);
+  const caminho = d3.geoPath(proj);
+  svg.append('defs').html('<radialGradient id="globo-oceano" cx="40%" cy="35%"><stop offset="0%" stop-color="#14466b"/><stop offset="100%" stop-color="#071a2e"/></radialGradient>');
+  svg.append('circle').attr('class', 'globo-halo').attr('cx', centro[0]).attr('cy', centro[1]).attr('r', raio + 2);
+  svg.append('circle').attr('fill', 'url(#globo-oceano)').attr('cx', centro[0]).attr('cy', centro[1]).attr('r', raio);
+  const grade = svg.append('path').datum(d3.geoGraticule10()).attr('class', 'globo-grade');
+  const paises = svg.append('g').selectAll('path').data(topojson.feature(mundo, mundo.objects.countries).features).join('path').attr('class', 'globo-pais');
+  const grupos = svg.append('g').selectAll('g').data(pontos).join('g').attr('class', (p) => `globo-ponto${p.hoje ? ' hoje' : ''}`).attr('role', 'button').attr('tabindex', 0)
+    .on('click', (e, p) => escolher(p)).on('keydown', (e, p) => { if (e.key === 'Enter') escolher(p); });
+  grupos.append('circle').attr('class', 'globo-onda').attr('r', 7);
+  grupos.append('circle').attr('class', 'globo-marca').attr('r', 6.5);
+
+  function desenhar() {
+    grade.attr('d', caminho);
+    paises.attr('d', caminho);
+    const meio = proj.invert(centro);
+    grupos.attr('transform', (p) => { const xy = proj([p.lon, p.lat]); return `translate(${xy[0]},${xy[1]})`; })
+      .style('display', (p) => (d3.geoDistance([p.lon, p.lat], meio) < Math.PI / 2 ? null : 'none'));
+  }
+  // Gira sozinho (mais devagar se o aparelho pede menos movimento)
+  const devagar = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let girando = !devagar; let ultimo = performance.now(); let pausa = null;
+  const relogio = d3.timer((agora) => {
+    if (girando) { const r = proj.rotate(); proj.rotate([r[0] + (agora - ultimo) * 0.006, r[1]]); desenhar(); }
+    ultimo = agora;
+  });
+  const voltarAGirar = (ms) => { clearTimeout(pausa); if (!devagar) pausa = setTimeout(() => { girando = true; }, ms); };
+  svg.call(d3.drag()
+    .on('start', () => { girando = false; clearTimeout(pausa); })
+    .on('drag', (e) => { const r = proj.rotate(); proj.rotate([r[0] + e.dx * 0.4, Math.max(-75, Math.min(75, r[1] - e.dy * 0.4))]); desenhar(); })
+    .on('end', () => voltarAGirar(3000)));
+
+  function escolher(p) {
+    girando = false;
+    const interp = d3.interpolate(proj.rotate(), [-p.lon, -p.lat * 0.8]);
+    d3.transition().duration(devagar ? 0 : 900).tween('girar', () => (t) => { proj.rotate(interp(t)); desenhar(); });
+    grupos.classed('escolhido', (x) => x === p);
+    aoEscolher?.(p);
+    voltarAGirar(7000);
+  }
+  desenhar();
+  return { escolher, parar: () => { relogio.stop(); clearTimeout(pausa); } };
+}

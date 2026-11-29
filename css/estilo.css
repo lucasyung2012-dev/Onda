@@ -2583,3 +2583,41 @@ button.heroi-capa { width: 100%; border: 0; padding: 0; text-align: left; font: 
 .desafio-conquistas .conquista { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; border-radius: 16px; background: var(--superficie); border: 1px solid var(--borda); font-size: 11.5px; font-weight: 700; color: var(--texto-2); text-align: center; line-height: 1.2; }
 .desafio-conquistas .conquista svg { width: 38px; height: 38px; image-rendering: pixelated; }
 .desafio-conquistas .conquista.bloqueada { opacity: 0.38; filter: grayscale(1); }
+
+/* =============================================================
+   Globo vivo (29/11): o planeta com os destaques da semana.
+   ============================================================= */
+.globo-capa { display: grid; grid-template-columns: 64px 1fr auto; gap: 12px; align-items: center; padding: 14px; border-radius: 22px; background: radial-gradient(circle at 15% 50%, rgba(69, 208, 196, 0.16), transparent 60%), var(--superficie); border: 1px solid var(--borda); color: var(--texto); text-decoration: none; box-shadow: var(--sombra-cartao, none); }
+.globo-capa-bola { width: 64px; height: 64px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #2a6f96, #071a2e 75%); box-shadow: 0 0 18px rgba(69, 208, 196, 0.35), inset -6px -8px 14px rgba(0, 0, 0, 0.45); position: relative; }
+.globo-capa-bola::before, .globo-capa-bola::after { content: ""; position: absolute; width: 9px; height: 9px; border-radius: 50%; border: 2px solid #fff; }
+.globo-capa-bola::before { top: 20px; left: 34px; background: var(--perigo); }
+.globo-capa-bola::after { top: 34px; left: 16px; background: var(--ouro); }
+.globo-capa-texto strong { display: block; font-family: var(--fonte-titulo); font-size: 18px; line-height: 1.2; }
+.globo-capa-texto small { font-size: 12.5px; color: var(--texto-2); }
+.globo-capa > span:last-child { font-size: 22px; color: var(--texto-3); }
+.tela-globo { display: grid; gap: 12px; align-content: start; }
+.globo-caixa { display: grid; place-items: center; }
+#globo { width: 100%; max-width: 420px; aspect-ratio: 1; touch-action: none; cursor: grab; }
+#globo:active { cursor: grabbing; }
+.globo-carregando { fill: var(--texto-3); font-size: 13px; font-family: var(--fonte-texto); }
+.globo-halo { fill: none; stroke: rgba(69, 208, 196, 0.35); stroke-width: 8; filter: blur(6px); }
+.globo-grade { fill: none; stroke: rgba(126, 151, 172, 0.18); stroke-width: 0.5; }
+.globo-pais { fill: #1d4d6e; stroke: #0a2a43; stroke-width: 0.5; }
+.globo-ponto { cursor: pointer; outline: none; }
+.globo-marca { fill: var(--ouro); stroke: #fff; stroke-width: 1.5; }
+.globo-onda { fill: none; stroke: var(--ouro); stroke-width: 1.5; animation: globo-onda 2s ease-out infinite; transform-box: fill-box; transform-origin: center; }
+.globo-ponto.hoje .globo-marca { fill: var(--perigo); }
+.globo-ponto.hoje .globo-onda { stroke: var(--perigo); }
+.globo-ponto.escolhido .globo-marca { stroke-width: 3; }
+@keyframes globo-onda { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(2.6); } }
+@media (prefers-reduced-motion: reduce) { .globo-onda { animation: none; opacity: 0.5; } }
+.globo-dias { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.globo-dias button { padding: 6px 12px; border-radius: 999px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font-size: 12.5px; font-weight: 700; }
+.globo-dias button.ativo { background: var(--ouro); color: #2a1d00; border-color: transparent; }
+.globo-cartao { display: grid; grid-template-columns: 76px 1fr auto; gap: 12px; align-items: center; min-height: 96px; padding: 12px; border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); color: var(--texto); text-decoration: none; }
+.globo-cartao img { width: 76px; height: 76px; border-radius: 12px; object-fit: cover; background: var(--superficie-3); }
+.globo-cartao small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ouro); }
+.globo-cartao strong { display: block; font-size: 15px; line-height: 1.3; }
+.globo-cartao > span:last-child { font-size: 22px; color: var(--texto-3); }
+.globo-cartao.vazio-globo { grid-template-columns: 1fr; color: var(--texto-2); }
+.globo-cartao.vazio-globo strong { font-weight: 500; font-size: 14px; color: var(--texto-2); }

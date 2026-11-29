@@ -548,7 +548,7 @@ const tituloSecao = (chapeu, titulo, link = '') => `
  *   - Geopolítica do dia, A maré do dia (5 manchetes), Cadernos com foto,
  *     O mundo em números (painel do mar) e o Tema do dia.
  */
-export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '', desafioHtml = '' } = {}) {
+export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, edicao = 1, aviso = '', historiasHtml = '', desafioHtml = '', globoHtml = '' } = {}) {
   const en = emIngles();
   const cadernos = capas?.cadernos || {};
   const geo = analise?.status === 'ok' ? analise.destaque : null;
@@ -680,6 +680,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
         <div>${mare}</div>
       </div>
       ${historiasHtml}
+      ${globoHtml}
       ${cadernosHtml}
       ${numeros}
       ${temaHtml}
@@ -2445,6 +2446,59 @@ export function secaoSaude(itens) {
           </div>`).join('')}
       </div>
       <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
+    </section>`;
+}
+
+// ---------- GLOBO VIVO (js/globo.js) ----------
+
+const lugarCurto = (l) => String(l || '').split(',')[0].trim(); // "Ponte de Kerch, Crimeia, Rússia" → "Ponte de Kerch"
+
+/** Os destaques da semana com lugar no mapa (índice das edições). */
+export function pontosDoGlobo(edicoes, hoje) {
+  return (edicoes || []).filter((e) => typeof e.lat === 'number').slice(0, 7)
+    .map((e) => ({ data: e.data, lat: e.lat, lon: e.lon, lugar: e.lugar, titulo: e.titulo, imagem: e.imagem, hoje: e.data === hoje }));
+}
+
+/** Cartão da primeira página que leva ao globo. */
+export function secaoGlobo(pontos) {
+  if (!pontos?.length) return '';
+  const en = emIngles();
+  return `
+    <section class="secao-jornal">
+      ${tituloSecao(en ? 'Spin it' : 'Gire', en ? 'The world this week' : 'O mundo esta semana')}
+      <a class="globo-capa" href="#globo">
+        <span class="globo-capa-bola" aria-hidden="true"></span>
+        <span class="globo-capa-texto"><strong>${en ? `${pontos.length} stories lit up on the planet` : `${pontos.length} destaques acesos no planeta`}</strong><small>${pontos.slice(0, 4).map((p) => esc(lugarCurto(p.lugar))).join(' · ')}</small></span>
+        <span aria-hidden="true">›</span>
+      </a>
+    </section>`;
+}
+
+/** Cartão do ponto escolhido no globo. */
+export function cartaoGlobo(p) {
+  const en = emIngles();
+  if (!p) return `<div class="globo-cartao vazio-globo"><div><small>${en ? 'Tap a point' : 'Toque num ponto'}</small><strong>${en ? 'Drag the globe and tap a lit point to open that day’s story.' : 'Arraste o globo e toque num ponto aceso para abrir o destaque daquele dia.'}</strong></div></div>`;
+  return `
+    <a class="globo-cartao" href="#edicao/${esc(p.data)}">
+      ${p.imagem ? `<img src="${esc(p.imagem)}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+      <div><small>${p.data.split('-').reverse().slice(0, 2).join('/')} · ${esc(lugarCurto(p.lugar))}${p.hoje ? (en ? ' · today' : ' · hoje') : ''}</small><strong>${esc(p.titulo)}</strong></div>
+      <span aria-hidden="true">›</span>
+    </a>`;
+}
+
+/** A tela do globo (o desenho entra depois, em js/globo.js). */
+export function telaGlobo(pontos) {
+  const en = emIngles();
+  const voltar = `<button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Voltar')}</button>`;
+  if (!pontos.length) return `<section class="tela tela-globo">${voltar}<h1 class="titulo-tela">${en ? 'The world this week' : 'O mundo esta semana'}</h1><p class="vazio">${en ? 'No stories with a place yet.' : 'Ainda não há destaques com lugar no mapa.'}</p></section>`;
+  return `
+    <section class="tela tela-globo">
+      ${voltar}
+      <h1 class="titulo-tela">${en ? 'The world this week' : 'O mundo esta semana'}</h1>
+      <p class="subtitulo">${en ? 'Red = today; yellow = earlier this week. Drag to spin.' : 'Vermelho = hoje; amarelo = dias anteriores. Arraste para girar.'}</p>
+      <div class="globo-caixa"><svg id="globo" viewBox="0 0 360 360" role="img" aria-label="${en ? 'Globe with this week’s stories' : 'Globo com os destaques da semana'}"><text x="180" y="185" text-anchor="middle" class="globo-carregando">${en ? 'Loading the planet…' : 'Carregando o planeta…'}</text></svg></div>
+      <div class="globo-dias">${pontos.map((p, i) => `<button type="button" data-globo-dia="${i}">${p.data.split('-').reverse().slice(0, 2).join('/')}</button>`).join('')}</div>
+      <div id="globo-cartao">${cartaoGlobo(null)}</div>
     </section>`;
 }
 

@@ -224,3 +224,20 @@ for (const [nome, caminhoArquivo, pegar] of [
   try { await montar(nome, caminhoArquivo, pegar); } catch (erro) { console.log(`${nome}: holograma ficou de fora (${erro.message}).`); }
   await new Promise((r) => setTimeout(r, 1500)); // o Nominatim pede no máximo 1 pedido por segundo
 }
+
+// Globo vivo (29/11): o índice das edições guarda o lugar e as coordenadas de
+// cada destaque, para o app acender os pontos no planeta. Preenche também os
+// dias antigos que já tinham holograma (sem novo pedido de mapa).
+try {
+  const indice = await lerJson('data/app/edicoes.json', null);
+  if (indice?.edicoes) {
+    let mudou = 0;
+    for (const e of indice.edicoes) {
+      if (typeof e.lat === 'number') continue;
+      const doDia = await lerJson(`data/analises/${e.data}.json`, null);
+      const h = (doDia?.versoes?.at(-1) || doDia)?.destaque?.holograma;
+      if (h && typeof h.lat === 'number') { e.lat = Math.round(h.lat * 100) / 100; e.lon = Math.round(h.lon * 100) / 100; e.lugar = h.lugar; mudou++; }
+    }
+    if (mudou) { await gravarJson('data/app/edicoes.json', indice); console.log(`Globo: coordenadas de ${mudou} edição(ões) no índice.`); }
+  }
+} catch (erro) { console.log(`Globo: índice sem coordenadas (${erro.message}).`); }
