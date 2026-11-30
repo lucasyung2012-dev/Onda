@@ -49,6 +49,13 @@ jobs:
       - name: Baixar as notícias guardadas
         run: bash .github/dados.sh baixar
 
+      # O cadeado: destranca os dados com a senha do Onda (sem a senha, não faz nada)
+      - name: Abrir o cofre
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
+          ONDA_SENHA_ANTIGA: ${{ secrets.ONDA_SENHA_ANTIGA }}
+        run: node coletor/cofre.mjs abrir
+
       - name: Coletar as notícias
         run: node coletor/coletar.mjs
 
@@ -65,7 +72,10 @@ jobs:
       # Substitui o ramo "dados" (um commit só, sem acumular histórico).
       # A main não recebe commit: assim o repositório não cresce a cada 3 horas.
       - name: Guardar as notícias
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
         run: |
+          node coletor/cofre.mjs fechar   # tranca antes de guardar no ramo "dados"
           git config user.name "onda-robo"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash .github/dados.sh guardar

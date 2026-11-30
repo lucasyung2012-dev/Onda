@@ -58,8 +58,20 @@ jobs:
 
       # Monta a pasta _site/ com só o que o app usa, os arquivos do app e os
       # dias antigos compactados (ver coletor/site.mjs).
+      - name: Abrir o cofre
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
+          ONDA_SENHA_ANTIGA: ${{ secrets.ONDA_SENHA_ANTIGA }}
+        run: node coletor/cofre.mjs abrir
+
       - name: Montar o site (leve)
         run: node coletor/site.mjs
+
+      # O site vai trancado: só abre no app, com a senha do Onda
+      - name: Trancar o site
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
+        run: node coletor/cofre.mjs fechar _site
 
       - name: Preparar o Pages
         uses: actions/configure-pages@v5

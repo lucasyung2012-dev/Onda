@@ -16,6 +16,7 @@ import * as avisos from './avisos.js';
 import * as config from './config.js';
 import { abrirCompartilhar } from './compartilhar.js';
 import { abrirPergunte } from './pergunte.js';
+import * as cofre from './cofre.js';
 import { dataCurta, semAcento } from './util.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
 import { t, emIngles, REGIOES_EN, TEMAS_EN } from './textos.js';
@@ -48,7 +49,9 @@ const telaLarga = matchMedia('(min-width: 900px)');
 async function lerJson(caminho) {
   const resposta = await fetch(caminho, { cache: 'no-cache' });
   if (!resposta.ok) throw new Error(`${caminho}: o servidor respondeu ${resposta.status}`);
-  return resposta.json();
+  // Com cadeado, o arquivo vem trancado: o aparelho destranca com a chave guardada
+  const bytes = await cofre.abrir(await resposta.arrayBuffer());
+  return JSON.parse(new TextDecoder().decode(bytes));
 }
 
 /** No idioma inglês, tenta a versão traduzida pelo robô; se não houver, usa a em português. */
@@ -101,7 +104,7 @@ async function lerDia(caminho) {
   try {
     const r = await fetch(`${caminho}.gz`, { cache: 'no-cache' });
     if (r.ok && 'DecompressionStream' in window) {
-      const bytes = await r.arrayBuffer();
+      const bytes = await cofre.abrir(await r.arrayBuffer());
       try {
         const texto = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
         return JSON.parse(texto);
@@ -109,7 +112,7 @@ async function lerDia(caminho) {
         return JSON.parse(new TextDecoder().decode(bytes)); // o servidor já entregou descompactado
       }
     }
-  } catch { /* sem a versão compactada: tenta a normal */ }
+  } catch (erro) { if (erro instanceof cofre.PrecisaSenha) throw erro; /* sem a versão compactada: tenta a normal */ }
   return lerJson(caminho);
 }
 
@@ -181,7 +184,7 @@ function htmlDaRota({ tela, partes }) {
     case 'semana': return telas.telaSemana({ dataHoje: hojeData(), edicoes: estado.edicoes?.edicoes, temas: estado.temas?.temas, meus: meus.todos(), indicadores: estado.indicadores });
     case 'config': {
       atualizarSituacaoAvisos();
-      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')) });
+      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')), trancarHtml: cofre.temChave() ? telas.grupoTrancar() : '' });
     }
     case 'analise-minha': return telas.telaMinhaAnalise(meus.pegar(partes[1]), dados);
     case 'explorar': {
@@ -950,6 +953,20 @@ let infoAudio = null; // data/app/audio/info.json (baixado ao tocar "Ouvir")
 let modoAudio = false;
 const minutos = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
+const audiosAbertos = new Map(); // arquivo+versão → endereço local do áudio destrancado
+/** Com cadeado, o MP3 vem trancado: baixa, destranca e devolve um endereço local; sem cadeado, null (toca direto). */
+async function fonteDoAudio(info) {
+  const url = `${info.arquivo}?${encodeURIComponent(info.geradoEm)}`;
+  if (audiosAbertos.has(url)) return audiosAbertos.get(url);
+  const r = await fetch(url);
+  if (!r.ok) throw new Error('sem áudio');
+  const buf = await r.arrayBuffer();
+  if (!cofre.trancado(buf)) { audiosAbertos.set(url, null); return null; }
+  const local = URL.createObjectURL(new Blob([await cofre.abrir(buf)], { type: 'audio/mpeg' }));
+  audiosAbertos.set(url, local);
+  return local;
+}
+
 async function audioPronto(tipo, obj) {
   if (emIngles() || !obj) return null; // o áudio é só em português
   try {
@@ -957,13 +974,15 @@ async function audioPronto(tipo, obj) {
   } catch { return null; }
   const i = infoAudio[tipo];
   // Só vale o áudio da mesma versão (se o destaque foi refeito, o áudio antigo não serve)
-  return i && i.data === obj.dataReferencia && i.geradoEm === obj.geradoEm ? i : null;
+  if (!(i && i.data === obj.dataReferencia && i.geradoEm === obj.geradoEm)) return null;
+  try { i.fonte = await fonteDoAudio(i); } catch { return null; }
+  return i;
 }
 
 function tocarAudio(info) {
   pararFala();
   modoAudio = true;
-  audio.src = `${info.arquivo}?${encodeURIComponent(info.geradoEm)}`;
+  audio.src = info.fonte || `${info.arquivo}?${encodeURIComponent(info.geradoEm)}`;
   audio.playbackRate = velocidade;
   audio.play().catch(() => { modoAudio = false; aviso(emIngles() ? 'Could not play the audio' : 'Não deu para tocar o áudio'); tocador.hidden = true; });
   document.getElementById('tocador-titulo').textContent = info.titulo || '';
@@ -1129,7 +1148,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1238,6 +1257,9 @@ document.addEventListener('click', (e) => {
   else if (alvo.id === 'veu' || alvo.hasAttribute('data-fechar-folha')) fecharFolha();
   else if (alvo.dataset.gaveta) location.hash = `explorar/${alvo.dataset.gaveta}`;
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
+  else if (alvo.hasAttribute('data-lembrar')) alvo.setAttribute('aria-pressed', alvo.getAttribute('aria-pressed') !== 'true');
+  else if (alvo.hasAttribute('data-olho')) { const i = document.getElementById('senha-onda'); if (i) i.type = i.type === 'password' ? 'text' : 'password'; }
+  else if (alvo.hasAttribute('data-trancar')) { cofre.esquecer(); location.reload(); }
   else if (alvo.dataset.perguntar) {
     // Pergunte ao Onda: sobre o destaque aberto (hoje ou dia antigo) ou o do caderno
     const an = rotaAtual().tela === 'edicao' ? estado.edicaoAberta : estado.analise;
@@ -1329,6 +1351,32 @@ function aplicarIdiomaNosDados() {
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
 
+// ---------- Cadeado (js/cofre.js) ----------
+function mostrarCadeado() {
+  document.body.classList.add('com-cadeado');
+  conteudo.innerHTML = telas.telaCadeado();
+  setTimeout(() => document.getElementById('senha-onda')?.focus(), 300);
+}
+document.addEventListener('submit', async (e) => {
+  if (e.target.id !== 'form-cadeado') return;
+  e.preventDefault();
+  const form = e.target;
+  const botao = form.querySelector('button[type="submit"]');
+  const erro = form.querySelector('.cadeado-erro');
+  const senha = form.querySelector('#senha-onda').value;
+  if (!senha.trim()) return;
+  botao.disabled = true; botao.textContent = emIngles() ? 'Unlocking…' : 'Destrancando…'; erro.textContent = ''; form.classList.remove('errou');
+  try {
+    const teste = await (await fetch('data/app/hoje.json', { cache: 'no-cache' })).arrayBuffer();
+    await cofre.entrar(senha, { lembrar: form.querySelector('[data-lembrar]').getAttribute('aria-pressed') === 'true', teste });
+    location.reload();
+  } catch {
+    void form.offsetWidth; form.classList.add('errou');
+    erro.textContent = emIngles() ? 'Wrong password. Check with whoever gave it to you.' : 'Senha errada. Confira com quem te passou.';
+    botao.disabled = false; botao.textContent = emIngles() ? 'Open Onda' : 'Abrir o Onda';
+  }
+});
+
 // Sua cidade (Configurações › Meu jornal)
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'cidade-onda') return;
@@ -1361,6 +1409,7 @@ async function iniciar() {
     carregarPainel();
     desenhar({ animar: false });
   } catch (erro) {
+    if (erro instanceof cofre.PrecisaSenha) { mostrarCadeado(); return; }
     conteudo.innerHTML = telas.telaErro(`Sem conexão e sem cópia salva ainda. (${erro.message})`);
     return;
   }

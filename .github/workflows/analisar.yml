@@ -47,6 +47,13 @@ jobs:
       - name: Baixar as notícias guardadas
         run: bash .github/dados.sh baixar
 
+      # O cadeado: destranca os dados com a senha do Onda (sem a senha, não faz nada)
+      - name: Abrir o cofre
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
+          ONDA_SENHA_ANTIGA: ${{ secrets.ONDA_SENHA_ANTIGA }}
+        run: node coletor/cofre.mjs abrir
+
       # O destaque e o tema de hoje para o app são montados a partir do arquivo
       # do dia (não ficam duplicados no repositório; ver coletor/montar-app.mjs).
       - name: Montar os arquivos do app
@@ -196,7 +203,10 @@ jobs:
 
       - name: Salvar no repositório
         if: always()
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
         run: |
+          node coletor/cofre.mjs fechar   # tranca tudo antes de salvar (se falhar, nada é salvo)
           git config user.name "onda-robo"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           bash .github/dados.sh guardar   # notícias e indicadores: ramo "dados"

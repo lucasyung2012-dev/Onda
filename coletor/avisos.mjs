@@ -47,7 +47,7 @@ async function principal() {
     try {
       await webpush.sendNotification(
         { endpoint: a.endpoint, keys: a.keys },
-        JSON.stringify({ titulo: 'Onda · Destaque do dia', corpo, url: './#hoje' }),
+        JSON.stringify({ titulo: 'Onda', corpo: 'O destaque do dia chegou. Abra o Onda para ver.', url: './#hoje' }), // sem o título: o texto do aviso passa por servidores de fora (cadeado, 29/11)
         { TTL: 12 * 3600 }, // se o celular estiver desligado, o aviso espera até 12 horas
       );
       enviados++;

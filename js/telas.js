@@ -2072,7 +2072,7 @@ export function telaErro(mensagem) {
 
 // ---------- CONFIGURAÇÕES ----------
 
-export function telaConfig(config, { conectado = false, roboLigado = false, saudeHtml = '', avisosHtml = '', meuJornalHtml = '' } = {}) {
+export function telaConfig(config, { conectado = false, roboLigado = false, saudeHtml = '', avisosHtml = '', meuJornalHtml = '', trancarHtml = '' } = {}) {
   // Grupo de opções lado a lado (como um seletor). Cada botão grava uma escolha.
   const opcoes = (chave, lista) => `
     <div class="opcoes" role="group">
@@ -2088,6 +2088,7 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
       <button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Hoje')}</button>
       <h1 class="titulo-tela">${t('Configurações')}</h1>
       ${meuJornalHtml}
+      ${trancarHtml}
 
       <section class="grupo-config">
         <h2>${t('Aparência')}</h2>
@@ -2450,6 +2451,44 @@ export function secaoSaude(itens) {
       </div>
       <a class="link-boletim" href="#robo"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'Robot report' : 'Boletim do robô'}</strong><small>${en ? 'What came out well today and what needs you' : 'O que saiu bem hoje e o que precisa de você'}</small></span><span aria-hidden="true">›</span></a>
     </section>`;
+}
+
+// ---------- CADEADO (js/cofre.js) ----------
+
+/** A tela de quem abre o Onda sem a senha. */
+export function telaCadeado() {
+  const en = emIngles();
+  return `
+    <div class="tela-cadeado">
+      <div class="cadeado-mar" aria-hidden="true">
+        <svg class="o1" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 30 Q 50 0 100 30 T 200 30 T 300 30 T 400 30 V60 H0Z" fill="#0E7C80"/></svg>
+        <svg class="o2" viewBox="0 0 400 60" preserveAspectRatio="none"><path d="M0 30 Q 50 55 100 30 T 200 30 T 300 30 T 400 30 V60 H0Z" fill="#45D0C4"/></svg>
+      </div>
+      <form class="cadeado-form" id="form-cadeado" autocomplete="off">
+        <div class="cadeado-selo" aria-hidden="true"><svg viewBox="0 0 48 48" fill="none" stroke="#45D0C4" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 21v-6a9 9 0 0 1 18 0v6"/><rect x="9" y="21" width="30" height="21" rx="6" fill="rgba(69,208,196,.15)"/><circle cx="24" cy="30.5" r="2.6" fill="#45D0C4" stroke="none"/><path d="M24 33v4"/></svg></div>
+        <h1><small>Onda · ${en ? 'from the world to you' : 'do mundo até você'}</small>${en ? 'This Onda is private' : 'Este Onda é privado'}</h1>
+        <p class="cadeado-sub">${en ? 'Type the Onda password to open it. Ask whoever sent you the link.' : 'Digite a senha do Onda para abrir. Peça a senha para quem te mandou o link.'}</p>
+        <label class="cadeado-campo"><span>${en ? 'Onda password' : 'Senha do Onda'}</span>
+          <span class="cadeado-linha"><input id="senha-onda" type="password" placeholder="${en ? 'your secret phrase' : 'sua frase secreta'}" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+          <button type="button" class="cadeado-olho" data-olho aria-label="${en ? 'Show password' : 'Mostrar a senha'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></span>
+        </label>
+        <p class="cadeado-erro" role="alert"></p>
+        <div class="cadeado-lembrar"><span>${en ? 'Remember on this device' : 'Lembrar neste aparelho'}<small>${en ? 'Will not ask again for 90 days' : 'Não pede de novo por 90 dias'}</small></span><button type="button" class="cadeado-chave" data-lembrar aria-pressed="true" aria-label="${en ? 'Remember on this device' : 'Lembrar neste aparelho'}"></button></div>
+        <button class="cadeado-abrir" type="submit">${en ? 'Open Onda' : 'Abrir o Onda'}</button>
+        <p class="cadeado-rodape">${en ? 'The password never leaves your device: it unlocks the data right here.' : 'A senha não sai do seu aparelho: é ele que destranca os dados.'}</p>
+      </form>
+    </div>`;
+}
+
+/** Em Configurações: apagar a chave deste aparelho. */
+export function grupoTrancar() {
+  const en = emIngles();
+  return `
+      <section class="grupo-config">
+        <h2>${en ? 'Padlock' : 'Cadeado'}</h2>
+        <p class="subtitulo">${en ? 'This device keeps the key to open Onda. Lock it if you lend or sell the device.' : 'Este aparelho guarda a chave para abrir o Onda. Tranque se for emprestar ou vender o aparelho.'}</p>
+        <button type="button" class="botao" data-trancar>${en ? 'Lock this device' : 'Trancar este aparelho'}</button>
+      </section>`;
 }
 
 // ---------- MEU JORNAL (ideia 4): assuntos preferidos e cidade ----------
