@@ -15,7 +15,7 @@ import { gerarPrompt } from './prompt.js';
 import * as avisos from './avisos.js';
 import * as config from './config.js';
 import { abrirCompartilhar } from './compartilhar.js';
-import { abrirPergunte } from './pergunte.js';
+import { abrirPergunte, temChaveGroq, salvarChaveGroq, apagarChaveGroq } from './pergunte.js';
 import * as cofre from './cofre.js';
 import { dataCurta, semAcento } from './util.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
@@ -184,7 +184,7 @@ function htmlDaRota({ tela, partes }) {
     case 'semana': return telas.telaSemana({ dataHoje: hojeData(), edicoes: estado.edicoes?.edicoes, temas: estado.temas?.temas, meus: meus.todos(), indicadores: estado.indicadores });
     case 'config': {
       atualizarSituacaoAvisos();
-      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')), trancarHtml: cofre.temChave() ? telas.grupoTrancar() : '' });
+      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')), trancarHtml: cofre.temChave() ? telas.grupoTrancar() : '', pergunteHtml: telas.grupoPergunte(temChaveGroq()) });
     }
     case 'analise-minha': return telas.telaMinhaAnalise(meus.pegar(partes[1]), dados);
     case 'explorar': {
@@ -1148,7 +1148,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1259,12 +1259,19 @@ document.addEventListener('click', (e) => {
   else if (alvo.hasAttribute('data-recarregar')) location.reload();
   else if (alvo.hasAttribute('data-lembrar')) alvo.setAttribute('aria-pressed', alvo.getAttribute('aria-pressed') !== 'true');
   else if (alvo.hasAttribute('data-olho')) { const i = document.getElementById('senha-onda'); if (i) i.type = i.type === 'password' ? 'text' : 'password'; }
+  else if (alvo.hasAttribute('data-salvar-groq')) {
+    const campo = document.getElementById('chave-groq');
+    alvo.disabled = true;
+    salvarChaveGroq(campo?.value)
+      .then(() => { aviso('Chave guardada neste aparelho'); desenhar({ animar: false }); })
+      .catch((e) => { alvo.disabled = false; aviso(e.message === 'formato' ? 'Isso não parece uma chave do Groq (começa com gsk_)' : e.message === 'recusada' ? 'O Groq recusou essa chave' : 'Sem conexão com o Groq agora'); });
+  } else if (alvo.hasAttribute('data-apagar-groq')) { apagarChaveGroq(); aviso('Chave apagada deste aparelho'); desenhar({ animar: false }); }
   else if (alvo.hasAttribute('data-trancar')) { cofre.esquecer(); location.reload(); }
   else if (alvo.dataset.perguntar) {
     // Pergunte ao Onda: sobre o destaque aberto (hoje ou dia antigo) ou o do caderno
     const an = rotaAtual().tela === 'edicao' ? estado.edicaoAberta : estado.analise;
-    if (alvo.dataset.perguntar === 'caderno' && estado.destaqueCaderno) abrirPergunte({ tipo: 'caderno', data: estado.destaqueCaderno.dataReferencia, titulo: estado.destaqueCaderno.titulo });
-    else if (an?.destaque) abrirPergunte({ tipo: 'analise', data: an.dataReferencia, titulo: an.destaque.titulo });
+    if (alvo.dataset.perguntar === 'caderno' && estado.destaqueCaderno) abrirPergunte({ tipo: 'caderno', data: estado.destaqueCaderno.dataReferencia, titulo: estado.destaqueCaderno.titulo, obj: estado.destaqueCaderno });
+    else if (an?.destaque) abrirPergunte({ tipo: 'analise', data: an.dataReferencia, titulo: an.destaque.titulo, obj: an });
   }
   else if (alvo.dataset.gosto) {
     const lista = lerLocal(GOSTOS, []);

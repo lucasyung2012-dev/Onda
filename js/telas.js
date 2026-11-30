@@ -7,7 +7,7 @@
 
 import { esc, tempoRelativo, dataHora, hora, dataPorExtenso, dataCurta, numero, corRegiao, semAcento } from './util.js';
 import { t, emIngles } from './textos.js';
-import { PORTEIRO } from './pergunte.js';
+import { perguntarLigado } from './pergunte.js';
 
 // ---------- Nomes bonitos ----------
 
@@ -2072,7 +2072,7 @@ export function telaErro(mensagem) {
 
 // ---------- CONFIGURAÇÕES ----------
 
-export function telaConfig(config, { conectado = false, roboLigado = false, saudeHtml = '', avisosHtml = '', meuJornalHtml = '', trancarHtml = '' } = {}) {
+export function telaConfig(config, { conectado = false, roboLigado = false, saudeHtml = '', avisosHtml = '', meuJornalHtml = '', trancarHtml = '', pergunteHtml = '' } = {}) {
   // Grupo de opções lado a lado (como um seletor). Cada botão grava uma escolha.
   const opcoes = (chave, lista) => `
     <div class="opcoes" role="group">
@@ -2089,6 +2089,7 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
       <h1 class="titulo-tela">${t('Configurações')}</h1>
       ${meuJornalHtml}
       ${trancarHtml}
+      ${pergunteHtml}
 
       <section class="grupo-config">
         <h2>${t('Aparência')}</h2>
@@ -2480,6 +2481,23 @@ export function telaCadeado() {
     </div>`;
 }
 
+/** Em Configurações: a chave do Groq só deste aparelho (para o "Perguntar"). */
+export function grupoPergunte(temChave) {
+  const en = emIngles();
+  return `
+      <section class="grupo-config">
+        <h2>${en ? 'Ask Onda' : 'Pergunte ao Onda'}</h2>
+        <p class="subtitulo">${en ? 'Paste a Groq key to turn on the "Ask" button. It stays ONLY on this device: not in the code, not on GitHub, not on the site. Tip: create a separate key just for this, so you can delete it without touching the robot.' : 'Cole uma chave do Groq para ligar o botão "Perguntar". Ela fica SÓ neste aparelho: nem no código, nem no GitHub, nem no site. Dica: crie uma chave separada só para isso, para poder apagar sem mexer no robô.'}</p>
+        ${temChave ? `
+        <p class="chave-groq-ok">${en ? '✓ Key saved on this device' : '✓ Chave guardada neste aparelho'}</p>
+        <button type="button" class="botao" data-apagar-groq>${en ? 'Delete the key from this device' : 'Apagar a chave deste aparelho'}</button>` : `
+        <div class="chave-groq">
+          <input id="chave-groq" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="gsk_…" aria-label="${en ? 'Groq key' : 'Chave do Groq'}">
+          <button type="button" class="botao" data-salvar-groq>${en ? 'Save' : 'Salvar'}</button>
+        </div>`}
+      </section>`;
+}
+
 /** Em Configurações: apagar a chave deste aparelho. */
 export function grupoTrancar() {
   const en = emIngles();
@@ -2732,7 +2750,7 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
 
 /** Botão "Perguntar" (só aparece depois que o porteiro da Cloudflare estiver no ar). */
 export function botaoPerguntar(tipo) {
-  if (!PORTEIRO) return '';
+  if (!perguntarLigado()) return '';
   const en = emIngles();
   return `<button class="botao" type="button" data-perguntar="${tipo}"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'Ask' : 'Perguntar'}</button>`;
 }
