@@ -86,6 +86,9 @@ JSON: {"historia": <o número da história, ou null>, "nome": "<se for capítulo
 
 async function principal() {
   const existente = await lerJson(CAMINHO);
+  // O arquivo existe mas não abriu (trancado ou estragado)? Para tudo: recomeçar do zero
+  // apagaria todas as histórias e quem as segue (revisão de 03/12).
+  if (!existente && (await readFile(arquivo(CAMINHO)).catch(() => null))) throw new Error(`${CAMINHO} existe mas não abriu (o cofre abriu?): nada foi mudado`);
   const base = existente || { historias: [] };
   const nomes = (await readdir(arquivo('data/analises/'))).filter((n) => /^\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().map((n) => n.slice(0, 10));
   // Primeira vez: todos os dias; depois, só os últimos 2 (o de hoje e um eventual refeito)

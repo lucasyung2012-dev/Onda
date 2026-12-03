@@ -1378,7 +1378,9 @@ document.addEventListener('submit', async (e) => {
   if (!senha.trim()) return;
   botao.disabled = true; botao.textContent = emIngles() ? 'Unlocking…' : 'Destrancando…'; erro.textContent = ''; form.classList.remove('errou');
   try {
-    const teste = await (await fetch('data/app/hoje.json', { cache: 'no-cache' })).arrayBuffer();
+    const r = await fetch('data/app/hoje.json', { cache: 'no-cache' });
+    if (!r.ok) throw new Error('sem conexão');
+    const teste = await r.arrayBuffer();
     await cofre.entrar(senha, { lembrar: form.querySelector('[data-lembrar]').getAttribute('aria-pressed') === 'true', teste });
     location.reload();
   } catch {

@@ -13,16 +13,29 @@ const D3 = 'https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js';
 const TOPO = 'https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js';
 const MUNDO = 'https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json';
 
+// "Impressão digital" de cada arquivo de fora (SRI): se alguém trocar o arquivo no
+// caminho, o navegador recusa. Importa porque o app guarda chaves no aparelho (03/12).
+const INTEGRIDADE = {
+  [D3]: 'sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i',
+  [TOPO]: 'sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67',
+};
+
 let carregando = null;
 function carregarScript(src) {
   return new Promise((ok, falha) => {
-    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    if (document.querySelector(`script[src="${src}"][data-carregou]`)) return ok();
+    document.querySelector(`script[src="${src}"]`)?.remove(); // tentativa anterior que falhou
     const s = document.createElement('script');
-    s.src = src; s.async = true; s.onload = ok; s.onerror = () => falha(new Error('sem conexão'));
+    s.src = src; s.async = true; s.integrity = INTEGRIDADE[src]; s.crossOrigin = 'anonymous';
+    s.onload = () => { s.dataset.carregou = '1'; ok(); };
+    s.onerror = () => { s.remove(); falha(new Error('sem conexão')); };
     document.head.append(s);
   });
 }
-const prepararBibliotecas = () => (carregando ||= Promise.all([carregarScript(D3), carregarScript(TOPO)]).then(() => fetch(MUNDO).then((r) => r.json())));
+// Se falhar (sem internet), a próxima vez que abrir o globo tenta de novo
+const prepararBibliotecas = () => (carregando ||= Promise.all([carregarScript(D3), carregarScript(TOPO)])
+  .then(() => fetch(MUNDO).then((r) => { if (!r.ok) throw new Error('sem mapa'); return r.json(); }))
+  .catch((erro) => { carregando = null; throw erro; }));
 
 /**
  * Desenha o globo dentro de `svgEl` (um <svg viewBox="0 0 360 360">).

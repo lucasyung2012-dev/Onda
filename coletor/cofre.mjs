@@ -16,8 +16,9 @@
 // HMAC do próprio conteúdo: arquivo que não mudou tranca IGUAL, então o Git não
 // acha diferença e o repositório não cresce a cada rodada.
 //
-// Trocar a senha: ponha a nova em ONDA_SENHA e a velha em ONDA_SENHA_ANTIGA
-// por uma rodada; o robô abre com a velha e tranca com a nova.
+// Trocar a senha: ponha a nova em ONDA_SENHA e a velha em ONDA_SENHA_ANTIGA.
+// Só apague a ANTIGA depois que uma rodada de "Analisar destaque" (não só a
+// coleta) salvar: é ela que tranca de novo os arquivos da main com a senha nova.
 // =============================================================
 
 import { pbkdf2Sync, createHmac, createCipheriv, createDecipheriv } from 'node:crypto';

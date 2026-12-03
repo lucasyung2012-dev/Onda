@@ -86,6 +86,8 @@ async function principal() {
   const hoje = dataBrasilia(new Date());
   const desafio = await lerJson(CAMINHO, { apostas: [] });
   await conferirApostas(desafio, hoje);
+  // Grava logo o resultado das apostas: se o resto falhar, ele não se perde (03/12)
+  await writeFile(arquivo(CAMINHO), JSON.stringify(desafio) + '\n', 'utf8');
 
   if (desafio.dataReferencia === hoje && desafio.perguntas?.length && process.env.REFAZER !== 'sim') {
     console.log('Desafio de hoje já existe.');

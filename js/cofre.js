@@ -64,7 +64,9 @@ export async function entrar(senha, { lembrar = true, teste } = {}) {
   const bruta = bits.slice(0, 32);
   const k = await importar(bruta);
   const u8 = new Uint8Array(teste);
-  if (trancado(u8)) await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(5, 17) }, k, u8.subarray(17)); // senha errada → erro aqui
+  // O teste tem de ser um arquivo trancado de verdade (03/12: uma página de erro aberta faria qualquer senha "passar")
+  if (!trancado(u8)) throw new Error('sem arquivo trancado para conferir a senha');
+  await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u8.subarray(5, 17) }, k, u8.subarray(17)); // senha errada → erro aqui
   chave = k;
   try {
     const guarda = JSON.stringify({ k: b64(bruta), ate: lembrar ? Date.now() + DIAS * 864e5 : 0 });

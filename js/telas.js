@@ -2770,7 +2770,7 @@ export function cartaoDoDestaque(analise) {
   return {
     titulo: d.titulo, data: dataBR(analise.dataReferencia), dataIso: analise.dataReferencia,
     fotos: fotosDe(d.imagem, d.midia), credito: d.credito, cor: caixaDe('geopolitica')[3],
-    selo: { nivel: d.checagem?.nivel, fontes: d.fontesUsadas.length },
+    selo: { nivel: d.checagem?.nivel, fontes: (d.fontesUsadas || []).length },
     linhas: [
       { rotulo: en ? 'What' : 'O quê', texto: r.oQue || primeiraFrase(d.oQueAconteceu) },
       { rotulo: en ? 'Why' : 'Por quê', texto: r.porQue || primeiraFrase(d.porQueImporta) },
