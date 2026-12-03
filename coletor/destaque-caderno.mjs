@@ -85,7 +85,10 @@ async function principal() {
   }
 
   const indice = await lerJson('data/cadernos/indice.json', { usados: [] });
-  const area = escolherCaderno(indice, porArea);
+  // Refazer mantém o MESMO caderno do dia (02/12: pediu para refazer o do Senado,
+  // caderno Brasil, e o rodízio pulou para Música, porque Brasil já tinha saído).
+  const doMesmo = process.env.REFAZER === 'sim' && doDia.versoes.at(-1)?.area;
+  const area = doMesmo && (porArea[doMesmo] || []).length ? doMesmo : escolherCaderno(indice, porArea);
   if (!area) { console.log('Nenhum caderno tem notícias hoje.'); return; }
   const candidatos = porArea[area];
   console.log(`Destaque do caderno: ${NOMES[area]} (${candidatos.length} candidatos)`);
