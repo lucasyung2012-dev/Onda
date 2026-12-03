@@ -116,7 +116,8 @@ Regras:
 - A resposta certa TEM de estar escrita no texto (um nome, um número, um lugar, um fato). Nada de fora.
 - Nunca pergunte a DATA do fato de hoje (a resposta seria o próprio dia): pergunte quem, onde, quanto, o quê ou por quê.
 - 4 opções curtas (até 60 caracteres), uma só certa, as erradas plausíveis mas claramente erradas para quem leu.
-- Se o fato vem de UM jornal, a pergunta diz "segundo o jornal X".
+- Escreva "segundo o jornal X" (com o NOME do jornal) só quando UM jornal sozinho conta o fato. Se várias fontes contam, não use "segundo" (02/12: "Segundo o jornal, …, segundo Kim").
+- As 4 opções não podem se sobrepor: nenhuma pode estar contida em outra nem ser "meio certa" (02/12: "refrigerantes e salgadinhos" contra "refrigerantes, salgadinhos e biscoitos").
 - Explicação de 1 ou 2 frases, que ensina algo.
 ${acompanhar ? `
 E uma APOSTA da semana, sobre o destaque, a partir de "o que acompanhar": ${acompanhar}

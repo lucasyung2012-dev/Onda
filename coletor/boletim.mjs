@@ -54,9 +54,10 @@ function correcoesArriscadas(revisao) {
   return (revisao?.itens || []).filter((i) => {
     if (['contradicao', 'implausivel'].includes(i.tipo)) return true;
     if (i.tipo !== 'numero_errado') return false;
-    // Trocou um número por outro (o revisor já errou assim: 37,4% virou 33,6% em 29/11)
-    const antes = numeros(i.antes).join(' '); const depois = numeros(i.depois).join(' ');
-    return i.depois !== '(removido)' && antes !== depois;
+    // Trocou um número por OUTRO (o revisor já errou assim: 37,4% virou 33,6% em 29/11).
+    // Só tirar um número ("2 de dezembro" → "dezembro", 02/12) não é arriscado.
+    const antes = new Set(numeros(i.antes));
+    return i.depois !== '(removido)' && numeros(i.depois).some((n) => !antes.has(n));
   });
 }
 
