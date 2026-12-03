@@ -114,14 +114,15 @@ ${material}
 Escreva o DESAFIO DO DIA: uma pergunta de múltipla escolha para cada texto [0] a [${itens.length - 1}], na mesma ordem.
 Regras:
 - A resposta certa TEM de estar escrita no texto (um nome, um número, um lugar, um fato). Nada de fora.
+- Nunca pergunte a DATA do fato de hoje (a resposta seria o próprio dia): pergunte quem, onde, quanto, o quê ou por quê.
 - 4 opções curtas (até 60 caracteres), uma só certa, as erradas plausíveis mas claramente erradas para quem leu.
 - Se o fato vem de UM jornal, a pergunta diz "segundo o jornal X".
 - Explicação de 1 ou 2 frases, que ensina algo.
 ${acompanhar ? `
 E uma APOSTA da semana, sobre o destaque, a partir de "o que acompanhar": ${acompanhar}
-- Pergunta de SIM ou NÃO, sobre algo que pode acontecer nos próximos 7 dias e que sairia nas notícias.
+- Pergunta de SIM ou NÃO, sobre algo que pode acontecer até ${dataBR(somarDias(hoje, 7))} e que sairia nas notícias. Termine com "até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}?".
 - NUNCA sobre mortes, ataques, guerras começando ou tragédias. Prefira decisões, anúncios, votações, acordos, reações de empresas ou governos.` : ''}
-JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"], "certa": <0 a 3>, "explicacao": "<…>"}]${acompanhar ? ', "aposta": "<a pergunta de sim ou não, terminando com até DD/MM>"' : ''}}`,
+JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"], "certa": <0 a 3>, "explicacao": "<…>"}]${acompanhar ? `, "aposta": "<a pergunta de sim ou não, terminando com até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}?>"` : ''}}`,
     validar: (r) => {
       if (!Array.isArray(r.perguntas) || r.perguntas.length < 1) throw new Error('sem perguntas');
       for (const p of r.perguntas) {
@@ -144,7 +145,8 @@ JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"
   const aberta = (desafio.apostas || []).find((a) => !a.resultado);
   const proibida = /mort|ataque|bomb|guerra come|trag[eé]d|v[ií]tima|atentad/i;
   if (!aberta && typeof resposta.aposta === 'string' && resposta.aposta.trim() && !proibida.test(resposta.aposta)) {
-    desafio.apostas = [...(desafio.apostas || []), { id: `a-${hoje}`, pergunta: resposta.aposta.trim().slice(0, 200), feitaEm: hoje, prazo: somarDias(hoje, 7), resultado: null }].slice(-12);
+    // A data escrita na aposta é sempre a do prazo (01/12: dizia 07/12, mas conferia em 08/12)
+    desafio.apostas = [...(desafio.apostas || []), { id: `a-${hoje}`, pergunta: resposta.aposta.trim().replace(/até \d{1,2}\/\d{1,2}(\/\d{2,4})?/i, `até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}`).slice(0, 200), feitaEm: hoje, prazo: somarDias(hoje, 7), resultado: null }].slice(-12);
   }
 
   Object.assign(desafio, { dataReferencia: hoje, geradoEm: new Date().toISOString(), perguntas, ia: { modelo } });
