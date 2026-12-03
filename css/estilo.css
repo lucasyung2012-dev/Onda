@@ -2707,3 +2707,23 @@ body.com-cadeado .topo, body.com-cadeado .abas-onda, body.com-cadeado .tocador {
 .chave-groq { display: flex; gap: 8px; margin-top: 10px; }
 .chave-groq input { flex: 1; min-width: 0; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; font-size: 15px; }
 .chave-groq-ok { margin: 10px 0; color: var(--sucesso); font-weight: 700; font-size: 14.5px; }
+
+/* =============================================================
+   Sobre o Onda (03/12)
+   ============================================================= */
+.tela-sobre { display: grid; gap: 14px; align-content: start; }
+.sobre-capa { display: grid; gap: 8px; padding: 22px 18px; border-radius: 26px; color: #fff; background: radial-gradient(120% 90% at 50% 0%, #0E5C6E 0%, #04202E 70%); }
+.sobre-capa .sobre-onda { width: 90px; height: 16px; fill: none; stroke: #45D0C4; stroke-width: 3; }
+.sobre-capa h1 { font-family: var(--fonte-titulo); font-size: clamp(30px, 8vw, 44px); line-height: 1.05; color: #fff; }
+.sobre-capa p { color: rgba(255, 255, 255, 0.82); font-size: 16px; line-height: 1.5; }
+.sobre-numeros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.sobre-numeros div { padding: 12px 6px; border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); text-align: center; }
+.sobre-numeros strong { display: block; font-family: var(--fonte-titulo); font-size: 28px; line-height: 1.1; color: var(--acento); }
+.sobre-numeros span { font-size: 12px; font-weight: 700; color: var(--texto-3); }
+.sobre-bloco { display: grid; gap: 10px; padding: 16px; border-radius: 22px; background: var(--superficie); border: 1px solid var(--borda); border-top: 4px solid var(--cor); }
+.sobre-bloco h2 { font-size: 19px; }
+.sobre-bloco p { color: var(--texto-2); font-size: 15px; line-height: 1.55; }
+.sobre-bloco .botao { justify-self: start; }
+.sobre-lista { display: grid; gap: 8px; padding-left: 18px; color: var(--texto-2); font-size: 15px; line-height: 1.5; }
+.sobre-lista b { color: var(--texto); }
+.sobre-assinatura { text-align: center; color: var(--texto-3); font-size: 13px; padding: 8px 0 20px; }

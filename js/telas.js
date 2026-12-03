@@ -2087,6 +2087,7 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
     <div class="tela">
       <button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Hoje')}</button>
       <h1 class="titulo-tela">${t('Configurações')}</h1>
+      <a class="link-boletim" href="#sobre"><span class="icone i-ia" aria-hidden="true"></span><span><strong>${en ? 'About Onda' : 'Sobre o Onda'}</strong><small>${en ? 'Where the news comes from, how the robot works, the padlock' : 'De onde vêm as notícias, como o robô trabalha, o cadeado'}</small></span><span aria-hidden="true">›</span></a>
       ${meuJornalHtml}
       ${trancarHtml}
       ${pergunteHtml}
@@ -2454,6 +2455,83 @@ export function secaoSaude(itens) {
     </section>`;
 }
 
+// ---------- SOBRE O ONDA ----------
+// O que é, de onde vêm as notícias, como o robô trabalha, o cadeado e os limites.
+
+/** A página "Sobre o Onda". fontes = lista de data/fontes.json (para contar fontes e países). */
+export function telaSobre(fontes = []) {
+  const en = emIngles();
+  const nFontes = fontes.length;
+  const nPaises = new Set(fontes.map((f) => f.pais)).size;
+  const nCadernos = AREAS_JORNAL.length;
+  const bloco = (icone, cor, titulo, corpo) => `
+    <section class="sobre-bloco" style="--cor:${cor}">
+      <div class="bloco-cabeca">${iconeParte(icone, cor)}<h2>${titulo}</h2></div>
+      ${corpo}
+    </section>`;
+  const lista = (itens) => `<ul class="sobre-lista">${itens.map((i) => `<li>${i}</li>`).join('')}</ul>`;
+  const numeros = nFontes ? `
+    <div class="sobre-numeros">
+      <div><strong>${nFontes}</strong><span>${en ? 'sources' : 'fontes'}</span></div>
+      <div><strong>${nPaises}</strong><span>${en ? 'countries' : 'países'}</span></div>
+      <div><strong>${nCadernos}</strong><span>${en ? 'sections' : 'cadernos'}</span></div>
+    </div>` : '';
+  return `
+    <div class="tela tela-sobre">
+      <button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Voltar')}</button>
+      <header class="sobre-capa">
+        ${ondaDesenho('sobre-onda')}
+        <h1>${en ? 'About Onda' : 'Sobre o Onda'}</h1>
+        <p>${en ? 'A newspaper that explains the world, from the world to you: what happened, why it matters, how each side tells it and how it reaches your day.' : 'Um jornal que explica o mundo, do mundo até você: o que aconteceu, por que importa, como cada lado conta e como chega no seu dia a dia.'}</p>
+      </header>
+      ${numeros}
+      ${bloco('noticia', '#4F86C6', en ? 'Where the news comes from' : 'De onde vêm as notícias', `
+        <p>${en ? `Every 3 hours the robot reads ${nFontes || 'over a hundred'} newspapers, TV channels and agencies from ${nPaises || 'dozens of'} countries, from Brazil, the US, Europe, Asia, Africa and the Middle East, including state media (always marked as such). Stories that several sources tell together become one "fact".` : `A cada 3 horas, o robô lê ${nFontes || 'mais de cem'} jornais, TVs e agências de ${nPaises || 'dezenas de'} países: Brasil, EUA, Europa, Ásia, África e Oriente Médio, incluindo mídia estatal (sempre marcada como estatal). Notícias que várias fontes contam juntas viram um "fato".`}</p>
+        <a class="botao" href="#explorar">${en ? 'See all the news and sources' : 'Ver todas as notícias e fontes'} <span class="icone i-seta" aria-hidden="true"></span></a>`)}
+      ${bloco('alvo', '#8A7FD1', en ? 'How the robot works' : 'Como o robô trabalha', lista(en ? [
+        '<b>5 a.m. every day</b> (with a backup run at 7): it picks the story of the day, the section story and the topic of the day.',
+        '<b>Fact check:</b> is the fact told by independent sources from different countries? Did a fact-checking agency deny it? That becomes the seal (confirmed, likely, unconfirmed, disputed).',
+        '<b>One AI writes, another reviews</b> sentence by sentence against the sources, and numbers that are not in the sources are removed.',
+        '<b>Topic of the day:</b> a lesson built from Wikipedia and checked against other references (official sites, the UN, think tanks).',
+        '<b>Also:</b> stories that continue over days, the daily challenge, photos and videos, a map of the place, audio with a neural voice and the English version.',
+      ] : [
+        '<b>Todo dia às 5h</b> (com uma rodada de reserva às 7h): escolhe o destaque do dia, o destaque do caderno e o tema do dia.',
+        '<b>Checagem:</b> o fato é contado por fontes independentes de vários países? Alguma agência de checagem desmentiu? Daí sai o selo (confirmado, provável, não confirmado, contestado).',
+        '<b>Uma IA escreve, outra revisa</b> frase por frase contra as fontes, e número que não está nas fontes sai.',
+        '<b>Tema do dia:</b> uma aula montada a partir da Wikipedia e conferida em outras referências (sites oficiais, ONU, centros de análise).',
+        '<b>E mais:</b> histórias que continuam entre os dias, o desafio do dia, fotos e vídeos, o mapa do lugar, o áudio com voz neural e a versão em inglês.',
+      ]))}
+      ${bloco('balanca', '#45D0C4', en ? 'Every side, no taking sides' : 'Todos os lados, sem tomar partido', `
+        <p>${en ? 'The analysis shows how each side tells the same story, what each one emphasizes and leaves out, and separates facts from versions and opinions. Onda does not tell you who is right.' : 'A análise mostra como cada lado conta a mesma história, o que cada um destaca e deixa de fora, e separa fatos de versões e opiniões. O Onda não diz quem tem razão.'}</p>`)}
+      ${bloco('pessoa', '#E9B949', en ? 'The padlock' : 'O cadeado', lista(en ? [
+        'Everything the robot writes is <b>locked with the Onda password</b> (AES-256). Without it, the files on GitHub and on the site are just scrambled bytes.',
+        'The password <b>never leaves your device</b>: it unlocks the data right here, and the device keeps the key for 90 days.',
+        'Lending or selling the device? Settings › Padlock › <b>Lock this device</b>.',
+      ] : [
+        'Tudo o que o robô escreve fica <b>trancado com a senha do Onda</b> (AES-256). Sem ela, os arquivos no GitHub e no site são só bytes embaralhados.',
+        'A senha <b>não sai do seu aparelho</b>: é ele que destranca os dados, e guarda a chave por 90 dias.',
+        'Vai emprestar ou vender o aparelho? Configurações › Cadeado › <b>Trancar este aparelho</b>.',
+      ]))}
+      ${bloco('check', '#5DBB73', en ? 'What is yours' : 'O que é seu', lista(en ? [
+        'Saved news, your analyses, your topic queue, the stories you follow and your challenge progress go to <b>your own Dropbox</b> (only the Onda folder), the same on every device.',
+        'The Groq key for "Ask Onda" stays <b>only on the device</b> where you pasted it.',
+      ] : [
+        'Notícias guardadas, as suas análises, a fila de temas, as histórias que você segue e o seu desafio vão para <b>o seu Dropbox</b> (só a pasta do Onda), iguais em todos os aparelhos.',
+        'A chave do Groq do "Pergunte ao Onda" fica <b>só no aparelho</b> onde você colou.',
+      ]))}
+      ${bloco('olho', '#F2A65A', en ? 'Limits' : 'Os limites', lista(en ? [
+        'Texts are written by AI and <b>can be wrong</b>: every analysis lists its sources so you can check.',
+        'Onda summarizes and explains; it does not replace reading the sources or give advice.',
+        'Free, no ads, no tracking.',
+      ] : [
+        'Os textos são escritos por IA e <b>podem errar</b>: toda análise traz as fontes para você conferir.',
+        'O Onda resume e explica; não substitui ler as fontes nem dá conselho.',
+        'Grátis, sem anúncios e sem rastrear ninguém.',
+      ]))}
+      <p class="sobre-assinatura">Onda · ${en ? 'made by Lucas' : 'feito pelo Lucas'} · ${en ? 'from the world to you' : 'do mundo até você'}</p>
+    </div>`;
+}
+
 // ---------- CADEADO (js/cofre.js) ----------
 
 /** A tela de quem abre o Onda sem a senha. */
@@ -2678,7 +2756,9 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
   if (!desafio?.perguntas?.length || desafio.dataReferencia !== p.data) {
     return `<section class="tela tela-desafio">${voltar}<h1 class="titulo-tela">${titulo}</h1><p class="vazio">${en ? 'Today’s challenge has not arrived yet. It comes with the morning story.' : 'O desafio de hoje ainda não chegou. Ele sai junto com o destaque, de manhã.'}</p></section>`;
   }
-  const qs = desafio.perguntas;
+  // No inglês, a versão traduzida pelo robô (a resposta certa fica na mesma posição)
+  const CADERNO_EN = { 'Geopolítica': 'Geopolitics', 'Tema do dia': 'Topic of the day', 'Brasil': 'Brazil', 'Economia': 'Economy', 'Esporte': 'Sports', 'Ciência': 'Science', 'Tecnologia': 'Technology', 'Saúde': 'Health', 'Educação': 'Education', 'Música': 'Music', 'Cultura': 'Culture', 'Games e internet': 'Games & internet', 'Cinema e séries': 'Movies & series' };
+  const qs = desafio.perguntas.map((q) => (en ? { ...q, ...(q.en || {}), caderno: CADERNO_EN[q.caderno] || q.caderno } : q));
   const resp = p.hoje?.respostas || [];
   const atual = verExplicacao ?? resp.length; // a pergunta na tela
   const barras = qs.map((q, i) => `<i class="${i < resp.length ? (resp[i] === q.certa ? 'feito' : 'errou') : ''}"></i>`).join('');
@@ -2716,14 +2796,14 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
   const dm = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
   const htmlAberta = aberta ? `
         <small>${en ? 'Bet of the week' : 'Aposta da semana'} · ${en ? 'checked on' : 'confere em'} ${dm(aberta.prazo)}</small>
-        <strong>${esc(aberta.pergunta)}</strong>
+        <strong>${esc((en && aberta.perguntaEn) || aberta.pergunta)}</strong>
         <div class="desafio-aposta-botoes">${['sim', 'nao'].map((v) => `<button type="button" data-aposta="${esc(aberta.id)}|${v}" aria-pressed="${meu(aberta.id) === v}">${v === 'sim' ? (en ? 'Yes' : 'Sim') : (en ? 'No' : 'Não')}</button>`).join('')}</div>
         <p>${en ? 'On the deadline, the robot checks the news and tells you if you got it.' : 'No prazo, o robô confere nas notícias e te diz se você acertou.'}</p>` : '';
   const htmlConferidas = conferidas.map((x) => {
     const voto = meu(x.id);
     const r = x.resultado === 'incerto' ? (en ? 'Could not confirm' : 'Não deu para confirmar') : x.resultado === 'sim' ? (en ? 'It happened' : 'Aconteceu') : (en ? 'It did not happen' : 'Não aconteceu');
     const selo = !voto || x.resultado === 'incerto' ? '' : voto === x.resultado ? `<b class="ok">${en ? 'you got it' : 'você acertou'}</b>` : `<b class="erro">${en ? 'you missed' : 'você errou'}</b>`;
-    return `<div class="desafio-aposta-velha"><strong>${esc(x.pergunta)}</strong><span>${r} ${selo}</span>${x.porque ? `<small>${esc(x.porque)}</small>` : ''}</div>`;
+    return `<div class="desafio-aposta-velha"><strong>${esc((en && x.perguntaEn) || x.pergunta)}</strong><span>${r} ${selo}</span>${x.porque ? `<small>${esc(x.porque)}</small>` : ''}</div>`;
   }).join('');
   const apostaHtml = aberta || conferidas.length ? `<div class="desafio-aposta">${htmlAberta}${htmlConferidas}</div>` : '';
   const conquistas = CONQUISTAS.map(([id, pt, ingl, ok]) => `<div class="conquista${ok(p) ? '' : ' bloqueada'}">${pixel(id)}<span>${en ? ingl : pt}</span></div>`).join('');
@@ -2801,6 +2881,11 @@ export function cartaoDoCaderno(dc) {
 // Os destaques ligados entre os dias, como capítulos (coletor/historias.mjs).
 
 const dataDiaMes = (d) => d.split('-').reverse().slice(0, 2).join('/');
+// No inglês, usa o texto traduzido quando existe (o robô traduz o nome, o título e a ligação)
+const nomeH = (h) => (emIngles() && h.nomeEn) || h.nome;
+const tituloC = (c) => (emIngles() && c.tituloEn) || c.titulo;
+const fraseC = (c) => (emIngles() && c.fraseEn) || c.frase;
+const porqueC = (c) => (emIngles() && c.porqueEn) || c.porque;
 const contaNovos = (h, desde) => (desde ? h.capitulos.filter((c) => c.data > desde).length : 0);
 
 /** Botão Seguir / Seguindo (troca sozinho ao tocar). */
@@ -2816,7 +2901,7 @@ export function faixaHistoria(h, data) {
   return `
     <a class="faixa-historia" href="#historia/${esc(h.id)}">
       <span class="faixa-historia-num">${en ? 'Ch.' : 'Cap.'} ${n}</span>
-      <span><small>${en ? `Story in progress · ${h.capitulos.length} chapters` : `História em andamento · ${h.capitulos.length} capítulos`}</small><strong>${esc(h.nome)}</strong></span>
+      <span><small>${en ? `Story in progress · ${h.capitulos.length} chapters` : `História em andamento · ${h.capitulos.length} capítulos`}</small><strong>${esc(nomeH(h))}</strong></span>
       <span aria-hidden="true">›</span>
     </a>`;
 }
@@ -2838,8 +2923,8 @@ export function secaoHistorias(lista) {
             ${h.seguindo ? `<span class="historia-seguindo">${en ? 'Following' : 'Seguindo'}</span>` : ''}</div>
           <div class="historia-texto">
             <small>${h.capitulos.length} ${en ? 'chapters' : 'capítulos'} · ${en ? 'last' : 'último'} ${dataDiaMes(ultimo.data)}</small>
-            <strong>${esc(h.nome)}</strong>
-            <p>${esc(ultimo.titulo)}</p>
+            <strong>${esc(nomeH(h))}</strong>
+            <p>${esc(tituloC(ultimo))}</p>
           </div>
         </a>`;
       }).join('')}</div>
@@ -2860,7 +2945,7 @@ export function telaHistoria(h, { desde = null, seguindo = false } = {}) {
         <button class="voltar-flutuante" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
         <div>
           <small>${en ? 'Story in progress' : 'História em andamento'} · ${h.capitulos.length} ${en ? 'chapters' : 'capítulos'}</small>
-          <h1>${esc(h.nome)}</h1>
+          <h1>${esc(nomeH(h))}</h1>
           <p>${en ? 'From' : 'De'} ${dataDiaMes(h.capitulos[0].data)} ${en ? 'to' : 'a'} ${dataDiaMes(ultimo.data)}</p>
         </div>
       </header>
@@ -2872,9 +2957,9 @@ export function telaHistoria(h, { desde = null, seguindo = false } = {}) {
         <li class="historia-cap${novo ? ' novo' : ''}">
           <a href="${hoje(c)}">
             <span class="historia-cap-data">${dataDiaMes(c.data)} · ${en ? 'ch.' : 'cap.'} ${n}${novo ? `<i>${en ? 'new' : 'novo'}</i>` : ''}</span>
-            <strong>${esc(c.titulo)}</strong>
-            ${c.frase ? `<p>${esc(c.frase)}</p>` : ''}
-            ${c.porque ? `<small class="historia-liga"><span aria-hidden="true">↳</span> ${esc(c.porque)}</small>` : ''}
+            <strong>${esc(tituloC(c))}</strong>
+            ${fraseC(c) ? `<p>${esc(fraseC(c))}</p>` : ''}
+            ${porqueC(c) ? `<small class="historia-liga"><span aria-hidden="true">↳</span> ${esc(porqueC(c))}</small>` : ''}
           </a>
         </li>`;
       }).join('')}</ol>

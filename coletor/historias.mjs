@@ -75,7 +75,7 @@ Histórias em andamento:
 ${lista}
 
 O fato de hoje é um NOVO CAPÍTULO de alguma dessas histórias? Só diga sim se a ligação for clara: o mesmo conflito ou disputa, os mesmos protagonistas, ou uma consequência direta do capítulo anterior. Assunto parecido (ex.: dois fatos diferentes sobre economia) NÃO basta.
-JSON: {"historia": <o número da história, ou null>, "nome": "<se for capítulo: o nome curto da história inteira, até 45 caracteres, sem data, ex.: 'Rússia, OTAN e a guerra na Ucrânia'>", "porque": "<1 frase curta: o que liga o fato de hoje à história>"}`,
+JSON: {"historia": <o número da história, ou null>, "nome": "<se for capítulo: o nome curto da história inteira, até 45 caracteres, sem data, ex.: 'Rússia, OTAN e a guerra na Ucrânia'>", "porque": "<1 frase curta: o que liga o fato de hoje à história>", "nomeEn": "<o mesmo nome em inglês>", "porqueEn": "<a mesma frase em inglês>"}`,
     validar: (r) => {
       if (r.historia !== null && !(Number.isInteger(r.historia) && r.historia >= 0 && r.historia < candidatas.length)) throw new Error('número de história inválido');
       if (r.historia !== null && (typeof r.nome !== 'string' || !r.nome.trim())) throw new Error('história sem nome');
@@ -120,12 +120,12 @@ async function principal() {
       .slice(0, 3)
       .map((x) => x.h);
 
-    let escolhida = null; let porque = '';
+    let escolhida = null; let porque = ''; let porqueEn = '';
     if (candidatas.length && temIA()) {
       try {
         const r = await perguntarSeContinua(cap, candidatas);
         perguntas++;
-        if (r.historia !== null) { escolhida = candidatas[r.historia]; escolhida.nome = r.nome.trim().slice(0, 60); porque = String(r.porque || '').trim(); }
+        if (r.historia !== null) { escolhida = candidatas[r.historia]; escolhida.nome = r.nome.trim().slice(0, 60); porque = String(r.porque || '').trim(); if (typeof r.nomeEn === 'string' && r.nomeEn.trim()) escolhida.nomeEn = r.nomeEn.trim().slice(0, 60); porqueEn = String(r.porqueEn || '').trim(); }
         console.log(`${dia}: ${escolhida ? `capítulo de "${escolhida.nome}" (${porque})` : 'história nova (a IA não viu ligação clara)'}`);
       } catch (erro) {
         console.log(`${dia}: a IA não respondeu (${erro.message}); fica como história nova`);
@@ -136,6 +136,7 @@ async function principal() {
 
     const { _palavras, ...capitulo } = cap;
     if (porque) capitulo.porque = porque;
+    if (porqueEn) capitulo.porqueEn = porqueEn;
     if (escolhida) {
       escolhida.capitulos.push(capitulo);
       escolhida.capitulos.sort((a, b) => a.data.localeCompare(b.data));
@@ -144,6 +145,19 @@ async function principal() {
       // O nome de uma história de um capítulo só é o título do fato; quando ganhar o 2º, a IA dá o nome
       base.historias.push({ id: `h-${dia}`, nome: cap.titulo, atualizado: dia, capitulos: [capitulo] });
     }
+  }
+
+  // Inglês (03/12): título e frase de cada capítulo vêm da tradução do destaque do dia
+  // (data/analises-en, feita pelo robô depois desta etapa: o capítulo de hoje ganha o
+  // inglês na rodada seguinte). História de um capítulo só usa o título dele como nome.
+  for (const h of base.historias) {
+    for (const c of h.capitulos) {
+      if (c.tituloEn) continue;
+      const en = await lerJson(`data/analises-en/${c.data}.json`);
+      const d = (en?.versoes?.at(-1) || en)?.destaque;
+      if (d?.titulo) { c.tituloEn = d.titulo; if (d.emUmaFrase) c.fraseEn = d.emUmaFrase; }
+    }
+    if (!h.nomeEn && h.capitulos.length === 1 && h.capitulos[0].tituloEn) h.nomeEn = h.capitulos[0].tituloEn;
   }
 
   base.historias.sort((a, b) => b.atualizado.localeCompare(a.atualizado));

@@ -108,7 +108,7 @@ async function principal() {
   const acompanhar = (destaque?.destaque?.oQueAcompanhar || []).join(' | ');
   const { resposta, modelo } = await perguntarIA({
     sistema: 'Você é o editor do Onda, um jornal para estudantes brasileiros. Responda apenas com JSON válido.',
-    maxTokens: 2500,
+    maxTokens: 3500, // agora com o inglês junto (03/12)
     usuario: `Textos de hoje do Onda:
 
 ${material}
@@ -125,7 +125,7 @@ ${acompanhar ? `
 E uma APOSTA da semana, sobre o destaque, a partir de "o que acompanhar": ${acompanhar}
 - Pergunta de SIM ou NÃO, sobre algo que pode acontecer até ${dataBR(somarDias(hoje, 7))} e que sairia nas notícias. Termine com "até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}?".
 - NUNCA sobre mortes, ataques, guerras começando ou tragédias. Prefira decisões, anúncios, votações, acordos, reações de empresas ou governos.` : ''}
-JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"], "certa": <0 a 3>, "explicacao": "<…>"}]${acompanhar ? `, "aposta": "<a pergunta de sim ou não, terminando com até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}?>"` : ''}}`,
+JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"], "certa": <0 a 3>, "explicacao": "<…>", "en": {"pergunta": "<a mesma pergunta em inglês>", "opcoes": ["<as 4 opções em inglês, NA MESMA ORDEM>"], "explicacao": "<a explicação em inglês>"}}]${acompanhar ? `, "aposta": "<a pergunta de sim ou não, terminando com até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}?>", "apostaEn": "<a mesma aposta em inglês, terminando com by ${somarDias(hoje, 7).slice(5).split('-').reverse().join('/')}?>"` : ''}}`,
     validar: (r) => {
       if (!Array.isArray(r.perguntas) || r.perguntas.length < 1) throw new Error('sem perguntas');
       for (const p of r.perguntas) {
@@ -140,7 +140,9 @@ JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"
   resposta.perguntas.slice(0, itens.length).forEach((p, i) => {
     const it = itens[i];
     if (!respostaNoTexto(p.opcoes[p.certa], it.texto)) { console.log(`  Pergunta descartada (resposta "${p.opcoes[p.certa]}" não está no texto): ${p.pergunta}`); return; }
-    perguntas.push({ caderno: it.caderno, link: it.link, pergunta: p.pergunta, opcoes: p.opcoes.map((o) => String(o).slice(0, 80)), certa: p.certa, explicacao: String(p.explicacao || '').slice(0, 300) });
+    perguntas.push({ caderno: it.caderno, link: it.link, pergunta: p.pergunta, opcoes: p.opcoes.map((o) => String(o).slice(0, 80)), certa: p.certa, explicacao: String(p.explicacao || '').slice(0, 300),
+      // Inglês (03/12): só vale se vier completo, com as 4 opções na mesma ordem
+      ...(p.en?.pergunta && Array.isArray(p.en.opcoes) && p.en.opcoes.length === 4 ? { en: { pergunta: String(p.en.pergunta).slice(0, 300), opcoes: p.en.opcoes.map((o) => String(o).slice(0, 80)), explicacao: String(p.en.explicacao || '').slice(0, 300) } } : {}) });
   });
   if (!perguntas.length) { console.log('Nenhuma pergunta passou na conferência: desafio de hoje fica de fora.'); return; }
 
@@ -149,7 +151,7 @@ JSON: {"perguntas": [{"pergunta": "<…>", "opcoes": ["<a>", "<b>", "<c>", "<d>"
   const proibida = /mort|ataque|bomb|guerra come|trag[eé]d|v[ií]tima|atentad/i;
   if (!aberta && typeof resposta.aposta === 'string' && resposta.aposta.trim() && !proibida.test(resposta.aposta)) {
     // A data escrita na aposta é sempre a do prazo (01/12: dizia 07/12, mas conferia em 08/12)
-    desafio.apostas = [...(desafio.apostas || []), { id: `a-${hoje}`, pergunta: resposta.aposta.trim().replace(/até \d{1,2}\/\d{1,2}(\/\d{2,4})?/i, `até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}`).slice(0, 200), feitaEm: hoje, prazo: somarDias(hoje, 7), resultado: null }].slice(-12);
+    desafio.apostas = [...(desafio.apostas || []), { id: `a-${hoje}`, pergunta: resposta.aposta.trim().replace(/até \d{1,2}\/\d{1,2}(\/\d{2,4})?/i, `até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}`).slice(0, 200), ...(typeof resposta.apostaEn === 'string' && resposta.apostaEn.trim() ? { perguntaEn: resposta.apostaEn.trim().slice(0, 200) } : {}), feitaEm: hoje, prazo: somarDias(hoje, 7), resultado: null }].slice(-12);
   }
 
   Object.assign(desafio, { dataReferencia: hoje, geradoEm: new Date().toISOString(), perguntas, ia: { modelo } });

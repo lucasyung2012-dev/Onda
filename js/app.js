@@ -85,7 +85,7 @@ async function carregar() {
     if (partes.length > 2 && ['www', 'rss', 'feeds', 'feed', 'moxie', 'english', 'en'].includes(partes[0])) partes.shift();
     dados.dominios[f.nome] = partes.join('.');
   }
-  Object.assign(estado, { dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, historias, desafio, areas: {} }); // as abas do jornal baixam de novo quando abrir
+  Object.assign(estado, { fontes: fontes?.fontes || [], dados, analise, tema, temas, edicoes, relatorio, capas, destaqueCaderno, historias, desafio, areas: {} }); // as abas do jornal baixam de novo quando abrir
 }
 
 /** Trocou o idioma: busca de novo a análise e o tema na língua escolhida. */
@@ -196,6 +196,7 @@ function htmlDaRota({ tela, partes }) {
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
     case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    case 'sobre': return telas.telaSobre(estado.fontes);
     case 'globo': {
       setTimeout(iniciarGlobo, 0); // o desenho entra depois que a tela aparece
       return telas.telaGlobo(telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia));
