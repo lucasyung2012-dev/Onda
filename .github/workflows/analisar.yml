@@ -14,6 +14,7 @@ name: Analisar destaque
 on:
   schedule:
     - cron: '0 8 * * *'    # 5h de Brasília. O GitHub atrasa ~1 h (23 e 24/11: começou às 7h); assim fica pronto antes das 7h
+    - cron: '0 10 * * *'   # plano B (7h): só trabalha se a rodada das 5h não fez o destaque (30/11 e 02/12 o GitHub pulou)
   workflow_dispatch:
     inputs:
       parte:
@@ -30,7 +31,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Plano B: a rodada das 7h só segue se o destaque de hoje ainda não saiu.
+  # Rodada pelo botão ("Run workflow") sempre segue.
+  conferir:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      precisa: ${{ steps.conferir.outputs.precisa }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+          sparse-checkout: data/analises
+      - id: conferir
+        run: |
+          hoje=$(TZ=America/Sao_Paulo date +%F)
+          if [ "${{ github.event_name }}" = "schedule" ] && [ -f "data/analises/$hoje.json" ]; then
+            echo "O destaque de $hoje já saiu: nada a fazer."
+            echo "precisa=nao" >> "$GITHUB_OUTPUT"
+          else
+            echo "precisa=sim" >> "$GITHUB_OUTPUT"
+          fi
+
   analisar:
+    needs: conferir
+    if: needs.conferir.outputs.precisa == 'sim'
+
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
