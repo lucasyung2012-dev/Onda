@@ -38,8 +38,17 @@ async function principal() {
   const aparelhos = Object.values(onda.avisos || {}).filter((a) => !apagados[a.id] || a.atualizadoEm > apagados[a.id]);
   if (!aparelhos.length) { console.log('Nenhum aparelho ativou os avisos.'); return; }
 
-  const tema = await lerJson('data/app/tema.json', null);
-  const corpo = `${analise.destaque.titulo}${tema?.dataReferencia === hoje ? `\nTema do dia: ${tema.titulo}` : ''}`;
+  // Capítulo novo de uma história que você segue (03/12)? O aviso diz isso, sem o nome
+  // da história: o texto do aviso passa por servidores de fora (cadeado).
+  const historias = await lerJson('data/app/historias.json', { historias: [] });
+  const sigo = new Set(Object.values(onda.seguindo || {}).filter((s) => !apagados[s.id] || s.atualizadoEm > apagados[s.id]).map((s) => s.historia));
+  const daHoje = historias.historias.find((h) => h.capitulos.length >= 2 && h.capitulos.some((c) => c.data === hoje));
+  const capituloNovo = daHoje && sigo.has(daHoje.id);
+  const corpo = capituloNovo
+    ? `Capítulo ${daHoje.capitulos.findIndex((c) => c.data === hoje) + 1} de uma história que você segue. Abra o Onda para ver.`
+    : 'O destaque do dia chegou. Abra o Onda para ver.';
+  const url = capituloNovo ? `./#historia/${daHoje.id}` : './#hoje';
+  if (capituloNovo) console.log(`Hoje é capítulo novo de uma história seguida (${daHoje.id}).`);
   webpush.setVapidDetails('https://lucasyung2012-dev.github.io/Onda/', CHAVE_PUBLICA, process.env.VAPID_PRIVATE_KEY.trim());
 
   let enviados = 0;
@@ -47,7 +56,7 @@ async function principal() {
     try {
       await webpush.sendNotification(
         { endpoint: a.endpoint, keys: a.keys },
-        JSON.stringify({ titulo: 'Onda', corpo: 'O destaque do dia chegou. Abra o Onda para ver.', url: './#hoje' }), // sem o título: o texto do aviso passa por servidores de fora (cadeado, 29/11)
+        JSON.stringify({ titulo: 'Onda', corpo, url }), // sem títulos de notícia: o texto do aviso passa por servidores de fora (cadeado, 29/11)
         { TTL: 12 * 3600 }, // se o celular estiver desligado, o aviso espera até 12 horas
       );
       enviados++;

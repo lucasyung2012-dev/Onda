@@ -207,7 +207,7 @@ function htmlDaRota({ tela, partes }) {
     case 'historia': {
       const h = (estado.historias?.historias || []).find((x) => x.id === partes[1]);
       if (!h) return telas.telaErro('Não achei essa história.');
-      const html = telas.telaHistoria(h, { desde: novosDesde(h), seguindo: lerLocal(HIST_SEGUINDO, []).includes(h.id) });
+      const html = telas.telaHistoria(h, { desde: novosDesde(h), seguindo: meus.seguindo().includes(h.id) });
       const vistas = lerLocal(HIST_VISTAS, {}); vistas[h.id] = h.atualizado; gravarLocal(HIST_VISTAS, vistas); // da próxima vez, só o que vier depois é "novo"
       return html;
     }
@@ -403,7 +403,7 @@ function novosDesde(h) {
 /** As histórias com 2+ capítulos ativas nos últimos 10 dias; as que você segue primeiro. */
 function historiasEmAndamento() {
   const hoje = estado.dados?.dataReferencia;
-  const seguindo = lerLocal(HIST_SEGUINDO, []);
+  const seguindo = meus.seguindo();
   return (estado.historias?.historias || [])
     .filter((h) => h.capitulos.length >= 2 && hoje && (Date.parse(hoje) - Date.parse(h.atualizado)) / 864e5 <= 10)
     .map((h) => ({ ...h, desde: novosDesde(h), seguindo: seguindo.includes(h.id) }))
@@ -420,7 +420,18 @@ function faixaDaHistoria(data) {
 // ---------- Desafio do dia (coletor/desafio.mjs) ----------
 // Progresso no aparelho: { dias: { 'AAAA-MM-DD': { respostas: [i, ...], acertos } }, apostas: { id: 'sim' | 'nao' } }
 const DESAFIO = 'onda-desafio';
-const lerDesafioLocal = () => { const d = lerLocal(DESAFIO, {}); return { dias: d.dias || {}, apostas: d.apostas || {} }; };
+// Dias jogados e votos nas apostas ficam no arquivo do Dropbox (meus.js): iguais em todos os aparelhos.
+// A chave DESAFIO é da versão antiga (só no aparelho), importada uma vez abaixo.
+const lerDesafioLocal = () => ({ dias: meus.desafioDias(), apostas: meus.apostasVotos() });
+
+// Versão anterior guardava "seguindo" e o desafio só no aparelho: traz para o arquivo sincronizado (uma vez)
+try {
+  const antigas = { historias: lerLocal(HIST_SEGUINDO, []), desafio: lerLocal(DESAFIO, {}) };
+  if (antigas.historias.length || Object.keys(antigas.desafio).length) {
+    meus.importarAntigos(antigas);
+    localStorage.removeItem(HIST_SEGUINDO); localStorage.removeItem(DESAFIO);
+  }
+} catch { /* sem armazenamento */ }
 
 /** Sequência, nível, conquistas: tudo calculado do que está guardado no aparelho. */
 function progressoDesafio() {
@@ -450,11 +461,7 @@ function responderDesafio(i) {
   hoje.respostas.push(i);
   if (i === d.perguntas[n].certa) hoje.acertos++;
   if (hoje.respostas.length === d.perguntas.length && hoje.acertos === d.perguntas.length) hoje.perfeito = true;
-  local.dias[data] = hoje;
-  // Guarda só os últimos 400 dias
-  const chaves = Object.keys(local.dias).sort();
-  for (const k of chaves.slice(0, Math.max(0, chaves.length - 400))) delete local.dias[k];
-  gravarLocal(DESAFIO, local);
+  meus.gravarDesafioDia(data, hoje);
   estado.desafioVer = n; // mostra a explicação da pergunta que acabou de responder
   conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
 }
@@ -1287,9 +1294,7 @@ document.addEventListener('click', (e) => {
     document.querySelector('.desafio-barras')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (alvo.dataset.aposta) {
     const [id, voto] = alvo.dataset.aposta.split('|');
-    const local = lerDesafioLocal();
-    local.apostas[id] = voto;
-    gravarLocal(DESAFIO, local);
+    meus.votar(id, voto);
     conteudo.innerHTML = telas.telaDesafio(estado.desafio, progressoDesafio(), { verExplicacao: estado.desafioVer ?? null });
     aviso(voto === 'sim' ? 'Aposta registrada: sim' : 'Aposta registrada: não');
   }
@@ -1302,9 +1307,8 @@ document.addEventListener('click', (e) => {
   }
   else if (alvo.dataset.seguir) {
     const id = alvo.dataset.seguir;
-    const lista = lerLocal(HIST_SEGUINDO, []);
-    const seguindo = !lista.includes(id);
-    gravarLocal(HIST_SEGUINDO, seguindo ? [...lista, id] : lista.filter((x) => x !== id));
+    const seguindo = !meus.seguindo().includes(id);
+    meus.seguir(id, seguindo); // vai para o Dropbox: o robô avisa de capítulo novo
     alvo.outerHTML = telas.botaoSeguir(id, seguindo);
     aviso(seguindo ? 'Seguindo: ela aparece primeiro na primeira página' : 'Você parou de seguir esta história');
   }

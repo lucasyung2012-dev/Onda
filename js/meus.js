@@ -13,7 +13,7 @@ import * as dropbox from './dropbox.js';
 export const LIMITE_POR_DIA = 5;
 const CHAVE_LOCAL = 'onda-meus';
 
-const vazio = () => ({ versao: 1, itens: {}, fila: {}, avisos: {}, guardadas: {}, apagados: {} });
+const vazio = () => ({ versao: 1, itens: {}, fila: {}, avisos: {}, guardadas: {}, seguindo: {}, desafio: {}, apostas: {}, apagados: {} });
 
 let dados = (() => { try { return JSON.parse(localStorage.getItem(CHAVE_LOCAL)) || vazio(); } catch { return vazio(); } })();
 let ultimaSincronizacao = null;
@@ -86,7 +86,7 @@ function juntar(a, b) {
   for (const [id, quando] of Object.entries(b.apagados || {})) {
     if (!resultado.apagados[id] || quando > resultado.apagados[id]) resultado.apagados[id] = quando;
   }
-  for (const campo of ['itens', 'fila', 'avisos', 'guardadas']) {
+  for (const campo of ['itens', 'fila', 'avisos', 'guardadas', 'seguindo', 'desafio', 'apostas']) {
     resultado[campo] = {};
     for (const fonte of [a[campo] || {}, b[campo] || {}]) {
       for (const item of Object.values(fonte)) {
@@ -224,4 +224,74 @@ export function sincronizar() {
     }
   })();
   return sincronizando;
+}
+
+// ---------- Histórias que você segue e Desafio do dia (03/12) ----------
+// Antes ficavam só no aparelho; agora vão no mesmo arquivo do Dropbox, para
+// celular e iPad ficarem iguais e o robô saber de quais histórias avisar.
+// Os ids têm prefixo próprio porque a lista de "apagados" é uma só.
+
+/** Os ids das histórias que você segue. */
+export const seguindo = () => Object.values(dados.seguindo || {}).map((s) => s.historia);
+
+export function seguir(historia, sim) {
+  const id = `seg-${historia}`;
+  const agora = new Date().toISOString();
+  dados.seguindo ||= {};
+  if (sim) { dados.seguindo[id] = { id, historia, atualizadoEm: agora }; delete dados.apagados[id]; }
+  else { delete dados.seguindo[id]; dados.apagados[id] = agora; }
+  salvar();
+}
+
+/** Os dias jogados: { 'AAAA-MM-DD': { respostas, acertos, perfeito } }. */
+export function desafioDias() {
+  const dias = {};
+  for (const d of Object.values(dados.desafio || {})) dias[d.data] = { respostas: d.respostas || [], acertos: d.acertos || 0, perfeito: Boolean(d.perfeito) };
+  return dias;
+}
+
+export function gravarDesafioDia(data, dia) {
+  const id = `des-${data}`;
+  dados.desafio ||= {};
+  dados.desafio[id] = { id, data, respostas: dia.respostas, acertos: dia.acertos, perfeito: Boolean(dia.perfeito), atualizadoEm: new Date().toISOString() };
+  // Guarda só os últimos 400 dias
+  const ids = Object.keys(dados.desafio).sort();
+  for (const velho of ids.slice(0, Math.max(0, ids.length - 400))) delete dados.desafio[velho];
+  salvar();
+}
+
+/** Os seus votos nas apostas: { idDaAposta: 'sim' | 'nao' }. */
+export function apostasVotos() {
+  const votos = {};
+  for (const a of Object.values(dados.apostas || {})) votos[a.aposta] = a.voto;
+  return votos;
+}
+
+export function votar(aposta, voto) {
+  const id = `apo-${aposta}`;
+  dados.apostas ||= {};
+  dados.apostas[id] = { id, aposta, voto, atualizadoEm: new Date().toISOString() };
+  delete dados.apagados[id];
+  salvar();
+}
+
+/** Uma vez só: traz para cá o que estava guardado só no aparelho (versão anterior). */
+export function importarAntigos({ historias = [], desafio = {} } = {}) {
+  let mudou = false;
+  const agora = new Date().toISOString();
+  dados.seguindo ||= {}; dados.desafio ||= {}; dados.apostas ||= {};
+  for (const h of historias) {
+    const id = `seg-${h}`;
+    if (!dados.seguindo[id] && !dados.apagados[id]) { dados.seguindo[id] = { id, historia: h, atualizadoEm: agora }; mudou = true; }
+  }
+  for (const [data, d] of Object.entries(desafio.dias || {})) {
+    const id = `des-${data}`;
+    if (!dados.desafio[id] && d?.respostas?.length) { dados.desafio[id] = { id, data, respostas: d.respostas, acertos: d.acertos || 0, perfeito: Boolean(d.perfeito), atualizadoEm: agora }; mudou = true; }
+  }
+  for (const [aposta, voto] of Object.entries(desafio.apostas || {})) {
+    const id = `apo-${aposta}`;
+    if (!dados.apostas[id]) { dados.apostas[id] = { id, aposta, voto, atualizadoEm: agora }; mudou = true; }
+  }
+  if (mudou) salvar({ avisarTela: false });
+  return mudou;
 }
