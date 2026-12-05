@@ -1,0 +1,1227 @@
+{
+  "geradoEm": "2026-12-05T20:20:57.751Z",
+  "fontesOk": 134,
+  "fontesComErro": 1,
+  "noticiasNovasNestaRodada": 453,
+  "porFonte": [
+    {
+      "id": "nyt",
+      "nome": "The New York Times",
+      "status": "ok",
+      "itensNoFeed": 58,
+      "aceitas": 33,
+      "descartadasPorIdade": 25,
+      "comImagem": 28
+    },
+    {
+      "id": "wapo",
+      "nome": "The Washington Post",
+      "status": "ok",
+      "itensNoFeed": 12,
+      "aceitas": 12,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "fox",
+      "nome": "Fox News",
+      "status": "ok",
+      "itensNoFeed": 25,
+      "aceitas": 13,
+      "descartadasPorIdade": 12,
+      "comImagem": 13
+    },
+    {
+      "id": "npr",
+      "nome": "NPR",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 9,
+      "descartadasPorIdade": 1,
+      "comImagem": 9
+    },
+    {
+      "id": "pbs",
+      "nome": "PBS NewsHour",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 10,
+      "descartadasPorIdade": 10,
+      "comImagem": 10
+    },
+    {
+      "id": "cbc",
+      "nome": "CBC News",
+      "status": "ok",
+      "viaReserva": "demorou demais para responder",
+      "itensNoFeed": 9,
+      "aceitas": 9,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "foreignpolicy",
+      "nome": "Foreign Policy",
+      "status": "ok",
+      "itensNoFeed": 25,
+      "aceitas": 9,
+      "descartadasPorIdade": 16,
+      "comImagem": 9
+    },
+    {
+      "id": "atlanticcouncil",
+      "nome": "Atlantic Council",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 13,
+      "descartadasPorIdade": 87,
+      "comImagem": 0
+    },
+    {
+      "id": "warontherocks",
+      "nome": "War on the Rocks",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 2,
+      "descartadasPorIdade": 98,
+      "comImagem": 0
+    },
+    {
+      "id": "responsiblestatecraft",
+      "nome": "Responsible Statecraft",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 5,
+      "descartadasPorIdade": 25,
+      "comImagem": 5
+    },
+    {
+      "id": "stimson",
+      "nome": "Stimson Center",
+      "status": "ok",
+      "itensNoFeed": 12,
+      "aceitas": 3,
+      "descartadasPorIdade": 9,
+      "comImagem": 0
+    },
+    {
+      "id": "restofworld",
+      "nome": "Rest of World",
+      "status": "ok",
+      "itensNoFeed": 12,
+      "aceitas": 1,
+      "descartadasPorIdade": 11,
+      "comImagem": 1
+    },
+    {
+      "id": "oilprice",
+      "nome": "OilPrice.com",
+      "status": "ok",
+      "itensNoFeed": 15,
+      "aceitas": 15,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "bbc",
+      "nome": "BBC News",
+      "status": "ok",
+      "itensNoFeed": 26,
+      "aceitas": 25,
+      "descartadasPorIdade": 1,
+      "comImagem": 25
+    },
+    {
+      "id": "bbcbrasil",
+      "nome": "BBC News Brasil",
+      "status": "ok",
+      "itensNoFeed": 31,
+      "aceitas": 19,
+      "descartadasPorIdade": 12,
+      "comImagem": 19
+    },
+    {
+      "id": "guardian",
+      "nome": "The Guardian",
+      "status": "ok",
+      "viaReserva": "o site respondeu HTTP 403",
+      "itensNoFeed": 37,
+      "aceitas": 35,
+      "descartadasPorIdade": 2,
+      "comImagem": 0
+    },
+    {
+      "id": "dw",
+      "nome": "DW",
+      "status": "ok",
+      "itensNoFeed": 13,
+      "aceitas": 13,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "dwbrasil",
+      "nome": "DW Brasil",
+      "status": "ok",
+      "itensNoFeed": 59,
+      "aceitas": 22,
+      "descartadasPorIdade": 37,
+      "comImagem": 0
+    },
+    {
+      "id": "france24",
+      "nome": "France 24",
+      "status": "ok",
+      "itensNoFeed": 24,
+      "aceitas": 24,
+      "descartadasPorIdade": 0,
+      "comImagem": 23
+    },
+    {
+      "id": "rfi",
+      "nome": "RFI Brasil",
+      "status": "ok",
+      "itensNoFeed": 21,
+      "aceitas": 21,
+      "descartadasPorIdade": 0,
+      "comImagem": 21
+    },
+    {
+      "id": "rfien",
+      "nome": "RFI (inglês)",
+      "status": "ok",
+      "itensNoFeed": 22,
+      "aceitas": 16,
+      "descartadasPorIdade": 6,
+      "comImagem": 16
+    },
+    {
+      "id": "lemonde",
+      "nome": "Le Monde (inglês)",
+      "status": "ok",
+      "itensNoFeed": 14,
+      "aceitas": 14,
+      "descartadasPorIdade": 0,
+      "comImagem": 14
+    },
+    {
+      "id": "elpais",
+      "nome": "El País (inglês)",
+      "status": "ok",
+      "itensNoFeed": 58,
+      "aceitas": 15,
+      "descartadasPorIdade": 43,
+      "comImagem": 15
+    },
+    {
+      "id": "euronews",
+      "nome": "Euronews",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 34,
+      "descartadasPorIdade": 16,
+      "comImagem": 0
+    },
+    {
+      "id": "politicoeu",
+      "nome": "Politico Europe",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 1
+    },
+    {
+      "id": "balkaninsight",
+      "nome": "Balkan Insight",
+      "status": "ok",
+      "itensNoFeed": 90,
+      "aceitas": 9,
+      "descartadasPorIdade": 81,
+      "comImagem": 9
+    },
+    {
+      "id": "tass",
+      "nome": "TASS",
+      "status": "ok",
+      "itensNoFeed": 72,
+      "aceitas": 72,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "moscowtimes",
+      "nome": "The Moscow Times",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 12,
+      "descartadasPorIdade": 38,
+      "comImagem": 0
+    },
+    {
+      "id": "meduza",
+      "nome": "Meduza",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 30,
+      "descartadasPorIdade": 0,
+      "comImagem": 30
+    },
+    {
+      "id": "kyivpost",
+      "nome": "Kyiv Post",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 72,
+      "descartadasPorIdade": 28,
+      "comImagem": 72
+    },
+    {
+      "id": "pravdaua",
+      "nome": "Ukrainska Pravda",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 19
+    },
+    {
+      "id": "aljazeera",
+      "nome": "Al Jazeera",
+      "status": "ok",
+      "itensNoFeed": 25,
+      "aceitas": 25,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "haaretz",
+      "nome": "Haaretz",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 45,
+      "descartadasPorIdade": 55,
+      "comImagem": 45
+    },
+    {
+      "id": "middleeasteye",
+      "nome": "Middle East Eye",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 12
+    },
+    {
+      "id": "almonitor",
+      "nome": "Al-Monitor",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "thenational",
+      "nome": "The National",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 84,
+      "descartadasPorIdade": 16,
+      "comImagem": 84
+    },
+    {
+      "id": "aawsat",
+      "nome": "Asharq Al-Awsat",
+      "status": "ok",
+      "itensNoFeed": 300,
+      "aceitas": 80,
+      "descartadasPorIdade": 220,
+      "comImagem": 80
+    },
+    {
+      "id": "tehrantimes",
+      "nome": "Tehran Times",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 30,
+      "descartadasPorIdade": 0,
+      "comImagem": 30
+    },
+    {
+      "id": "dailysabah",
+      "nome": "Daily Sabah",
+      "status": "ok",
+      "itensNoFeed": 48,
+      "aceitas": 20,
+      "descartadasPorIdade": 28,
+      "comImagem": 20
+    },
+    {
+      "id": "cgtn",
+      "nome": "CGTN",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 28,
+      "descartadasPorIdade": 22,
+      "comImagem": 28
+    },
+    {
+      "id": "scmp",
+      "nome": "South China Morning Post",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 50,
+      "descartadasPorIdade": 0,
+      "comImagem": 50
+    },
+    {
+      "id": "japantimes",
+      "nome": "The Japan Times",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 30,
+      "descartadasPorIdade": 0,
+      "comImagem": 30
+    },
+    {
+      "id": "yonhap",
+      "nome": "Yonhap",
+      "status": "ok",
+      "itensNoFeed": 98,
+      "aceitas": 82,
+      "descartadasPorIdade": 16,
+      "comImagem": 71
+    },
+    {
+      "id": "thehindu",
+      "nome": "The Hindu",
+      "status": "ok",
+      "itensNoFeed": 60,
+      "aceitas": 59,
+      "descartadasPorIdade": 1,
+      "comImagem": 53
+    },
+    {
+      "id": "timesofindia",
+      "nome": "The Times of India",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 20
+    },
+    {
+      "id": "straitstimes",
+      "nome": "The Straits Times",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 50,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "cna",
+      "nome": "CNA",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 20
+    },
+    {
+      "id": "abcau",
+      "nome": "ABC News Austrália",
+      "status": "ok",
+      "itensNoFeed": 25,
+      "aceitas": 25,
+      "descartadasPorIdade": 0,
+      "comImagem": 25
+    },
+    {
+      "id": "thediplomat",
+      "nome": "The Diplomat",
+      "status": "ok",
+      "itensNoFeed": 96,
+      "aceitas": 15,
+      "descartadasPorIdade": 81,
+      "comImagem": 15
+    },
+    {
+      "id": "lowy",
+      "nome": "Lowy Interpreter",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 3,
+      "descartadasPorIdade": 47,
+      "comImagem": 3
+    },
+    {
+      "id": "africanews",
+      "nome": "Africanews",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 36,
+      "descartadasPorIdade": 14,
+      "comImagem": 36
+    },
+    {
+      "id": "allafrica",
+      "nome": "AllAfrica",
+      "status": "ok",
+      "itensNoFeed": 33,
+      "aceitas": 31,
+      "descartadasPorIdade": 2,
+      "comImagem": 0
+    },
+    {
+      "id": "dailymaverick",
+      "nome": "Daily Maverick",
+      "status": "ok",
+      "itensNoFeed": 51,
+      "aceitas": 31,
+      "descartadasPorIdade": 20,
+      "comImagem": 29
+    },
+    {
+      "id": "premiumtimes",
+      "nome": "Premium Times",
+      "status": "ok",
+      "itensNoFeed": 15,
+      "aceitas": 15,
+      "descartadasPorIdade": 0,
+      "comImagem": 15
+    },
+    {
+      "id": "g1",
+      "nome": "g1 Mundo",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 56,
+      "descartadasPorIdade": 44,
+      "comImagem": 54
+    },
+    {
+      "id": "folha",
+      "nome": "Folha Mundo",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 34,
+      "descartadasPorIdade": 66,
+      "comImagem": 0
+    },
+    {
+      "id": "estadao",
+      "nome": "Estadão Internacional",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 19,
+      "descartadasPorIdade": 1,
+      "comImagem": 13
+    },
+    {
+      "id": "veja",
+      "nome": "Veja Mundo",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 20
+    },
+    {
+      "id": "gazetadopovo",
+      "nome": "Gazeta do Povo Mundo",
+      "status": "ok",
+      "itensNoFeed": 67,
+      "aceitas": 66,
+      "descartadasPorIdade": 1,
+      "comImagem": 66
+    },
+    {
+      "id": "cartacapital",
+      "nome": "CartaCapital Mundo",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 18,
+      "descartadasPorIdade": 2,
+      "comImagem": 18
+    },
+    {
+      "id": "operamundi",
+      "nome": "Opera Mundi",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "agenciabrasil",
+      "nome": "Agência Brasil",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 1,
+      "descartadasPorIdade": 9,
+      "comImagem": 1
+    },
+    {
+      "id": "mercopress",
+      "nome": "MercoPress",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 9,
+      "descartadasPorIdade": 1,
+      "comImagem": 9
+    },
+    {
+      "id": "batimes",
+      "nome": "Buenos Aires Times",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 17,
+      "descartadasPorIdade": 83,
+      "comImagem": 17
+    },
+    {
+      "id": "mexiconews",
+      "nome": "Mexico News Daily",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 1
+    },
+    {
+      "id": "colombiareports",
+      "nome": "Colombia Reports",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 1,
+      "descartadasPorIdade": 9,
+      "comImagem": 0
+    },
+    {
+      "id": "insightcrime",
+      "nome": "InSight Crime",
+      "status": "ok",
+      "itensNoFeed": 11,
+      "aceitas": 0,
+      "descartadasPorIdade": 11,
+      "comImagem": 0
+    },
+    {
+      "id": "onunews",
+      "nome": "ONU News",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 8,
+      "descartadasPorIdade": 22,
+      "comImagem": 8
+    },
+    {
+      "id": "unnews",
+      "nome": "UN News",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 5,
+      "descartadasPorIdade": 25,
+      "comImagem": 5
+    },
+    {
+      "id": "crisisgroup",
+      "nome": "International Crisis Group",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 0,
+      "descartadasPorIdade": 10,
+      "comImagem": 0
+    },
+    {
+      "id": "g1-economia",
+      "nome": "g1 Economia",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 42,
+      "descartadasPorIdade": 58,
+      "comImagem": 42
+    },
+    {
+      "id": "folha-mercado",
+      "nome": "Folha · Mercado",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 96,
+      "descartadasPorIdade": 4,
+      "comImagem": 0
+    },
+    {
+      "id": "infomoney",
+      "nome": "InfoMoney",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "agbr-economia",
+      "nome": "Agência Brasil · Economia",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "bbc-negocios",
+      "nome": "BBC · Business",
+      "status": "ok",
+      "itensNoFeed": 54,
+      "aceitas": 22,
+      "descartadasPorIdade": 32,
+      "comImagem": 22
+    },
+    {
+      "id": "cnbc",
+      "nome": "CNBC",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 26,
+      "descartadasPorIdade": 4,
+      "comImagem": 0
+    },
+    {
+      "id": "ge",
+      "nome": "ge",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 100,
+      "descartadasPorIdade": 0,
+      "comImagem": 94
+    },
+    {
+      "id": "folha-esporte",
+      "nome": "Folha · Esporte",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 15,
+      "descartadasPorIdade": 85,
+      "comImagem": 0
+    },
+    {
+      "id": "estadao-esportes",
+      "nome": "Estadão · Esportes",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 16
+    },
+    {
+      "id": "gazeta-esportiva",
+      "nome": "Gazeta Esportiva",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 50,
+      "descartadasPorIdade": 0,
+      "comImagem": 50
+    },
+    {
+      "id": "agbr-esportes",
+      "nome": "Agência Brasil · Esportes",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 4,
+      "descartadasPorIdade": 6,
+      "comImagem": 4
+    },
+    {
+      "id": "bbc-esporte",
+      "nome": "BBC Sport",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 39,
+      "descartadasPorIdade": 11,
+      "comImagem": 39
+    },
+    {
+      "id": "espn-futebol",
+      "nome": "ESPN · Futebol",
+      "status": "ok",
+      "viaReserva": "o feed veio vazio ou num formato desconhecido",
+      "itensNoFeed": 100,
+      "aceitas": 82,
+      "descartadasPorIdade": 18,
+      "comImagem": 0
+    },
+    {
+      "id": "folha-ciencia",
+      "nome": "Folha · Ciência",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 6,
+      "descartadasPorIdade": 94,
+      "comImagem": 0
+    },
+    {
+      "id": "pesquisa-fapesp",
+      "nome": "Revista Pesquisa Fapesp",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 1,
+      "descartadasPorIdade": 29,
+      "comImagem": 1
+    },
+    {
+      "id": "super",
+      "nome": "Superinteressante",
+      "status": "ok",
+      "itensNoFeed": 47,
+      "aceitas": 11,
+      "descartadasPorIdade": 36,
+      "comImagem": 11
+    },
+    {
+      "id": "conversation-br",
+      "nome": "The Conversation Brasil",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 7,
+      "descartadasPorIdade": 43,
+      "comImagem": 7
+    },
+    {
+      "id": "bbc-ciencia",
+      "nome": "BBC · Science",
+      "status": "ok",
+      "itensNoFeed": 42,
+      "aceitas": 18,
+      "descartadasPorIdade": 24,
+      "comImagem": 18
+    },
+    {
+      "id": "sciencedaily",
+      "nome": "ScienceDaily",
+      "status": "ok",
+      "itensNoFeed": 60,
+      "aceitas": 17,
+      "descartadasPorIdade": 43,
+      "comImagem": 0
+    },
+    {
+      "id": "nasa",
+      "nome": "NASA",
+      "status": "erro",
+      "erro": "o site respondeu HTTP 429",
+      "itensNoFeed": 0,
+      "aceitas": 0,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "g1-tecnologia",
+      "nome": "g1 Tecnologia",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 13,
+      "descartadasPorIdade": 87,
+      "comImagem": 13
+    },
+    {
+      "id": "tecnoblog",
+      "nome": "Tecnoblog",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 25,
+      "descartadasPorIdade": 25,
+      "comImagem": 25
+    },
+    {
+      "id": "canaltech",
+      "nome": "Canaltech",
+      "status": "ok",
+      "itensNoFeed": 50,
+      "aceitas": 50,
+      "descartadasPorIdade": 0,
+      "comImagem": 50
+    },
+    {
+      "id": "olhar-digital",
+      "nome": "Olhar Digital",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "verge",
+      "nome": "The Verge",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "bbc-tecnologia",
+      "nome": "BBC · Technology",
+      "status": "ok",
+      "itensNoFeed": 21,
+      "aceitas": 11,
+      "descartadasPorIdade": 10,
+      "comImagem": 11
+    },
+    {
+      "id": "folha-ilustrada",
+      "nome": "Folha · Ilustrada",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 49,
+      "descartadasPorIdade": 51,
+      "comImagem": 0
+    },
+    {
+      "id": "g1-musica",
+      "nome": "g1 Música",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 10,
+      "descartadasPorIdade": 90,
+      "comImagem": 10
+    },
+    {
+      "id": "estadao-cultura",
+      "nome": "Estadão · Cultura",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 19
+    },
+    {
+      "id": "agbr-cultura",
+      "nome": "Agência Brasil · Cultura",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 4,
+      "descartadasPorIdade": 6,
+      "comImagem": 4
+    },
+    {
+      "id": "bbc-cultura",
+      "nome": "BBC · Entertainment & Arts",
+      "status": "ok",
+      "itensNoFeed": 18,
+      "aceitas": 12,
+      "descartadasPorIdade": 6,
+      "comImagem": 12
+    },
+    {
+      "id": "folha-saude",
+      "nome": "Folha · Equilíbrio e Saúde",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 22,
+      "descartadasPorIdade": 78,
+      "comImagem": 0
+    },
+    {
+      "id": "agbr-saude",
+      "nome": "Agência Brasil · Saúde",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 5,
+      "descartadasPorIdade": 5,
+      "comImagem": 5
+    },
+    {
+      "id": "drauzio",
+      "nome": "Portal Drauzio Varella",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 4,
+      "descartadasPorIdade": 26,
+      "comImagem": 0
+    },
+    {
+      "id": "bbc-saude",
+      "nome": "BBC · Health",
+      "status": "ok",
+      "itensNoFeed": 57,
+      "aceitas": 9,
+      "descartadasPorIdade": 48,
+      "comImagem": 9
+    },
+    {
+      "id": "ign-br",
+      "nome": "IGN Brasil",
+      "status": "ok",
+      "itensNoFeed": 40,
+      "aceitas": 31,
+      "descartadasPorIdade": 9,
+      "comImagem": 31
+    },
+    {
+      "id": "gameblast",
+      "nome": "GameBlast",
+      "status": "ok",
+      "itensNoFeed": 25,
+      "aceitas": 25,
+      "descartadasPorIdade": 0,
+      "comImagem": 25
+    },
+    {
+      "id": "meiobit",
+      "nome": "Meio Bit",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 1,
+      "descartadasPorIdade": 9,
+      "comImagem": 1
+    },
+    {
+      "id": "ign-games",
+      "nome": "IGN",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 20
+    },
+    {
+      "id": "eurogamer",
+      "nome": "Eurogamer",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 15,
+      "descartadasPorIdade": 85,
+      "comImagem": 15
+    },
+    {
+      "id": "polygon",
+      "nome": "Polygon",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "folha-cinema",
+      "nome": "Folha · Cinema",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 6,
+      "descartadasPorIdade": 94,
+      "comImagem": 0
+    },
+    {
+      "id": "pipoca-moderna",
+      "nome": "Pipoca Moderna",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 29,
+      "descartadasPorIdade": 1,
+      "comImagem": 29
+    },
+    {
+      "id": "cinepop",
+      "nome": "CinePOP",
+      "status": "ok",
+      "itensNoFeed": 40,
+      "aceitas": 40,
+      "descartadasPorIdade": 0,
+      "comImagem": 0
+    },
+    {
+      "id": "papelpop",
+      "nome": "Papel Pop",
+      "status": "ok",
+      "itensNoFeed": 5,
+      "aceitas": 5,
+      "descartadasPorIdade": 0,
+      "comImagem": 5
+    },
+    {
+      "id": "variety",
+      "nome": "Variety",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "deadline",
+      "nome": "Deadline",
+      "status": "ok",
+      "itensNoFeed": 12,
+      "aceitas": 12,
+      "descartadasPorIdade": 0,
+      "comImagem": 12
+    },
+    {
+      "id": "folha-poder",
+      "nome": "Folha · Poder",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 48,
+      "descartadasPorIdade": 52,
+      "comImagem": 0
+    },
+    {
+      "id": "agbr-politica",
+      "nome": "Agência Brasil · Política",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 8,
+      "descartadasPorIdade": 2,
+      "comImagem": 8
+    },
+    {
+      "id": "poder360",
+      "nome": "Poder360",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 3
+    },
+    {
+      "id": "estadao-politica",
+      "nome": "Estadão · Política",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 18,
+      "descartadasPorIdade": 2,
+      "comImagem": 18
+    },
+    {
+      "id": "carta-politica",
+      "nome": "CartaCapital · Política",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 20,
+      "descartadasPorIdade": 0,
+      "comImagem": 20
+    },
+    {
+      "id": "folha-educacao",
+      "nome": "Folha · Educação",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 7,
+      "descartadasPorIdade": 93,
+      "comImagem": 0
+    },
+    {
+      "id": "agbr-educacao",
+      "nome": "Agência Brasil · Educação",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 3,
+      "descartadasPorIdade": 7,
+      "comImagem": 3
+    },
+    {
+      "id": "estadao-educacao",
+      "nome": "Estadão · Educação",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 3,
+      "descartadasPorIdade": 17,
+      "comImagem": 3
+    },
+    {
+      "id": "porvir",
+      "nome": "Porvir",
+      "status": "ok",
+      "itensNoFeed": 15,
+      "aceitas": 1,
+      "descartadasPorIdade": 14,
+      "comImagem": 1
+    },
+    {
+      "id": "g1-educacao",
+      "nome": "g1 · Educação",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 3,
+      "descartadasPorIdade": 97,
+      "comImagem": 3
+    },
+    {
+      "id": "eu-estudante",
+      "nome": "Correio Braziliense · Eu Estudante",
+      "status": "ok",
+      "itensNoFeed": 30,
+      "aceitas": 1,
+      "descartadasPorIdade": 29,
+      "comImagem": 0
+    },
+    {
+      "id": "carta-educacao",
+      "nome": "CartaCapital · Educação",
+      "status": "ok",
+      "itensNoFeed": 20,
+      "aceitas": 1,
+      "descartadasPorIdade": 19,
+      "comImagem": 1
+    },
+    {
+      "id": "bbc-educacao",
+      "nome": "BBC · Education",
+      "status": "ok",
+      "itensNoFeed": 23,
+      "aceitas": 5,
+      "descartadasPorIdade": 18,
+      "comImagem": 5
+    },
+    {
+      "id": "folha-musica",
+      "nome": "Folha · Música",
+      "status": "ok",
+      "itensNoFeed": 100,
+      "aceitas": 6,
+      "descartadasPorIdade": 94,
+      "comImagem": 0
+    },
+    {
+      "id": "rollingstone-br",
+      "nome": "Rolling Stone Brasil",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "tmdqa",
+      "nome": "Tenho Mais Discos Que Amigos",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 10
+    },
+    {
+      "id": "billboard",
+      "nome": "Billboard",
+      "status": "ok",
+      "itensNoFeed": 10,
+      "aceitas": 10,
+      "descartadasPorIdade": 0,
+      "comImagem": 4
+    },
+    {
+      "id": "pitchfork",
+      "nome": "Pitchfork",
+      "status": "ok",
+      "itensNoFeed": 29,
+      "aceitas": 10,
+      "descartadasPorIdade": 19,
+      "comImagem": 10
+    }
+  ]
+}
