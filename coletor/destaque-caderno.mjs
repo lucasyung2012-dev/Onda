@@ -39,6 +39,7 @@ const inteiro = (i, max) => Number.isInteger(i) && i >= 0 && i < max;
 const REGRAS = `Você é o editor do Onda, um jornal pessoal de um estudante brasileiro de São Paulo, curioso e jovem.
 Regras: use SOMENTE as informações das matérias fornecidas; não invente fatos, números, datas, nomes ou citações. Separe fato de opinião. Não exagere o impacto no Brasil.
 Atribuição: fato que vem da reportagem de UM veículo ("segundo o Washington Post", "fontes disseram ao jornal X") sai sempre atribuído, no título e no texto ("diz o X", "segundo o X"), nunca como fato comprovado. A situação de uma lei ou projeto (apresentado, aprovado, sancionado, em vigor) é exatamente a que as fontes dizem. Nunca acrescente competição, vaga, edição, ano ou evento futuro que as fontes não citem.
+Pessoas: nome só de quem é público (autoridade, político, artista, atleta, empresa). Pessoa comum, parente de autoridade ou suspeito sem cargo público aparece sem nome ("o irmão do diretor", "um empresário").
 Estilo: português do Brasil, claro, direto e envolvente; frases curtas; explique termos difíceis. Responda apenas com JSON válido.`;
 
 /** A foto principal de uma matéria: a do link compartilhado (og:image ou twitter:image). */
@@ -164,6 +165,12 @@ Escolha o acontecimento MAIS IMPORTANTE ou mais interessante para um estudante b
     for (const i of edicao.revisao.itens) console.log(`    [${i.tipo}] ${i.antes} -> ${i.depois}`);
   } catch (erro) {
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
+  }
+  // Uma fonte só? O título diz de onde veio (04/12: investigação na Anvisa só na Folha, sem "segundo")
+  const veiculos = [...new Set(materias.map((m) => String(m.fonteNome || '').split(' · ')[0]).filter(Boolean))];
+  if (veiculos.length === 1 && !/segundo|diz |dizem|afirma|aponta|relata|informa/i.test(edicao.titulo)) {
+    edicao.titulo = `${edicao.titulo.replace(/[.\s]+$/, '')}, segundo ${veiculos[0]}`;
+    console.log(`  Uma fonte só (${veiculos[0]}): título atribuído.`);
   }
   doDia.versoes.push(edicao);
   await gravarJson(`data/cadernos/${hoje}.json`, doDia);

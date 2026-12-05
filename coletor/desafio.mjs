@@ -116,6 +116,7 @@ ${material}
 Escreva o DESAFIO DO DIA: uma pergunta de múltipla escolha para cada texto [0] a [${itens.length - 1}], na mesma ordem.
 Regras:
 - A resposta certa TEM de estar escrita no texto (um nome, um número, um lugar, um fato). Nada de fora.
+- Nunca pergunte o NOME de pessoa comum (parente de autoridade, suspeito ou investigado sem cargo público): pergunte sobre o fato, o lugar, a instituição (04/12: perguntou o nome do irmão do diretor da Anvisa).
 - Nunca pergunte a DATA do fato de hoje (a resposta seria o próprio dia): pergunte quem, onde, quanto, o quê ou por quê.
 - 4 opções curtas (até 60 caracteres), uma só certa, as erradas plausíveis mas claramente erradas para quem leu.
 - Escreva "segundo o jornal X" (com o NOME do jornal) só quando UM jornal sozinho conta o fato. Se várias fontes contam, não use "segundo" (02/12: "Segundo o jornal, …, segundo Kim").

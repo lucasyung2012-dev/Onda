@@ -147,6 +147,21 @@ async function principal() {
     }
   }
 
+  // Histórias antigas (2+ capítulos) sem nome em inglês: um pedido curto traduz todos (05/12)
+  const semIngles = base.historias.filter((h) => h.capitulos.length >= 2 && !h.nomeEn);
+  if (semIngles.length && temIA()) {
+    try {
+      const { resposta } = await perguntarIA({
+        sistema: 'Você traduz títulos curtos de notícias para o inglês. Responda apenas com JSON válido.',
+        maxTokens: 600,
+        usuario: `Traduza para o inglês, mantendo curtos (até 45 caracteres):\n${semIngles.map((h, i) => `[${i}] ${h.nome}`).join('\n')}\nJSON: {"nomes": ["<na mesma ordem>"]}`,
+        validar: (r) => { if (!Array.isArray(r.nomes) || r.nomes.length !== semIngles.length) throw new Error('quantidade diferente'); },
+      });
+      semIngles.forEach((h, i) => { if (typeof resposta.nomes[i] === 'string' && resposta.nomes[i].trim()) h.nomeEn = resposta.nomes[i].trim().slice(0, 60); });
+      console.log(`Nomes em inglês: ${semIngles.length} história(s).`);
+    } catch (erro) { console.log(`Nomes em inglês ficaram para depois (${erro.message}).`); }
+  }
+
   // Inglês (03/12): título e frase de cada capítulo vêm da tradução do destaque do dia
   // (data/analises-en, feita pelo robô depois desta etapa: o capítulo de hoje ganha o
   // inglês na rodada seguinte). História de um capítulo só usa o título dele como nome.
