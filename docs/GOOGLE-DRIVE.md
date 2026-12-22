@@ -41,7 +41,7 @@ Faça em todos no mesmo dia, **depois** do passo 2. Em cada um: **Meu Onda → E
 Sem isto, o app pede **Toque para reconectar** a cada hora. É o mesmo esquema do Coliseu, com um programa só do Onda. Grátis e sem cartão: se pedir cartão, pare.
 
 1. **Google Cloud**, projeto Onda → **Clientes → Onda web → URIs de redirecionamento autorizados**: adicione `https://lucasyung2012-dev.github.io/Onda/` (com a barra no fim) e salve.
-2. **dash.cloudflare.com** → **Compute (Workers) → Workers & Pages → Create → Create Worker**. Nome: `onda-google`. **Deploy**.
+2. **dash.cloudflare.com** → **Compute (Workers) → Workers & Pages → Create → Create Worker**. Nome: `onda-robo`. **Deploy**.
 3. **Edit code**: apague tudo, cole o conteúdo de [`worker/google.js`](../worker/google.js) e toque em **Deploy**.
 4. **Settings → Variables and Secrets → Add**:
    - tipo **Text**, nome `GOOGLE_CLIENT_ID`: o ID do cliente do Onda (está em `js/google.js`)
