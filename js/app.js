@@ -793,7 +793,8 @@ function htmlFila() {
     const rotuloData = diferenca === 0 ? (emIngles() ? 'Today 7am' : 'Hoje 7h') : diferenca === 1 ? (emIngles() ? 'Tomorrow' : 'Amanhã') : dataCurta(data);
     return { ...x, data, rotuloData };
   });
-  return telas.secaoFila(itens, { conectado: nuvem.conectado(), roboLigado: Boolean(estado.tema?.filaConectada) });
+  if (nuvem.precisaReconectar()) google.preparar().catch(() => {}); // a janelinha abre na hora do toque
+  return telas.secaoFila(itens, { conectado: nuvem.conectado(), reconectar: nuvem.precisaReconectar(), roboLigado: Boolean(estado.tema?.filaConectada) });
 }
 
 // Enviar uma sugestão de tema (o "Enter" do teclado também funciona)

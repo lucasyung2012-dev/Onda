@@ -2143,10 +2143,13 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
  * Você sugere assuntos; o robô transforma o primeiro da fila no tema do
  * próximo dia (às 7h). `itens` = [{ id, texto, data }] com a data prevista.
  */
-export function secaoFila(itens, { conectado, roboLigado }) {
+export function secaoFila(itens, { conectado, roboLigado, reconectar = false }) {
   const en = emIngles();
   const aviso = !conectado
     ? `<p class="subtitulo">${en ? `Connect ${nuvem.nome()} in My Onda to use the queue.` : `Conecte o ${nuvem.nome()} no Meu Onda para usar a fila.`}</p>`
+    : reconectar
+      ? `<p class="subtitulo">${en ? 'Google Drive needs a tap to reconnect. Until then, this list may be out of date and the robot does not see new suggestions.' : 'O Google Drive precisa de um toque para reconectar. Até lá, esta lista pode estar desatualizada e o robô não vê as sugestões novas.'}</p>
+        <button class="botao principal" type="button" data-nuvem="google" style="margin-bottom:12px">${t('Toque para reconectar')}</button>`
     : !roboLigado
       ? `<p class="subtitulo">${en ? `Last step: link the robot to your ${nuvem.nome()} in Settings, so it can read the queue.` : `Falta um passo: ligar o robô ao seu ${nuvem.nome()}, em Configurações, para ele conseguir ler a fila.`} <a href="#config">${t('Configurações')}</a></p>`
       : '';
