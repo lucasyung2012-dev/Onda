@@ -4,7 +4,7 @@
 // Como funciona (Web Push, o padrão dos navegadores):
 //   1. Você toca em "Ativar avisos" e o celular pede a sua permissão.
 //   2. O navegador cria um "endereço de entrega" só deste aparelho.
-//   3. O Onda guarda esse endereço no seu Dropbox (onda.json).
+//   3. O Onda guarda esse endereço na sua nuvem, o Google Drive ou o Dropbox (onda.json).
 //   4. Todo dia, depois de escrever o destaque, o robô lê o endereço e
 //      manda o aviso. Quem mostra o aviso é o service worker (sw.js).
 //

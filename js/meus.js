@@ -2,12 +2,15 @@
 // meus.js — Os SEUS dados: o que você acompanha e as suas cadeias.
 //
 // Funciona primeiro neste aparelho (para abrir rápido e sem internet)
-// e, se o Dropbox estiver conectado, sincroniza com o arquivo de lá.
+// e, se a nuvem estiver conectada (Google Drive ou Dropbox, ver nuvem.js),
+// sincroniza com o arquivo de lá.
 //
-// Sincronizar = baixar o arquivo do Dropbox, juntar com o daqui (vale
+// Sincronizar = baixar o arquivo da nuvem, juntar com o daqui (vale
 // a versão mais recente de cada item) e enviar de volta.
 // =============================================================
 
+import * as nuvem from './nuvem.js';
+import * as google from './google.js';
 import * as dropbox from './dropbox.js';
 
 export const LIMITE_POR_DIA = 5;
@@ -29,7 +32,10 @@ function avisar() { ouvintes.forEach((f) => f()); }
 export function aoMudar(funcao) { ouvintes.add(funcao); }
 
 export function situacao() {
-  return { conectado: dropbox.conectado(), configurado: dropbox.configurado(), ultimaSincronizacao, ultimoErro };
+  return {
+    conectado: nuvem.conectado(), configurado: nuvem.configurado(), nuvem: nuvem.nome(), usaGoogle: nuvem.usaGoogle(),
+    podeTrocar: nuvem.podeTrocar(), reconectar: nuvem.precisaReconectar(), ultimaSincronizacao, ultimoErro,
+  };
 }
 
 // ---------- Leitura ----------
@@ -132,7 +138,7 @@ export function tirarDasGuardadas(id) {
 
 // ---------- Avisos no celular ----------
 // Cada aparelho que ativou os avisos guarda aqui o seu "endereço de
-// entrega". O robô lê esta lista no Dropbox para mandar o aviso das 7h.
+// entrega". O robô lê esta lista na nuvem para mandar o aviso das 7h.
 
 const idDoAviso = (endpoint) => `aviso-${[...endpoint].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36)}`;
 
@@ -198,14 +204,16 @@ export function moverNaFila(id, direcao) {
 
 let sincronizando = null;
 export function sincronizar() {
-  if (!dropbox.conectado()) return Promise.resolve();
+  // Acesso ao Google vencido: espera o seu toque (nada se perde, fica tudo aqui).
+  if (!nuvem.conectado()) return Promise.resolve();
+  if (nuvem.precisaReconectar()) { avisar(); return Promise.resolve(); }
   if (sincronizando) return sincronizando;
   sincronizando = (async () => {
     try {
       for (let tentativa = 0; tentativa < 3; tentativa++) {
-        const { dados: remoto, rev } = await dropbox.ler();
+        const { dados: remoto, rev } = await nuvem.ler();
         const juntos = remoto ? juntar(dados, remoto) : dados;
-        const resultado = await dropbox.salvar({ ...juntos, atualizadoEm: new Date().toISOString() }, rev);
+        const resultado = await nuvem.salvar({ ...juntos, atualizadoEm: new Date().toISOString() }, rev);
         if (resultado.conflito) continue; // outro aparelho salvou no meio: tenta de novo
         // Junta de novo com o local: você pode ter digitado algo enquanto sincronizava.
         dados = juntar(juntos, dados);
@@ -217,7 +225,7 @@ export function sincronizar() {
       }
       throw new Error('o arquivo mudou várias vezes seguidas');
     } catch (erro) {
-      ultimoErro = erro.message;
+      ultimoErro = erro instanceof google.PrecisaReconectar ? null : erro.message; // vencido não é erro: a tela pede o toque
       avisar();
     } finally {
       sincronizando = null;
@@ -226,8 +234,26 @@ export function sincronizar() {
   return sincronizando;
 }
 
+/**
+ * Entra no Google Drive (ou renova o acesso) e sincroniza. Chame direto do toque.
+ * Vindo do Dropbox, busca antes o que estiver lá: nada fica para trás. O
+ * arquivo antigo continua no Dropbox, como cópia de segurança.
+ */
+export async function conectarGoogle() {
+  await google.pedirAcesso();
+  await sincronizando; // termina o que estava em andamento no lugar antigo
+  if (dropbox.conectado()) {
+    let antigo;
+    try { antigo = (await dropbox.ler()).dados; } catch { throw new Error('Não deu para trazer os dados do Dropbox agora. Tente de novo.'); }
+    if (antigo) { dados = juntar(dados, antigo); gravarLocal(); }
+  }
+  await google.ativar();
+  dropbox.esquecer();
+  await sincronizar();
+}
+
 // ---------- Histórias que você segue e Desafio do dia (03/12) ----------
-// Antes ficavam só no aparelho; agora vão no mesmo arquivo do Dropbox, para
+// Antes ficavam só no aparelho; agora vão no mesmo arquivo da nuvem, para
 // celular e iPad ficarem iguais e o robô saber de quais histórias avisar.
 // Os ids têm prefixo próprio porque a lista de "apagados" é uma só.
 

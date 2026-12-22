@@ -1,12 +1,13 @@
 // =============================================================
 // avisos.mjs — Manda o aviso "o destaque do dia chegou" para o celular.
 //
-// Roda depois do analista. Lê no Dropbox (onda.json) os aparelhos que
+// Roda depois do analista. Lê na nuvem (onda.json) os aparelhos que
 // ativaram os avisos e manda um aviso para cada um, uma vez por dia.
 //
-// Precisa de dois Secrets no GitHub:
+// Precisa destes Secrets no GitHub:
 //   VAPID_PRIVATE_KEY     → a chave privada dos avisos (a pública está abaixo)
-//   DROPBOX_REFRESH_TOKEN → a mesma chave que o robô usa para ler a fila
+//   GOOGLE_CLIENT_SECRET e GOOGLE_REFRESH_TOKEN (ou DROPBOX_REFRESH_TOKEN)
+//                         → as mesmas chaves que o robô usa para ler a fila
 //
 // Usa o pacote "web-push", que o robô instala na hora (npm install).
 // =============================================================
@@ -23,7 +24,7 @@ const dataBrasilia = (d) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Americ
 
 async function principal() {
   if (!process.env.VAPID_PRIVATE_KEY) { console.log('Sem VAPID_PRIVATE_KEY nos Secrets: avisos desligados.'); return; }
-  if (!filaConfigurada()) { console.log('Sem DROPBOX_REFRESH_TOKEN: não dá para achar os aparelhos.'); return; }
+  if (!filaConfigurada()) { console.log('Sem a chave do Google Drive ou do Dropbox: não dá para achar os aparelhos.'); return; }
 
   const hoje = dataBrasilia(new Date());
   const forcar = process.env.FORCAR_AVISO === 'sim';

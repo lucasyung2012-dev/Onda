@@ -94,6 +94,12 @@ async function tokenValido() {
   return novo.access_token;
 }
 
+/**
+ * Esquece o Dropbox neste aparelho SEM cancelar a permissão: na troca para o
+ * Google Drive, o robô ainda pode estar usando esta mesma chave.
+ */
+export function esquecer() { localStorage.removeItem(CHAVE_TOKEN); }
+
 /** Desconecta este aparelho (o arquivo no Dropbox continua lá). */
 export async function desconectar() {
   try {

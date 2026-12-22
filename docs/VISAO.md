@@ -131,7 +131,7 @@ para mostrar a versão oficial daqueles governos, e são marcadas como estatais.
 | Site | HTML, CSS e JavaScript puro, sem build | Nada para instalar; dá para ler e entender cada arquivo. |
 | Hospedagem | GitHub Pages | Gratuita (exige repositório público). |
 | Robô | GitHub Actions | Gratuito e ilimitado em repositório público; o navegador não lê RSS de outros sites (CORS). |
-| Dados do usuário | Dropbox (arquivo onda.json na pasta do app) | Gratuito, o usuário já usa, os dados ficam com ele; login seguro (OAuth PKCE). |
+| Dados do usuário | Google Drive (onda.json na pasta escondida do app); Dropbox durante a troca | Gratuito, os dados ficam com o usuário, sem servidor. Ver [`GOOGLE-DRIVE.md`](GOOGLE-DRIVE.md). |
 | IA | Groq (principal) e OpenRouter (reserva), planos gratuitos | O GitHub Models foi desligado em 30/07/2026. Chaves ficam nos Secrets do GitHub. |
 
 ## 7. Etapas

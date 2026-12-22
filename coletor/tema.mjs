@@ -421,7 +421,7 @@ async function principal() {
   const fatos = hoje.fatos.filter((f) => f.fontes >= 2 && f.temas[0] !== 'outros' && (f.area || 'geopolitica') === 'geopolitica').slice(0, 25);
   const manchetes = fatos.map((f) => f.titulo);
 
-  // Fila de temas sugeridos (no Dropbox): se tiver algo, a primeira sugestão vira o tema.
+  // Fila de temas sugeridos (na nuvem): se tiver algo, a primeira sugestão vira o tema.
   let sugestao = null;
   let filaConectada = false;
   if (fila.filaConfigurada()) {
@@ -430,7 +430,7 @@ async function principal() {
       filaConectada = true;
       console.log(sugestao ? `Fila: usando a sugestão "${sugestao.texto}"` : 'Fila: vazia, a IA escolhe');
     } catch (erro) {
-      console.log(`Fila: não deu para ler o Dropbox (${erro.message}). A IA escolhe.`);
+      console.log(`Fila: não deu para ler a nuvem (${erro.message}). A IA escolhe.`);
     }
   }
 

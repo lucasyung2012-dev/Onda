@@ -12,7 +12,7 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v58';
+const VERSAO = 'onda-v59';
 
 const ARQUIVOS_DO_APP = [
   './',
@@ -22,6 +22,8 @@ const ARQUIVOS_DO_APP = [
   'js/telas.js',
   'js/util.js',
   'js/meus.js',
+  'js/nuvem.js',
+  'js/google.js',
   'js/dropbox.js',
   'js/prompt.js',
   'js/config.js',
@@ -78,7 +80,9 @@ self.addEventListener('fetch', (evento) => {
 
   // Arquivos do app e fontes: mostra a cópia guardada na hora (rápido) e,
   // ao mesmo tempo, busca a versão nova para a próxima abertura.
-  if (url.origin === location.origin || url.hostname.endsWith('gstatic.com') || url.hostname.endsWith('googleapis.com')) {
+  // Só as FONTES do Google: o Drive (www.googleapis.com) nunca pode vir de cópia guardada,
+  // senão o app leria dados velhos e gravaria por cima dos novos.
+  if (url.origin === location.origin || url.hostname === 'fonts.gstatic.com' || url.hostname === 'fonts.googleapis.com') {
     evento.respondWith(
       caches.match(pedido).then((guardado) => {
         const daInternet = fetch(pedido).then((resposta) => {

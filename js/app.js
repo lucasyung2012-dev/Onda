@@ -10,6 +10,8 @@
 
 import * as telas from './telas.js';
 import * as meus from './meus.js';
+import * as nuvem from './nuvem.js';
+import * as google from './google.js';
 import * as dropbox from './dropbox.js';
 import { gerarPrompt } from './prompt.js';
 import * as avisos from './avisos.js';
@@ -184,7 +186,7 @@ function htmlDaRota({ tela, partes }) {
     case 'semana': return telas.telaSemana({ dataHoje: hojeData(), edicoes: estado.edicoes?.edicoes, temas: estado.temas?.temas, meus: meus.todos(), indicadores: estado.indicadores });
     case 'config': {
       atualizarSituacaoAvisos();
-      return telas.telaConfig(config.ler(), { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, dropbox.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')), trancarHtml: cofre.temChave() ? telas.grupoTrancar() : '', pergunteHtml: telas.grupoPergunte(temChaveGroq()) });
+      return telas.telaConfig(config.ler(), { conectado: nuvem.conectado(), roboLigado: Boolean(estado.tema?.filaConectada), saudeHtml: telas.secaoSaude(calcularSaude()), avisosHtml: telas.secaoAvisos(estado.avisoSituacao, nuvem.conectado()), meuJornalHtml: telas.grupoMeuJornal(lerLocal(GOSTOS, []), lerLocal(CIDADE, '')), trancarHtml: cofre.temChave() ? telas.grupoTrancar() : '', pergunteHtml: telas.grupoPergunte(temChaveGroq()) });
     }
     case 'analise-minha': return telas.telaMinhaAnalise(meus.pegar(partes[1]), dados);
     case 'explorar': {
@@ -276,8 +278,8 @@ function desenhar({ animar = true } = {}) {
   const rota = rotaAtual();
   const aba = abaDaTela(rota.tela);
   document.querySelectorAll('.abas a').forEach((a) => a.setAttribute('aria-current', a.dataset.aba === aba ? 'page' : 'false'));
-  // Abriu Temas ou Meu Onda? Busca no Dropbox o que mudou (ex.: o robô tirou um tema da fila).
-  if (['temas', 'meu'].includes(rota.tela) && dropbox.conectado()) meus.sincronizar();
+  // Abriu Temas ou Meu Onda? Busca na nuvem o que mudou (ex.: o robô tirou um tema da fila).
+  if (['temas', 'meu'].includes(rota.tela) && nuvem.conectado()) meus.sincronizar();
 
   const trocar = () => {
     conteudo.innerHTML = htmlDaRota(rota);
@@ -421,7 +423,7 @@ function faixaDaHistoria(data) {
 // ---------- Desafio do dia (coletor/desafio.mjs) ----------
 // Progresso no aparelho: { dias: { 'AAAA-MM-DD': { respostas: [i, ...], acertos } }, apostas: { id: 'sim' | 'nao' } }
 const DESAFIO = 'onda-desafio';
-// Dias jogados e votos nas apostas ficam no arquivo do Dropbox (meus.js): iguais em todos os aparelhos.
+// Dias jogados e votos nas apostas ficam no arquivo da nuvem (meus.js): iguais em todos os aparelhos.
 // A chave DESAFIO é da versão antiga (só no aparelho), importada uma vez abaixo.
 const lerDesafioLocal = () => ({ dias: meus.desafioDias(), apostas: meus.apostasVotos() });
 
@@ -588,6 +590,8 @@ function alternarAcompanhar(botao) {
 }
 
 function htmlMeu() {
+  // Deixa a janelinha do Google pronta para abrir na hora do toque.
+  google.preparar().catch(() => {});
   const todos = meus.todos();
   return telas.telaMeu({
     situacao: meus.situacao(),
@@ -620,7 +624,7 @@ async function ligarOuDesligarAvisos(acao) {
   const en = emIngles();
   try {
     if (acao === 'ativar') {
-      meus.guardarAviso(await avisos.ativar()); // o endereço vai para o Dropbox; o robô lê de lá
+      meus.guardarAviso(await avisos.ativar()); // o endereço vai para a nuvem; o robô lê de lá
       aviso(en ? 'Notifications on' : 'Avisos ligados');
     } else {
       const endereco = await avisos.desativar();
@@ -789,7 +793,7 @@ function htmlFila() {
     const rotuloData = diferenca === 0 ? (emIngles() ? 'Today 7am' : 'Hoje 7h') : diferenca === 1 ? (emIngles() ? 'Tomorrow' : 'Amanhã') : dataCurta(data);
     return { ...x, data, rotuloData };
   });
-  return telas.secaoFila(itens, { conectado: dropbox.conectado(), roboLigado: Boolean(estado.tema?.filaConectada) });
+  return telas.secaoFila(itens, { conectado: nuvem.conectado(), roboLigado: Boolean(estado.tema?.filaConectada) });
 }
 
 // Enviar uma sugestão de tema (o "Enter" do teclado também funciona)
@@ -837,6 +841,19 @@ meus.aoMudar(() => {
   if (tela === 'temas') conteudo.innerHTML = telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
 });
 
+/** Entra no Google Drive, ou renova o acesso. Chamado direto do toque. */
+function entrarNoGoogle() {
+  meus.conectarGoogle()
+    .then(() => {
+      const { ultimoErro } = meus.situacao();
+      aviso(ultimoErro ? `Google Drive: ${ultimoErro}` : 'Google Drive conectado');
+      return nuvem.nomeDaConta();
+    })
+    .then((nome) => { estado.nomeConta = nome; })
+    .catch((erro) => aviso(erro.message))
+    .finally(() => { if (rotaAtual().tela === 'meu') conteudo.innerHTML = htmlMeu(); });
+}
+
 // ---------- Minha análise: salva enquanto você digita ----------
 
 /** Grava o palpite ou o texto da sua análise. */
@@ -845,7 +862,8 @@ function gravarCampo(id, campo, valor) {
   if (!item) return;
   meus.atualizar(id, { minha: { ...(item.minha || {}), [campo]: valor } });
   const salvo = document.getElementById('estado-salvo');
-  if (salvo) salvo.textContent = meus.situacao().conectado ? 'salvo e enviando ao Dropbox' : 'salvo neste aparelho';
+  const s = meus.situacao();
+  if (salvo) salvo.textContent = s.conectado && !s.reconectar ? `salvo e enviando ao ${s.nuvem}` : 'salvo neste aparelho';
 }
 
 // Uma espera para cada campo: digitar no texto não cancela o salvamento do palpite.
@@ -1156,7 +1174,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-dropbox], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1254,9 +1272,13 @@ document.addEventListener('click', (e) => {
     h.querySelectorAll('.holo-camada, [data-holo]').forEach((el) => el.classList.toggle('ativa', el.style.getPropertyValue('--n') === alvo.dataset.holo));
   }
   else if (alvo.dataset.tirarGuardada) { meus.tirarDasGuardadas(alvo.dataset.tirarGuardada); conteudo.innerHTML = htmlMeu(); }
-  else if (alvo.dataset.dropbox === 'conectar') dropbox.conectar();
-  else if (alvo.dataset.dropbox === 'sincronizar') { meus.sincronizar(); aviso('Sincronizando…'); }
-  else if (alvo.dataset.dropbox === 'desconectar') dropbox.desconectar().then(() => { estado.nomeConta = ''; conteudo.innerHTML = htmlMeu(); aviso('Dropbox desconectado deste aparelho'); });
+  else if (alvo.dataset.nuvem === 'google') entrarNoGoogle();
+  else if (alvo.dataset.nuvem === 'dropbox') dropbox.conectar();
+  else if (alvo.dataset.nuvem === 'sincronizar') { meus.sincronizar(); aviso('Sincronizando…'); }
+  else if (alvo.dataset.nuvem === 'desconectar') {
+    const nome = nuvem.nome();
+    nuvem.desconectar().then(() => { estado.nomeConta = ''; conteudo.innerHTML = htmlMeu(); aviso(`${nome} desconectado deste aparelho`); });
+  }
   else if (alvo.hasAttribute('data-copiar-prompt')) {
     navigator.clipboard.writeText(gerarPrompt(meus.pegar(idEditor)))
       .then(() => aviso('Prompt copiado — cole na IA'))
@@ -1309,7 +1331,7 @@ document.addEventListener('click', (e) => {
   else if (alvo.dataset.seguir) {
     const id = alvo.dataset.seguir;
     const seguindo = !meus.seguindo().includes(id);
-    meus.seguir(id, seguindo); // vai para o Dropbox: o robô avisa de capítulo novo
+    meus.seguir(id, seguindo); // vai para a nuvem: o robô avisa de capítulo novo
     alvo.outerHTML = telas.botaoSeguir(id, seguindo);
     aviso(seguindo ? 'Seguindo: ela aparece primeiro na primeira página' : 'Você parou de seguir esta história');
   }
@@ -1428,11 +1450,11 @@ async function iniciar() {
     return;
   }
 
-  // Sincroniza com o Dropbox em segundo plano (o app já está na tela).
-  if (dropbox.conectado()) {
+  // Sincroniza com a nuvem em segundo plano (o app já está na tela).
+  if (nuvem.conectado()) {
     if (acabouDeConectar) aviso('Dropbox conectado');
     meus.sincronizar();
-    dropbox.nomeDaConta().then((nome) => {
+    nuvem.nomeDaConta().then((nome) => {
       estado.nomeConta = nome;
       if (rotaAtual().tela === 'meu') conteudo.innerHTML = htmlMeu();
     }).catch(() => {});
@@ -1441,7 +1463,7 @@ async function iniciar() {
 
 // Ao voltar para o app (trocou de aba ou de app), busca o que mudou no outro aparelho.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && dropbox.conectado()) meus.sincronizar();
+  if (document.visibilityState === 'visible' && nuvem.conectado()) meus.sincronizar();
 });
 
 if ('serviceWorker' in navigator) {

@@ -7,6 +7,7 @@
 
 import { esc, tempoRelativo, dataHora, hora, dataPorExtenso, dataCurta, numero, corRegiao, semAcento } from './util.js';
 import { t, emIngles } from './textos.js';
+import * as nuvem from './nuvem.js';
 import { perguntarLigado } from './pergunte.js';
 
 // ---------- Nomes bonitos ----------
@@ -1911,16 +1912,25 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
   if (!situacao.configurado) {
     conta = `<p class="subtitulo">${en ? 'Saved only on this device.' : 'Salvo só neste aparelho.'}</p>`;
   } else if (!situacao.conectado) {
+    const pasta = situacao.usaGoogle
+      ? (en ? 'Onda only sees its own hidden folder, never your other files.' : 'O Onda só enxerga uma pasta escondida dele, nunca os seus outros arquivos.')
+      : (en ? 'Onda only sees its own folder, inside Apps.' : 'O Onda só enxerga a pasta dele, dentro de Apps.');
     conta = `<div class="cartao meu-cartao"><div class="avatar"><span class="icone i-pessoa" aria-hidden="true"></span></div>
-      <h2>${t('Conecte o seu Dropbox')}</h2><p>${en ? 'So what you follow and your analyses look the same on your phone and iPad. Onda only sees its own folder, inside Apps.' : 'Assim o que você acompanha e as suas análises ficam iguais no celular e no iPad. O Onda só enxerga a pasta dele, dentro de Apps.'}</p>
-      <button class="botao principal" type="button" data-dropbox="conectar" style="margin-top:6px">${t('Conectar o Dropbox')}</button></div>`;
+      <h2>${en ? `Connect your ${situacao.nuvem}` : `Conecte o seu ${situacao.nuvem}`}</h2><p>${en ? 'So what you follow and your analyses look the same on your phone and iPad.' : 'Assim o que você acompanha e as suas análises ficam iguais no celular e no iPad.'} ${pasta}</p>
+      <button class="botao principal" type="button" data-nuvem="${situacao.usaGoogle ? 'google' : 'dropbox'}" style="margin-top:6px">${situacao.usaGoogle ? t('Entrar com Google') : t('Conectar o Dropbox')}</button></div>`;
+  } else if (situacao.reconectar) {
+    conta = `<div class="cartao meu-cartao"><h2>${t('Reconecte o Google Drive')}</h2>
+      <p>${en ? 'Google asks for a confirmation from time to time. Everything is still saved on this device and goes to Drive when you reconnect.' : 'O Google pede para confirmar de vez em quando. Tudo continua salvo neste aparelho e vai para o Drive quando você reconectar.'}</p>
+      <button class="botao principal" type="button" data-nuvem="google" style="margin-top:6px">${t('Toque para reconectar')}</button></div>`;
   } else {
     const quando = situacao.ultimaSincronizacao ? `${en ? 'synced at' : 'sincronizado às'} ${hora(situacao.ultimaSincronizacao.toISOString())}` : (en ? 'syncing…' : 'sincronizando…');
     conta = `<div class="conta-compacta">
       <span class="ponto-sync ${situacao.ultimoErro ? 'erro' : ''}"></span>
-      <span>Dropbox · ${situacao.ultimoErro ? `<span style="color:var(--perigo)">${en ? 'not synced' : 'sem sincronizar'}: ${esc(situacao.ultimoErro)}</span>` : quando}</span>
-      <button class="botao-texto" type="button" data-dropbox="sincronizar">${t('Sincronizar')}</button>
-    </div>`;
+      <span>${situacao.nuvem} · ${situacao.ultimoErro ? `<span style="color:var(--perigo)">${en ? 'not synced' : 'sem sincronizar'}: ${esc(situacao.ultimoErro)}</span>` : quando}</span>
+      <button class="botao-texto" type="button" data-nuvem="sincronizar">${t('Sincronizar')}</button>
+    </div>${situacao.podeTrocar ? `<div class="cartao meu-cartao" style="margin-top:12px"><h2>${t('O Onda agora usa o Google Drive')}</h2>
+      <p>${en ? 'Your data comes along. The old file stays in Dropbox as a backup.' : 'Os seus dados vão junto. O arquivo antigo fica no Dropbox, como cópia de segurança.'}</p>
+      <button class="botao principal" type="button" data-nuvem="google" style="margin-top:6px">${t('Entrar com Google')}</button></div>` : ''}`;
   }
 
   const abas = [['hoje', en ? 'Following' : 'Acompanhando'], ['guardadas', en ? 'Saved' : 'Guardadas'], ['calendario', en ? 'Calendar' : 'Calendário']];
@@ -1985,7 +1995,7 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
         </div>
         <div style="margin-top:14px">${corpo}</div>
       </section>
-      ${situacao.conectado ? `<button class="botao-texto" type="button" data-dropbox="desconectar" style="margin-top:28px">${t('Desconectar este aparelho')}</button>` : ''}
+      ${situacao.conectado ? `<button class="botao-texto" type="button" data-nuvem="desconectar" style="margin-top:28px">${t('Desconectar este aparelho')}</button>` : ''}
     </div>`;
 }
 
@@ -2115,8 +2125,8 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
 
       ${conectado ? `<section class="grupo-config">
         <h2>${en ? 'Topic queue: link the robot' : 'Fila de temas: ligar o robô'}</h2>
-        <p class="subtitulo">${roboLigado ? (en ? '✓ The robot is already reading your queue.' : '✓ O robô já está lendo a sua fila.') : (en ? 'Done once: copy the key below and save it in GitHub → Onda → Settings → Secrets and variables → Actions → New repository secret, with the name DROPBOX_REFRESH_TOKEN. It only opens the Onda folder in your Dropbox. Never paste it anywhere else.' : 'Faça uma vez só: copie a chave abaixo e salve no GitHub → Onda → Settings → Secrets and variables → Actions → New repository secret, com o nome DROPBOX_REFRESH_TOKEN. Ela só abre a pasta do Onda no seu Dropbox. Não cole em nenhum outro lugar.')}</p>
-        <button class="botao" type="button" data-chave-robo>${en ? 'Copy robot key' : 'Copiar a chave do robô'}</button>
+        <p class="subtitulo">${roboLigado ? (en ? '✓ The robot is already reading your queue.' : '✓ O robô já está lendo a sua fila.') : nuvem.usaGoogle() ? (en ? 'Done once: the robot needs its own permission to read your Google Drive. The step-by-step is in' : 'Faça uma vez só: o robô precisa de uma autorização própria para ler o seu Google Drive. O passo a passo está em') + ' <a href="https://github.com/lucasyung2012-dev/Onda/blob/main/docs/GOOGLE-DRIVE.md" target="_blank" rel="noopener noreferrer">docs/GOOGLE-DRIVE.md</a>.' : (en ? 'Done once: copy the key below and save it in GitHub → Onda → Settings → Secrets and variables → Actions → New repository secret, with the name DROPBOX_REFRESH_TOKEN. It only opens the Onda folder in your Dropbox. Never paste it anywhere else.' : 'Faça uma vez só: copie a chave abaixo e salve no GitHub → Onda → Settings → Secrets and variables → Actions → New repository secret, com o nome DROPBOX_REFRESH_TOKEN. Ela só abre a pasta do Onda no seu Dropbox. Não cole em nenhum outro lugar.')}</p>
+        ${nuvem.usaGoogle() ? '' : `<button class="botao" type="button" data-chave-robo>${en ? 'Copy robot key' : 'Copiar a chave do robô'}</button>`}
       </section>` : ''}
       ${avisosHtml}
       ${saudeHtml}
@@ -2136,9 +2146,9 @@ export function telaConfig(config, { conectado = false, roboLigado = false, saud
 export function secaoFila(itens, { conectado, roboLigado }) {
   const en = emIngles();
   const aviso = !conectado
-    ? `<p class="subtitulo">${en ? 'Connect Dropbox in My Onda to use the queue.' : 'Conecte o Dropbox no Meu Onda para usar a fila.'}</p>`
+    ? `<p class="subtitulo">${en ? `Connect ${nuvem.nome()} in My Onda to use the queue.` : `Conecte o ${nuvem.nome()} no Meu Onda para usar a fila.`}</p>`
     : !roboLigado
-      ? `<p class="subtitulo">${en ? 'Last step: link the robot to your Dropbox in Settings, so it can read the queue.' : 'Falta um passo: ligar o robô ao seu Dropbox, em Configurações, para ele conseguir ler a fila.'} <a href="#config">${t('Configurações')}</a></p>`
+      ? `<p class="subtitulo">${en ? `Last step: link the robot to your ${nuvem.nome()} in Settings, so it can read the queue.` : `Falta um passo: ligar o robô ao seu ${nuvem.nome()}, em Configurações, para ele conseguir ler a fila.`} <a href="#config">${t('Configurações')}</a></p>`
       : '';
   return `
     <div class="secao">
@@ -2513,10 +2523,10 @@ export function telaSobre(fontes = []) {
         'Vai emprestar ou vender o aparelho? Configurações › Cadeado › <b>Trancar este aparelho</b>.',
       ]))}
       ${bloco('check', '#5DBB73', en ? 'What is yours' : 'O que é seu', lista(en ? [
-        'Saved news, your analyses, your topic queue, the stories you follow and your challenge progress go to <b>your own Dropbox</b> (only the Onda folder), the same on every device.',
+        `Saved news, your analyses, your topic queue, the stories you follow and your challenge progress go to <b>your own ${nuvem.nome()}</b> (only the Onda folder), the same on every device.`,
         'The Groq key for "Ask Onda" stays <b>only on the device</b> where you pasted it.',
       ] : [
-        'Notícias guardadas, as suas análises, a fila de temas, as histórias que você segue e o seu desafio vão para <b>o seu Dropbox</b> (só a pasta do Onda), iguais em todos os aparelhos.',
+        `Notícias guardadas, as suas análises, a fila de temas, as histórias que você segue e o seu desafio vão para <b>o seu ${nuvem.nome()}</b> (só a pasta do Onda), iguais em todos os aparelhos.`,
         'A chave do Groq do "Pergunte ao Onda" fica <b>só no aparelho</b> onde você colou.',
       ]))}
       ${bloco('olho', '#F2A65A', en ? 'Limits' : 'Os limites', lista(en ? [
@@ -3111,7 +3121,7 @@ export function secaoAvisos(sit, conectado) {
   } else if (!sit.suportado) {
     corpo = `<p class="subtitulo">${en ? 'This browser cannot receive notifications.' : 'Este navegador não consegue receber avisos.'}</p>`;
   } else if (!conectado) {
-    corpo = `<p class="subtitulo">${en ? 'Connect Dropbox in My Onda first: the robot finds your device through it.' : 'Conecte o Dropbox no Meu Onda primeiro: é por ele que o robô encontra o seu aparelho.'}</p>`;
+    corpo = `<p class="subtitulo">${en ? `Connect ${nuvem.nome()} in My Onda first: the robot finds your device through it.` : `Conecte o ${nuvem.nome()} no Meu Onda primeiro: é por ele que o robô encontra o seu aparelho.`}</p>`;
   } else if (sit.permissao === 'denied') {
     corpo = `<p class="subtitulo">${en ? 'Notifications are blocked. Allow them in Settings → Notifications → Onda.' : 'Os avisos estão bloqueados. Libere em Ajustes → Notificações → Onda.'}</p>`;
   } else if (sit.ativo) {
