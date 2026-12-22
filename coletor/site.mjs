@@ -22,7 +22,7 @@ const SITE = new URL('_site/', RAIZ);
 
 // 1. O que o app usa
 const COPIAR = [
-  'index.html', 'manifest.webmanifest', 'sw.js', '.nojekyll', 'css', 'js', 'assets',
+  'index.html', 'privacidade.html', 'manifest.webmanifest', 'sw.js', '.nojekyll', 'css', 'js', 'assets',
   'data/app', 'data/fontes.json', 'data/relatorio-coleta.json',
 ];
 

@@ -1,0 +1,82 @@
+<!doctype html>
+<!-- Política de privacidade do Onda. Página aberta (sem cadeado): o Google pede este endereço
+     na tela de login. Mudou algo no que o app guarda ou envia? Atualize aqui também. -->
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacidade · Onda</title>
+  <meta name="description" content="Política de privacidade do Onda.">
+  <link rel="icon" href="assets/logo/onda-mini.svg" type="image/svg+xml">
+  <style>
+    :root { color-scheme: light dark; --fundo: #F2F6F8; --texto: #0B2238; --texto-2: #3F566A; --link: #0B6E72; --linha: #D3DEE5; }
+    @media (prefers-color-scheme: dark) { :root { --fundo: #051526; --texto: #EAF6FF; --texto-2: #B3C7D8; --link: #45D0C4; --linha: #1C3850; } }
+    body { margin: 0; background: var(--fundo); color: var(--texto); font: 17px/1.6 system-ui, sans-serif; }
+    main { max-width: 660px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 30px; line-height: 1.2; margin: 16px 0 4px; }
+    h2 { font-size: 20px; margin: 32px 0 8px; }
+    a { color: var(--link); }
+    li { margin: 6px 0; }
+    .data { color: var(--texto-2); margin-top: 0; }
+    section[lang="en"] { border-top: 1px solid var(--linha); margin-top: 48px; padding-top: 8px; }
+  </style>
+</head>
+<body>
+<main>
+  <img src="assets/logo/onda.svg" width="64" height="64" alt="Logo do Onda">
+  <h1>Política de privacidade do Onda</h1>
+  <p class="data">Atualizada em 22 de dezembro de 2026 · <a href="#english">English</a></p>
+
+  <p>O Onda é um app pessoal e gratuito que reúne e explica notícias. Não tem anúncios, não rastreia ninguém e não vende dados. O criador do Onda não tem um servidor que receba os seus dados.</p>
+
+  <h2>O que o Onda guarda</h2>
+  <ul>
+    <li><b>No seu aparelho:</b> configurações, notícias acompanhadas e guardadas, as suas análises, a fila de temas, as histórias seguidas, o desafio do dia e o endereço de entrega dos avisos, se você ligar.</li>
+    <li><b>Na sua nuvem, se você conectar:</b> uma cópia desses dados (menos as configurações), num arquivo chamado <code>onda.json</code>, no seu Google Drive ou Dropbox. Serve para deixar os seus aparelhos iguais.</li>
+  </ul>
+
+  <h2>Dados do Google</h2>
+  <ul>
+    <li>O Onda pede só a permissão <code>drive.appdata</code>. Ela abre apenas a pasta escondida do próprio Onda no seu Drive. O Onda <b>não vê os seus outros arquivos</b>.</li>
+    <li>Ele também lê o nome e o e-mail da conta conectada, para reconectar na conta certa. Isso fica só no aparelho.</li>
+    <li>O acesso ao Google fica guardado no aparelho e vale cerca de 1 hora.</li>
+    <li>Os dados do Google são usados só para o Onda funcionar. Não são vendidos, usados em anúncios nem usados para treinar inteligência artificial.</li>
+  </ul>
+
+  <h2>O robô do Onda</h2>
+  <p>Um robô no GitHub prepara as notícias. Se o dono de uma conta autorizar o robô nela, ele lê o <code>onda.json</code> para duas coisas: pegar o próximo tema da fila e enviar os avisos. O texto do tema sugerido é enviado aos serviços de inteligência artificial que escrevem a aula do dia (Groq ou OpenRouter) e pode aparecer no Onda. Só de entrar com o Google no app, você não autoriza o robô.</p>
+
+  <h2>Outros serviços</h2>
+  <p>Para funcionar, o app busca conteúdo direto de outros sites, que recebem dados técnicos como o endereço IP: GitHub Pages (hospedagem), Google Fonts, sites de notícias (fotos), YouTube (vídeos), DuckDuckGo (ícones), jsDelivr e serviços públicos de indicadores econômicos. Além disso:</p>
+  <ul>
+    <li>se você escolher uma cidade, ela é consultada no Open-Meteo, para mostrar o tempo;</li>
+    <li>se você usar o "Pergunte ao Onda", a pergunta vai para o Groq;</li>
+    <li>se você ligar os avisos, eles passam pelo serviço do seu navegador (Apple, Google ou Mozilla).</li>
+  </ul>
+
+  <h2>Como apagar</h2>
+  <ul>
+    <li><b>No aparelho:</b> apague os dados do site no navegador ou remova o app.</li>
+    <li><b>No Google Drive:</b> em Configurações → Gerenciar apps, no Drive, escolha Onda e exclua os dados ocultos do app.</li>
+    <li><b>O acesso:</b> remova o Onda em <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+  </ul>
+
+  <h2>Contato</h2>
+  <p>Dúvidas: abra uma mensagem em <a href="https://github.com/lucasyung2012-dev/Onda/issues">github.com/lucasyung2012-dev/Onda/issues</a>. Essa página é pública, então não escreva dados pessoais nela.</p>
+
+  <section lang="en" id="english">
+    <h2>Privacy policy (summary in English)</h2>
+    <p>Onda is a free, personal news app. It has no ads and no tracking, does not sell data, and its creator runs no server that receives your data.</p>
+    <ul>
+      <li>Your data stays on your device and, if you connect it, in one file (<code>onda.json</code>) in your own Google Drive or Dropbox, to keep your devices in sync.</li>
+      <li>With Google, Onda requests only the <code>drive.appdata</code> scope: its own hidden folder, never your other files. It also reads the connected account's name and email, kept only on the device.</li>
+      <li>Google user data is used only to run these features. It is never sold, used for ads or used to train AI.</li>
+      <li>If an account owner separately authorizes Onda's robot (GitHub Actions), it reads that file to pick the next suggested topic, whose text is sent to an AI service (Groq or OpenRouter), and to send notifications.</li>
+      <li>The app loads content from other services, such as GitHub Pages, Google Fonts, news sites, YouTube and Open-Meteo, which receive technical data such as your IP address. Questions typed in "Ask Onda" go to Groq.</li>
+      <li>To delete: clear the site data on your device, delete Onda's hidden app data in Google Drive (Settings → Manage apps), and remove access at <a href="https://myaccount.google.com/connections">myaccount.google.com/connections</a>.</li>
+      <li>Contact: <a href="https://github.com/lucasyung2012-dev/Onda/issues">GitHub issues</a> (public).</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
