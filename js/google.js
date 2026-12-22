@@ -19,7 +19,7 @@
 // =============================================================
 
 /** Vazio = o Drive ainda não foi ligado, e o Onda continua no Dropbox. */
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '219111069105-vt5r3naq1faej4l4mhe7m65l6ptu4idb.apps.googleusercontent.com';
 
 const ESCOPO = 'https://www.googleapis.com/auth/drive.appdata';
 const SCRIPT = 'https://accounts.google.com/gsi/client';

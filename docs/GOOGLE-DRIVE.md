@@ -2,7 +2,7 @@
 
 Faça uma vez só, na sua conta Google. O Onda usa apenas uma **pasta escondida dele** no Drive (`drive.appdata`): não enxerga nenhum outro arquivo.
 
-O código já está pronto, mas **desligado**: enquanto `GOOGLE_CLIENT_ID` estiver vazio em `js/google.js`, o app e o robô continuam no Dropbox.
+O ID do cliente já está em `js/google.js` (22/12/2026). Se ele ficar vazio, o app e o robô voltam para o Dropbox.
 
 ## 1. Criar o ID do cliente
 
