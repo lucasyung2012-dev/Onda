@@ -28,7 +28,7 @@
 export const GOOGLE_CLIENT_ID = '219111069105-vt5r3naq1faej4l4mhe7m65l6ptu4idb.apps.googleusercontent.com';
 
 /** Endereço do renovador na Cloudflare, sem barra no fim (não é segredo). Vazio = reconectar com um toque. */
-export const ROBO_URL = '';
+export const ROBO_URL = 'https://onda-robo.lucasyung2012.workers.dev';
 
 const ESCOPO = 'https://www.googleapis.com/auth/drive.appdata';
 const SCRIPT = 'https://accounts.google.com/gsi/client';
