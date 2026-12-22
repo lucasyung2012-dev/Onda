@@ -843,9 +843,14 @@ meus.aoMudar(() => {
 });
 
 /** Entra no Google Drive, ou renova o acesso. Chamado direto do toque. */
-function entrarNoGoogle() {
-  meus.conectarGoogle()
-    .then(() => {
+function entrarNoGoogle() { mostrarConexao(meus.conectarGoogle()); }
+
+/** Mostra o resultado da conexão com o Google. */
+function mostrarConexao(conexao) {
+  conexao
+    .then((conectou) => {
+      if (conectou === false) return ''; // foi para a página do Google
+
       const { ultimoErro } = meus.situacao();
       aviso(ultimoErro ? `Google Drive: ${ultimoErro}` : 'Google Drive conectado');
       return nuvem.nomeDaConta();
@@ -1435,6 +1440,9 @@ window.addEventListener('popstate', () => {
 async function iniciar() {
   config.aplicar();
   traduzirFixos();
+  // Voltando do Google? Termina o login (vem antes do Dropbox: os dois voltam com ?code=).
+  try { await google.concluirLogin(); } catch (erro) { setTimeout(() => aviso(erro.message), 500); }
+  if (google.loginPendente()) location.hash = 'meu';
   // Voltando do Dropbox com o código de autorização? Termina a conexão.
   let acabouDeConectar = false;
   try { acabouDeConectar = await dropbox.concluirConexao(); } catch (erro) { setTimeout(() => aviso(erro.message), 500); }
@@ -1450,6 +1458,9 @@ async function iniciar() {
     conteudo.innerHTML = telas.telaErro(`Sem conexão e sem cópia salva ainda. (${erro.message})`);
     return;
   }
+
+  // Login do Google recém-feito: traz os dados do Dropbox, se houver, e ativa o Drive.
+  if (google.loginPendente()) { mostrarConexao(meus.terminarConexao()); return; }
 
   // Sincroniza com a nuvem em segundo plano (o app já está na tela).
   if (nuvem.conectado()) {

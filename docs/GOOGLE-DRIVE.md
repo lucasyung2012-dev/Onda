@@ -36,7 +36,20 @@ Deixe o `DROPBOX_REFRESH_TOKEN` lá por enquanto: o robô usa o Dropbox até o p
 
 Faça em todos no mesmo dia, **depois** do passo 2. Em cada um: **Meu Onda → Entrar com Google**. Os dados do Dropbox vão junto, e o arquivo antigo fica lá como cópia de segurança.
 
+## 4. Login que dura (Cloudflare)
+
+Sem isto, o app pede **Toque para reconectar** a cada hora. É o mesmo esquema do Coliseu, com um programa só do Onda. Grátis e sem cartão: se pedir cartão, pare.
+
+1. **Google Cloud**, projeto Onda → **Clientes → Onda web → URIs de redirecionamento autorizados**: adicione `https://lucasyung2012-dev.github.io/Onda/` (com a barra no fim) e salve.
+2. **dash.cloudflare.com** → **Compute (Workers) → Workers & Pages → Create → Create Worker**. Nome: `onda-google`. **Deploy**.
+3. **Edit code**: apague tudo, cole o conteúdo de [`worker/google.js`](../worker/google.js) e toque em **Deploy**.
+4. **Settings → Variables and Secrets → Add**:
+   - tipo **Text**, nome `GOOGLE_CLIENT_ID`: o ID do cliente do Onda (está em `js/google.js`)
+   - tipo **Secret**, nome `GOOGLE_CLIENT_SECRET`: a chave secreta do Onda (a mesma do GitHub)
+5. Abra o endereço do programa. Tem que aparecer `{"robo":"onda","google":true}`.
+6. Coloque o endereço em `ROBO_URL`, em `js/google.js`. Depois disso, cada aparelho entra com o Google mais uma vez.
+
 ## Bom saber
 
-- O acesso do Google vale cerca de 1 hora. Depois o app mostra **Toque para reconectar**; enquanto isso, tudo fica salvo no aparelho. Uma sugestão de tema só chega ao robô depois de reconectar.
+- Sem o passo 4, o acesso do Google vale cerca de 1 hora. Depois o app mostra **Toque para reconectar**; enquanto isso, tudo fica salvo no aparelho. Uma sugestão de tema só chega ao robô depois de reconectar.
 - "Desconectar este aparelho" só esquece o acesso ali. Se você remover o Onda na página de segurança da conta Google, todos os aparelhos **e o robô** perdem o acesso.

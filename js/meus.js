@@ -236,11 +236,19 @@ export function sincronizar() {
 
 /**
  * Entra no Google Drive (ou renova o acesso) e sincroniza. Chame direto do toque.
+ * Devolve false se o login saiu do app (a página vai mudar).
  * Vindo do Dropbox, busca antes o que estiver lá: nada fica para trás. O
  * arquivo antigo continua no Dropbox, como cópia de segurança.
  */
 export async function conectarGoogle() {
+  if (google.loginSaiDoApp()) { await google.irParaLogin(); return false; } // continua na volta, em terminarConexao
   await google.pedirAcesso();
+  await terminarConexao();
+  return true;
+}
+
+/** Já com o acesso do Google: traz o que houver no Dropbox, ativa o Drive e sincroniza. */
+export async function terminarConexao() {
   await sincronizando; // termina o que estava em andamento no lugar antigo
   if (dropbox.conectado()) {
     let antigo;

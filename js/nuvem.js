@@ -19,7 +19,7 @@ export const conectado = () => atual().conectado();
 /** Ainda no Dropbox, mas o Drive já está pronto para receber os dados. */
 export const podeTrocar = () => google.configurado() && dropbox.conectado() && !google.conectado();
 /** O acesso ao Google venceu e precisa de um toque. */
-export const precisaReconectar = () => google.conectado() && !google.acessoValido();
+export const precisaReconectar = () => google.conectado() && google.precisaReconectar();
 
 export const ler = () => atual().ler();
 export const salvar = (dados, rev) => atual().salvar(dados, rev);

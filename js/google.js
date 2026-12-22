@@ -10,6 +10,12 @@
 //      neste aparelho. Vencido, o app mostra "Toque para reconectar".
 //      Enquanto isso, tudo continua salvo no aparelho.
 //
+// COM O RENOVADOR (ROBO_URL, worker/google.js na Cloudflare), o login dura:
+// o app sai para a página do Google e volta com um código; o renovador, que
+// guarda a chave secreta, troca o código por um acesso e uma "renovação". Ela
+// fica neste aparelho, e o app pede um acesso novo sozinho quando vence.
+// Os seus dados nunca passam pelo renovador.
+//
 // O ID do cliente abaixo NÃO é secreto. A chave secreta do cliente nunca
 // entra aqui: ela é só do robô e mora nos Secrets do GitHub.
 // Passo a passo para criar tudo: docs/GOOGLE-DRIVE.md
@@ -21,6 +27,9 @@
 /** Vazio = o Drive ainda não foi ligado, e o Onda continua no Dropbox. */
 export const GOOGLE_CLIENT_ID = '219111069105-vt5r3naq1faej4l4mhe7m65l6ptu4idb.apps.googleusercontent.com';
 
+/** Endereço do renovador na Cloudflare, sem barra no fim (não é segredo). Vazio = reconectar com um toque. */
+export const ROBO_URL = '';
+
 const ESCOPO = 'https://www.googleapis.com/auth/drive.appdata';
 const SCRIPT = 'https://accounts.google.com/gsi/client';
 const API = 'https://www.googleapis.com/drive/v3';
@@ -28,6 +37,8 @@ const UPLOAD = 'https://www.googleapis.com/upload/drive/v3';
 const ARQUIVO = 'onda.json';
 const CHAVE_CONTA = 'onda-google';       // { nome, email }: este aparelho usa o Drive
 const CHAVE_TOKEN = 'onda-google-token'; // { valor, ate }
+const CHAVE_RENOVACAO = 'onda-google-renovar'; // só com o renovador
+const CHAVE_IDA = 'onda-google-ida';     // { estado, prova }: login em andamento
 
 /** O acesso venceu: só um toque seu renova (o navegador bloqueia janelas que abrem sozinhas). */
 export class PrecisaReconectar extends Error { constructor() { super('toque para reconectar'); this.name = 'PrecisaReconectar'; } }
@@ -49,7 +60,7 @@ let carregando = null;
  * assim a janelinha abre na hora e o navegador não bloqueia.
  */
 export function preparar() {
-  if (!configurado() || oauth2()) return Promise.resolve();
+  if (!configurado() || ROBO_URL || oauth2()) return Promise.resolve(); // com o renovador, não há janelinha
   carregando ||= new Promise((ok, falhou) => {
     const s = document.createElement('script');
     s.src = SCRIPT;
@@ -88,6 +99,66 @@ function abrirJanela() {
 /** Pede acesso ao Google. Chame direto do toque, sem nada demorado antes. */
 export const pedirAcesso = () => (oauth2() ? abrirJanela() : preparar().then(abrirJanela));
 
+// ---------- Login que dura (com o renovador) ----------
+
+/** Com o renovador, o login sai do app e volta (em vez da janelinha). */
+export const loginSaiDoApp = () => Boolean(ROBO_URL);
+const voltaDoLogin = () => new URL('./', location.origin + location.pathname).href;
+const base64url = (bytes) => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const sorteio = (n) => base64url(crypto.getRandomValues(new Uint8Array(n)));
+
+/** Leva você à página do Google (código + PKCE, com acesso que se renova). */
+export async function irParaLogin() {
+  const estado = `google-${sorteio(16)}`;
+  const prova = sorteio(48);
+  const desafio = base64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(prova))));
+  gravarLocal(CHAVE_IDA, { estado, prova });
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, response_type: 'code', scope: ESCOPO, redirect_uri: voltaDoLogin(), state: estado,
+    code_challenge: desafio, code_challenge_method: 'S256',
+    access_type: 'offline', prompt: 'consent', // sem o "consent", o Google só manda a renovação na primeira vez
+  });
+  const email = lerLocal(CHAVE_CONTA)?.email;
+  if (email) params.set('login_hint', email);
+  location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
+}
+
+/** Fala com o renovador e guarda o acesso novo. */
+async function pedirAoRobo(caminho, corpo) {
+  const r = await fetch(`${ROBO_URL}${caminho}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  if (r.status === 401) { apagarLocal(CHAVE_RENOVACAO); throw new PrecisaReconectar(); }
+  if (!r.ok) throw new Error(`o renovador do Google respondeu ${r.status}`);
+  const j = await r.json();
+  if (!j.escopo.split(' ').includes(ESCOPO)) throw new Error('Faltou aceitar a permissão do Drive. Tente de novo.');
+  gravarLocal(CHAVE_TOKEN, { valor: j.access, ate: Date.now() + j.dura * 1000 });
+  if (j.renovar) gravarLocal(CHAVE_RENOVACAO, j.renovar);
+}
+
+/** Se o Google acabou de devolver você para o Onda, termina o login. A volta do Dropbox não é com a gente. */
+export async function concluirLogin() {
+  const params = new URLSearchParams(location.search);
+  const estado = params.get('state') || '';
+  if (!estado.startsWith('google-')) return;
+  history.replaceState(null, '', location.pathname + location.hash); // tira o código do endereço
+  const ida = lerLocal(CHAVE_IDA);
+  apagarLocal(CHAVE_IDA);
+  if (!ida || ida.estado !== estado) return; // não foi este aparelho que começou
+  if (!params.get('code')) throw new Error('A entrada no Google foi cancelada.');
+  idDoArquivo = null; // pode ser outra conta
+  await pedirAoRobo('/google/entrar', { codigo: params.get('code'), prova: ida.prova, volta: voltaDoLogin() });
+}
+
+/** Voltou do Google, mas a conta ainda não foi ativada (ver meus.terminarConexao). */
+export const loginPendente = () => Boolean(ROBO_URL && lerLocal(CHAVE_RENOVACAO) && !conectado());
+
+let renovando = null;
+function renovar() {
+  const renovacao = ROBO_URL && lerLocal(CHAVE_RENOVACAO);
+  if (!renovacao) return Promise.reject(new PrecisaReconectar());
+  renovando ||= pedirAoRobo('/google/renovar', { renovar: renovacao }).finally(() => { renovando = null; });
+  return renovando;
+}
+
 /** Depois do acesso, marca que este aparelho usa o Drive. */
 export async function ativar() {
   let conta = { nome: '', email: '' };
@@ -101,7 +172,10 @@ export async function ativar() {
 export const nomeDaConta = async () => lerLocal(CHAVE_CONTA)?.nome || '';
 
 /** O acesso atual ainda vale (com 1 minuto de folga)? */
-export const acessoValido = () => (lerLocal(CHAVE_TOKEN)?.ate || 0) - 60000 > Date.now();
+const acessoValido = () => (lerLocal(CHAVE_TOKEN)?.ate || 0) - 60000 > Date.now();
+
+/** Venceu e não dá para renovar sozinho: precisa de um toque. */
+export const precisaReconectar = () => !acessoValido() && !(ROBO_URL && lerLocal(CHAVE_RENOVACAO));
 
 /**
  * Desconecta este aparelho (o arquivo no Drive continua lá). De propósito NÃO
@@ -110,6 +184,7 @@ export const acessoValido = () => (lerLocal(CHAVE_TOKEN)?.ate || 0) - 60000 > Da
 export async function desconectar() {
   apagarLocal(CHAVE_CONTA);
   apagarLocal(CHAVE_TOKEN);
+  apagarLocal(CHAVE_RENOVACAO);
   idDoArquivo = null;
 }
 
@@ -117,13 +192,17 @@ export async function desconectar() {
 
 let idDoArquivo = null;
 
-async function chamar(url, opcoes = {}) {
-  if (!acessoValido()) throw new PrecisaReconectar();
+async function chamar(url, opcoes = {}, tentarDeNovo = true) {
+  if (!acessoValido()) await renovar();
   const r = await fetch(url, {
     cache: 'no-store', ...opcoes,
     headers: { ...opcoes.headers, Authorization: `Bearer ${lerLocal(CHAVE_TOKEN).valor}` },
   });
-  if (r.status === 401) { apagarLocal(CHAVE_TOKEN); throw new PrecisaReconectar(); }
+  if (r.status === 401) {
+    apagarLocal(CHAVE_TOKEN);
+    if (tentarDeNovo) return chamar(url, opcoes, false); // renova uma vez; sem renovação, pede o toque
+    throw new PrecisaReconectar();
+  }
   return r;
 }
 
