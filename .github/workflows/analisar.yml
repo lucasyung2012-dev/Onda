@@ -253,6 +253,42 @@ jobs:
           npm install --no-save --no-package-lock web-push@3
           node coletor/avisos.mjs
 
+      # TEMPORÁRIO: só em 24/12/2026, uma cópia dos três textos do dia, trancada com outra
+      # chave, para o avaliador ler. No dia seguinte o robô apaga o ramo. Depois, tirar este passo.
+      - name: Cópia trancada para o avaliador
+        if: always() && steps.cofre.outcome == 'success'
+        continue-on-error: true
+        run: |
+          hoje=$(TZ=America/Sao_Paulo date +%F)
+          if [ "$hoje" != "2026-12-24" ]; then
+            if [ -n "$(git ls-remote origin refs/heads/copia-temporaria)" ]; then git push origin --delete copia-temporaria; fi
+            exit 0
+          fi
+          t=$(mktemp -d)
+          cat > "$t/pub.pem" <<'FIM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAntwnrER9Bx1lebzy+rAo
+          tzm+brCmBHLEw1hC8FBQ5FvN+cjyMBnRw7zM+RLqF/36zTjBcx3KBjd/z98kFOHN
+          Y7uSc8FXivGoDMwsqO1SyEubUYBLM3YAGnA6TvUFU06ac9TZNsM1hx/fFu1C4PPs
+          mj6dB2ZF+z1DhyIPsYy6Q4hXOiR+/apaqfwHOtorxkeSFi99PY9vhpRJUGm5E2PF
+          B5ZK2pVRHX4xdfOfQvMQfsPnf7kDo0OX95EBikujm4RcbbK02rIBgmc2eVX3PXST
+          JwMuvoiVsRNGQXtqjYONVeG2JA1vJJfykUuGyGr0NNs8JUNM9RLw0gbOoBBRogE6
+          TJA93gOQZXmig57zGf0tAydeBhueaNOsmxL1RymkNMnS2gGsqtsezlLaIwBgRKDm
+          9Z7QtnegffARx0W6Fh7aGTlofeX00353Pe8M1sePv/OR7wmnBBHD3Cciv50b40HN
+          uJ76ESJGE0XTq5zS+AmYB7QJXppOZgdAhK5XMqAOFkRnAgMBAAE=
+          -----END PUBLIC KEY-----
+          FIM
+          arquivos=$(ls data/analises/$hoje.json data/cadernos/$hoje.json data/temas/$hoje.json 2>/dev/null || true)
+          [ -n "$arquivos" ] || { echo "Nada para copiar."; exit 0; }
+          tar czf "$t/r.tgz" $arquivos
+          openssl rand -hex 32 > "$t/k"
+          openssl enc -aes-256-cbc -pbkdf2 -in "$t/r.tgz" -out "$t/r.enc" -pass "file:$t/k"
+          openssl pkeyutl -encrypt -pubin -inkey "$t/pub.pem" -in "$t/k" -out "$t/k.enc"
+          arvore=$(printf '100644 blob %s\tk.enc\n100644 blob %s\tr.enc\n' "$(git hash-object -w "$t/k.enc")" "$(git hash-object -w "$t/r.enc")" | git mktree)
+          guardado=$(git -c user.name=onda-robo -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit-tree "$arvore" -m "Cópia trancada e temporária")
+          git push -f origin "$guardado:refs/heads/copia-temporaria"
+          rm -r "$t"
+
       # Boletim do robô: o que saiu bem e o que precisa de você (sem IA)
       - name: Boletim do robô
         if: always() && steps.cofre.outcome == 'success'
