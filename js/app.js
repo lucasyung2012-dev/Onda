@@ -1151,7 +1151,9 @@ function irParaCartao(n, { rolar = true } = {}) {
   if (antes >= 0 && antes !== n) {
     aula.dataset.rumo = n > antes ? 'frente' : 'tras';
     aquecer();
-    som(antes === 0 && n === 1 ? 'mar' : 'pagina');
+    // Cada parte chega com o som dela; para trás, só a página virando
+    const chega = { basico: 'jornal', palavras: 'embaralha', funciona: 'abre', numeros: 'ficha', historia: 'tique', visoes: 'leque', mitos: 'amassa', voce: 'passos', teste: 'dado', fim: 'premio' };
+    som(antes === 0 && n === 1 ? 'mar' : (n > antes && chega[document.documentElement.dataset.slide]) || 'pagina');
   }
   if (n === total - 1) marcarLida(aula);
   if (rolar) window.scrollTo({ top: 0, behavior: config.menosMovimento() ? 'auto' : 'smooth' });

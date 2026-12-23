@@ -327,7 +327,7 @@ const TOQUES = {
       monte.classList.remove('passando');
     }, menosMovimento() ? 0 : 260);
   },
-  trocar(b) { som('carta'); trocar(b.closest('.cartao-aula'), Number(b.dataset.i)); },
+  trocar(b) { som(b.closest('.s-numeros') ? 'ficha' : 'pagina'); trocar(b.closest('.cartao-aula'), Number(b.dataset.i)); },
   rasgar(b) { const m = b.closest('.papel-mito'); if (m.classList.contains('rasgado')) return; m.classList.add('rasgado'); b.disabled = true; som('rasgo'); },
   colar(b) {
     const premio = b.closest('.cartao-aula').querySelector('.premio');
@@ -347,7 +347,7 @@ document.addEventListener('input', (e) => {
   const i = Number(e.target.value);
   trocar(slide, i);
   e.target.setAttribute('aria-valuetext', slide.querySelector(`.troca[data-r-i="${i}"] .ano-grande`)?.textContent || '');
-  som('carta');
+  som('tique');
 });
 // O brilho da figurinha acompanha o dedo
 document.addEventListener('pointermove', (e) => {
@@ -365,4 +365,5 @@ export function carimbar(quiz, acertou) {
   c.textContent = emIngles() ? (acertou ? 'Correct' : 'Not quite') : (acertou ? 'Certo' : 'Quase');
   (quiz.querySelector('.quiz-explicacao') || quiz).prepend(c);
   som(acertou ? 'carimbo' : 'amassa');
+  if (acertou) setTimeout(() => som('moeda'), 170);
 }

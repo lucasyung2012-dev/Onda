@@ -7,9 +7,9 @@
 - **Letra** (`fontes/archivo.woff2`): Archivo, © The Archivo Project Authors, licença SIL Open Font 1.1.
   https://openfontlicense.org
 - **Sons** (`sons/`), todos em domínio público (CC0):
-  - `pagina`, `carimbo`: RPG Sounds, de Kenney (kenney.nl)
-  - `carta`, `cola`: Casino Audio, de Kenney (kenney.nl)
-  - `rasgo` (n.º 0671), `amassa` (n.º 1220), `mar` (n.º 0266): BigSoundBank (bigsoundbank.com)
+  - `pagina`, `abre`, `carimbo`, `moeda`, `tique`, `passos`: RPG Sounds, de Kenney (kenney.nl)
+  - `carta`, `cola`, `ficha`, `leque`, `dado`, `premio`, `embaralha`: Casino Audio, de Kenney (kenney.nl)
+  - `rasgo` (0671), `amassa` (1220 e 1250), `jornal` (1251), `mar` (0266 e 0265): BigSoundBank (bigsoundbank.com)
 
 O texto da licença MIT vale para os desenhos e as bandeiras:
 
