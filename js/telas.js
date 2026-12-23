@@ -268,6 +268,9 @@ function blocoSelo(c, revisao) {
 const linhaAbre = (titulo, previa, corpo) => (corpo ? `
   <details class="linha-abre"><summary><span><strong>${titulo}</strong>${previa ? `<small>${esc(previa)}</small>` : ''}</span></summary><div class="linha-abre-corpo">${corpo}</div></details>` : '');
 
+/** O texto só repete o efeito ("não muda o seu dia")? Então aparece uma vez só. */
+const soOEfeito = (x) => /^(?:n[ãa]o muda o seu dia|it does not change your day)\.?$/i.test(String(x || '').trim());
+
 /** O efeito no seu dia, em palavras (o número fica em "Ver as notas"). */
 export function efeitoNoDia(nota, tipo = '') {
   const en = emIngles();
@@ -734,7 +737,7 @@ export function telaHoje(analise, dados, indicadoresHtml = '', semanaHtml = '') 
         <div>
           ${manchete({ area: 'geopolitica', href: '#analise', imagem: d.imagem, credito: d.credito, chapeu: deOutroDia ? `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}` : t('Destaque do dia'), rotulo: false, titulo: d.titulo, selo: seloMini(d.checagem), meta: contagemFontes(d.fontesUsadas) })}
           <section class="chega-curto"><h2>${t('Como chega em você')}</h2>
-            <p><strong>${esc(efeitoNoDia(d.notas?.voce, d.chegaEmVoce?.tipo))}.</strong> ${esc(d.chegaEmVoce?.texto || '')}</p>
+            <p><strong>${esc(efeitoNoDia(d.notas?.voce, d.chegaEmVoce?.tipo))}.</strong> ${esc(soOEfeito(d.chegaEmVoce?.texto) ? '' : d.chegaEmVoce?.texto || '')}</p>
             <a class="botao principal largo" href="#analise">${t('Ler a análise completa')}</a></section>
           ${indic}
         </div>
@@ -826,7 +829,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         <div class="nota-linha ${k === 'voce' ? 'voce' : ''}"><span class="valor">${esc(d.notas[k]?.nota ?? '–')}</span><div><strong>${rotulo}</strong><p>${esc(d.notas[k]?.porque || '')}</p></div></div>`).join('')}
     </div>` : '';
   const voce = chega.texto ? `
-    ${efeito ? `<p class="efeito">${esc(efeito)}</p>` : ''}${efeito && /^n[ãa]o muda o seu dia\.?$/i.test(chega.texto.trim()) ? '' : texto(chega.texto)}
+    ${efeito ? `<p class="efeito">${esc(efeito)}</p>` : ''}${efeito && soOEfeito(chega.texto) ? '' : texto(chega.texto)}
     ${linhaAbre(en ? 'See the path to you' : 'Ver o caminho até você', '', caminho)}
     ${linhaAbre(en ? 'See the scores' : 'Ver as notas', en ? 'importance, world and you, from 0 to 10' : 'importância, no mundo e em você, de 0 a 10', notas)}` : '';
 
