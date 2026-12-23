@@ -14,6 +14,8 @@
 // tinha apagado "a Rússia não atacou, segundo Moscou" como se fosse repetição).
 // =============================================================
 
+import { travar } from './travas.mjs';
+
 const LIMITES = { oQueAconteceu: 200, contexto: 95, porQueImporta: 85 }; // em palavras
 const VAZIO = '(?:levanta (?:quest|d[uú]vid|preocupa)|evidencia a (?:escalada|import)|refor[cç]a (?:o peso|a import[aâ]ncia|a relev[aâ]ncia)|(?:[eé] )?um marco (?:importante|hist[oó]rico)|no cen[aá]rio internacional)';
 // Só é vazio se não vier nada concreto depois ("dúvidas sobre a autoria do ataque" fica)
@@ -112,7 +114,7 @@ const emIngles = (f) => (f.match(INGLES) || []).length >= 3;
 
 /** Arruma o destaque no lugar e devolve a lista do que mudou (vai para o registro do robô). */
 export function cuidarTexto(d, materias = []) {
-  const feitos = [];
+  const feitos = travar(d, materias);
   const leis = projetoNaoELei(d, materias);
   if (leis) feitos.push(`"lei" → "projeto de lei" (${leis}x: nenhuma matéria fala em sanção)`);
   const andar = (o) => { // tira as marcas de fonte de todos os textos (menos títulos e links das matérias)

@@ -14,9 +14,10 @@
 // =============================================================
 
 import { perguntarIA } from './ia.mjs';
+import { alertas } from './travas.mjs';
 import { itensParaConfirmar, PEDIDO_CONFIRMAR, conferirComplemento } from './complemento.mjs';
 
-const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado', 'outro_fato', 'rotulo_errado'];
+const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado', 'outro_fato', 'rotulo_errado', 'outra_lingua'];
 
 const NOME_ROTULO = { fato: 'fato', declaracao: 'declaração', alegacao: 'alegação', nao_confirmado: 'não confirmado', analise: 'análise' };
 const ROTULOS = Object.keys(NOME_ROTULO);
@@ -220,6 +221,8 @@ async function comLados(alvo, revisao) {
 
 async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true, materias = null }) {
   const texto = partes.map(([onde, valor]) => `[${onde}] ${valor}`).join('\n');
+  const avisos = materias ? alertas(alvo, materias) : [];
+  if (avisos.length) extra = `- O robô achou estes pontos; confira CADA UM e corrija em todas as partes em que aparecer:\n${avisos.map((a) => `  * ${a}`).join('\n')}\n${extra}`;
   const { resposta } = await perguntarIA({
     sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',
     usuario: PEDIDO(fontes, texto, suspeitos, extra) + (materias ? PEDIDO_CONFIRMAR(itensParaConfirmar(alvo)) : ''),
