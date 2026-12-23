@@ -14,6 +14,7 @@
 // =============================================================
 
 import { perguntarIA } from './ia.mjs';
+import { partesDoComplemento, LISTAS_DO_COMPLEMENTO } from './complemento.mjs';
 
 const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado'];
 
@@ -63,7 +64,7 @@ function aplicar(obj, problemas, listas) {
       const novo = depois ? (antes && atual.includes(sem(antes)) ? atual.replace(sem(antes), sem(depois)) : sem(depois)) : '';
       if (p.tipo === 'implausivel' && campo === 'afirmacoes') {
         item.tipo = 'nao_confirmado'; // tem fonte mas parece estranho: fica, marcado
-      } else if (!novo && ['deixaDeFora', 'destaca'].includes(subcampo)) {
+      } else if (!novo && ['deixaDeFora', 'destaca', 'entao'].includes(subcampo)) {
         item[subcampo] = ''; // campo opcional: pode ficar vazio
       } else if (!novo && subcampo) {
         continue; // tirar um campo só deixaria o item pela metade: não mexe
@@ -221,7 +222,7 @@ export function trechoPara(resumo, texto, { comeco = 350, extra = 500 } = {}) {
 }
 
 export async function revisarDestaque(analise, usadas) {
-  const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto)].join(' ');
+  const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto), ...partesDoComplemento(analise).map(([, v]) => v)].join(' ');
   const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
   const partes = [
     ['titulo', analise.titulo],
@@ -234,12 +235,13 @@ export async function revisarDestaque(analise, usadas) {
     ...analise.afirmacoes.map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(analise.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
     ['contexto', analise.contexto],
+    ...partesDoComplemento(analise),
     ...partesDosLados(analise.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const todoTexto = partes.map(([, v]) => v).join(' ');
   const suspeitos = numerosSuspeitos(todoTexto, fontes);
   // As listas guardam o texto em campos diferentes
-  const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse', lados: 'comoConta' };
+  const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse', lados: 'comoConta', ...LISTAS_DO_COMPLEMENTO };
   return comLados(analise, () => revisar({ fontes, partes, suspeitos, alvo: analise, listas }));
 }
 
@@ -278,6 +280,7 @@ export async function revisarCaderno(edicao, materias) {
     ...(edicao.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
     ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
+    ...partesDoComplemento(edicao),
     ...partesDosLados(edicao.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
@@ -286,7 +289,7 @@ export async function revisarCaderno(edicao, materias) {
   //  - "sem fonte" só tira trecho que traz número que não está nas matérias;
   //  - "segundo X" só quando UM veículo conta o fato.
   const r = await comLados(edicao, () => revisar({
-    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta' },
+    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta', ...LISTAS_DO_COMPLEMENTO },
     manter: (p) => p.tipo !== 'sem_fonte' || numerosSuspeitos(p.trecho, fontes).length > 0,
     extra: `- As FONTES acima são o COMEÇO ou o resumo das matérias: o texto completo diz mais. Não marque "sem_fonte" só porque um detalhe não aparece no resumo.
 - Este fato foi contado por ${veiculos.length} veículo(s): ${veiculos.join(', ')}. ${veiculos.length > 1 ? 'Como mais de um veículo conta, NÃO exija "segundo X" para o fato principal.' : 'Só um veículo conta: o fato principal precisa de "segundo X".'}

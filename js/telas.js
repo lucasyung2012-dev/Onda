@@ -883,13 +883,39 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const fr = d.fatosRapidos || {};
   const nomesDas = (l) => [...new Set((l || []).map((i) => fontes[i]?.fonte).filter(Boolean))].join(', ');
 
+  // Palavras que abrem: cada termo vira um botão na primeira vez em que aparece no texto
+  const semTexto = [];
+  const termosDe = {};
+  for (const x of d.termos || []) {
+    const campo = ['oQueAconteceu', 'contexto', 'porQueImporta'].find((c) => String(d[c] || '').toLowerCase().includes(String(x.termo).toLowerCase()));
+    if (campo) (termosDe[campo] ||= []).push(x); else semTexto.push(x);
+  }
+  const comTermos = (html, campo) => {
+    let saida = html;
+    for (const x of termosDe[campo] || []) {
+      const achar = new RegExp(`(^|[^\\p{L}\\p{N}])(${esc(x.termo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![\\p{L}\\p{N}])`, 'iu');
+      let feito = false; let dentro = 0; let nota = `<span class="termo-nota" data-nota="${(d.termos || []).indexOf(x)}" hidden><strong>${esc(x.termo)}:</strong> ${esc(x.explica)}</span>`;
+      // Só mexe no texto, nunca dentro de uma marca nem de outro termo já aberto
+      saida = saida.split(/(<[^>]+>)/).map((pedaco) => {
+        // A explicação abre no fim do parágrafo, para não cortar a frase no meio
+        if (feito && nota && pedaco === '</p>') { const fim = nota + pedaco; nota = ''; return fim; }
+        if (pedaco[0] === '<') { if (/^<(button|span)\b/.test(pedaco)) dentro++; else if (/^<\/(button|span)>/.test(pedaco)) dentro--; return pedaco; }
+        if (feito || dentro || !achar.test(pedaco)) return pedaco;
+        feito = true;
+        return pedaco.replace(achar, (_, antes, palavra) => `${antes}<button type="button" class="termo" data-termo="${(d.termos || []).indexOf(x)}" aria-expanded="false">${palavra}</button>`);
+      }).join('');
+      if (!feito) semTexto.push(x);
+    }
+    return saida;
+  };
+
   const texto = (x) => emBlocos(x).map((p) => `<p>${comNumeros(esc(p))}</p>`).join('');
   // A primeira frase vai na frente, maior: quem só bate o olho já entende a parte
-  const comLide = (x) => {
+  const comLide = (x, campo) => {
     const [primeiro = '', ...resto] = emBlocos(x);
     const m = primeiro.match(/^(.{30,}?(?:[a-zà-ú0-9)”"]{2}|[A-Z]{2})[.!?]["”]?)\s+(?=["“]?[A-ZÀ-Ú])([\s\S]+)$/);
     const blocos = m ? [m[1], m[2], ...resto] : [primeiro, ...resto];
-    return blocos.filter(Boolean).map((p, i) => `<p${i ? '' : ' class="lide"'}>${comNumeros(esc(p))}</p>`).join('');
+    return comTermos(blocos.filter(Boolean).map((p, i) => `<p${i ? '' : ' class="lide"'}>${comNumeros(esc(p))}</p>`).join(''), campo);
   };
   const parte = (titulo, corpo, cor, classe = '') => (corpo ? `<section class="parte ${classe}" style="--cor:${cor}"><h2>${titulo}</h2>${corpo}</section>` : '');
 
@@ -905,7 +931,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
     ${rapidos.map(([rotulo, valor]) => linha30(rotulo, valor, 'var(--texto-2)')).join('')}</dl></section>`;
 
   // Por que importa, com o que ainda não se sabe
-  const porque = d.porQueImporta ? `<div class="texto-lido">${comLide(d.porQueImporta)}</div>` : '';
+  const porque = d.porQueImporta ? `<div class="texto-lido">${comLide(d.porQueImporta, 'porQueImporta')}</div>` : '';
   const naoSabemos = d.oQueNaoSabemos ? `<div class="nao-sabemos"><p><strong>${t('O que ainda não sabemos')}</strong>${esc(semMarcas(d.oQueNaoSabemos))}</p></div>` : '';
 
   // Como chega em você: a frase de efeito, o texto e, com um toque, o caminho e as notas
@@ -961,7 +987,10 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const falasHtml = fileira(falas.map((q) => `
       <figure class="balao"><blockquote>${q.literal ? `“${esc(q.disse)}”` : esc(q.disse)}</blockquote>
         <figcaption><span class="balao-rosto" aria-hidden="true">${esc(iniciais(q.quem))}</span><span><strong>${esc(q.quem)}</strong>${q.cargo ? `<small>${esc(q.cargo)}</small>` : ''}<small>${q.literal ? '' : `${en ? 'Summary' : 'Resumo'} · `}${esc(nomesDas(q.fontes))}</small></span></figcaption></figure>`), en ? 'Who said what' : 'Quem disse o quê', 'falas');
-  const acompanharHtml = d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  // Cada sinal: "se isto acontecer" e, embaixo, o que quer dizer (com a seta da tensão na geopolítica)
+  const SETA_SINAL = { sobe: ['▲', en ? 'Tension up' : 'Tensão sobe'], desce: ['▼', en ? 'Tension down' : 'Tensão desce'] };
+  const acompanharHtml = d.sinais?.length ? `<ul class="de-olho com-sinal">${d.sinais.map((x) => `<li class="${esc(x.direcao || '')}"><strong>${esc(x.se)}</strong>${x.entao ? `<span>${esc(x.entao)}</span>` : ''}${SETA_SINAL[x.direcao] ? `<em><i aria-hidden="true">${SETA_SINAL[x.direcao][0]}</i> ${SETA_SINAL[x.direcao][1]}</em>` : ''}</li>`).join('')}</ul>`
+    : d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const grupos = [['fato', conta(['fato']), en ? 'Facts' : 'Fatos'], ['versao', conta(['alegacao', 'declaracao']), en ? 'Claims' : 'Versões'], ['falta', conta(['nao_confirmado']), en ? 'Unconfirmed' : 'Não confirmado'], ['analise', conta(['analise']), en ? 'Analysis' : 'Análise']].filter((g) => g[1]);
   const barraFatos = grupos.length ? `<div class="barra-fatos" aria-hidden="true">${grupos.map(([c, n]) => `<i class="${c}" style="flex:${n}"></i>`).join('')}</div><p class="barra-legenda">${grupos.map(([c, n, nome]) => `<span class="${c}">${nome} <b>${n}</b></span>`).join('')}</p>` : '';
   const fatosHtml = linhaAbre(en ? 'Facts and claims' : 'Fatos e versões', previaFatos, !afirmacoes.length ? '' : barraFatos + afirmacoes.map((a) => `
@@ -981,17 +1010,28 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   // Quatro folhas, cada uma com o seu formato: notícia, pergunta e resposta, debate e radar
   const semLados = !lados;
   const mapaHtml = d.holograma?.escalas?.length ? holograma(d.holograma) : '';
+  // A seta do radar: comparada com as notícias dos dias anteriores, que ficam à vista
+  const RUMO = { piorou: ['▲', en ? 'It got worse' : 'Piorou'], igual: ['▬', en ? 'About the same' : 'Está igual'], melhorou: ['▼', en ? 'It got better' : 'Melhorou'] };
+  const comparadas = (d.seta?.antes || []).map((i) => fontes[i]).filter(Boolean);
+  const setaHtml = RUMO[d.seta?.direcao] && comparadas.length ? `<section class="rumo ${esc(d.seta.direcao)}">
+      <span class="rumo-seta" aria-hidden="true">${RUMO[d.seta.direcao][0]}</span>
+      <div><h2>${RUMO[d.seta.direcao][1]}</h2><p>${esc(d.seta.porque)}</p>
+      <details><summary>${en ? 'Compared with' : 'Comparado com'} ${plural(comparadas.length, en ? 'earlier story' : 'notícia de antes', en ? 'earlier stories' : 'notícias de antes')}</summary>${comparadas.map((f) => `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}<small>${esc(f.fonte)}, ${dataCurta(String(f.publicadoEm).slice(0, 10))}</small></a>`).join('')}</details></div></section>` : '';
+  const datasHtml = d.linhaDoTempo?.length ? `<ol class="quadro-datas">${d.linhaDoTempo.map((x) => `<li><strong>${esc(x.quando)}</strong><span>${esc(x.oQue)}</span></li>`).join('')}</ol>` : '';
+  const perguntasHtml = (d.perguntas || []).map((x) => parte(esc(x.pergunta), `<div class="texto-lido">${comLide(x.resposta, '')}</div>`, 'var(--caderno)', 'do-tema')).join('');
   const obsData = d.dataDoFatoObs ? `<p class="subtitulo">${esc(d.dataDoFatoObs)}</p>` : '';
   const folhas = [
     { nome: en ? 'The facts' : 'O fato', tipo: 'noticia', cor: '#1C6FA8', corpo: [
-      parte(t('O que aconteceu'), d.oQueAconteceu ? `<div class="texto-lido abre">${comLide(d.oQueAconteceu)}</div>${numerosHtml}` : '', COR_PARTE.fato),
+      parte(t('O que aconteceu'), d.oQueAconteceu ? `<div class="texto-lido abre">${comLide(d.oQueAconteceu, 'oQueAconteceu')}</div>${numerosHtml}` : '', COR_PARTE.fato),
       semLados ? parte(en ? 'Who said what' : 'Quem disse o quê', falasHtml, COR_PARTE.fala) : '',
       obsData || verHtml ? `<div class="parte">${obsData}${verHtml}</div>` : '',
       dc ? mapaHtml : ''] },
     { nome: en ? 'The why' : 'O porquê', tipo: 'explica', cor: '#A34A00', corpo: [
-      parte(en ? 'What came before?' : 'O que veio antes?', d.contexto ? `<div class="texto-lido">${comLide(d.contexto)}</div>` : '', COR_PARTE.contexto),
+      parte(en ? 'What came before?' : 'O que veio antes?', d.contexto ? `<div class="texto-lido">${comLide(d.contexto, 'contexto')}</div>${datasHtml}` : datasHtml, COR_PARTE.contexto),
+      perguntasHtml,
       parte(en ? 'Why does it matter?' : 'Por que importa?', porque, COR_PARTE.importa),
       naoSabemos,
+      'TERMOS',
       dc ? parte(en ? 'What comes next?' : 'O que vem agora?', acompanharHtml, COR_PARTE.olho, 'vem-agora') : '',
       semLados && fatosHtml ? `<div class="parte">${fatosHtml}</div>` : ''] },
     { nome: en ? 'The sides' : 'Os lados', tipo: 'debate', cor: '#6A4BB0', corpo: semLados ? [] : [
@@ -1000,11 +1040,12 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       fatosHtml ? `<div class="parte">${fatosHtml}</div>` : ''] },
     dc ? { nome: en ? 'You' : 'Você', tipo: 'pratica', cor: `color-mix(in srgb, ${caixaDe(dc.area)[3]} 64%, #0B1A26)`, corpo: [parte(t('Como chega em você'), voce, COR_PARTE.voce, 'para-voce'), notas ? parte(en ? 'How big is it?' : 'O tamanho disso', notas, COR_PARTE.voce) : ''] }
       : { nome: 'Radar', tipo: 'radar', cor: '#0A5F6B', corpo: [
-        mapaHtml,
+        mapaHtml, setaHtml,
         notas ? parte(en ? 'The size of it' : 'O tamanho disso', notas, 'var(--luz)') : '',
         parte(t('Como chega em você'), voce, 'var(--ambar)', 'para-voce'),
         parte(en ? 'Signals to follow' : 'Sinais para acompanhar', acompanharHtml, 'var(--luz)', 'sinais')] },
-  ].map((f) => ({ ...f, corpo: f.corpo.join('') })).filter((f) => f.corpo);
+  ].map((f) => ({ ...f, corpo: f.corpo.map((x) => (x !== 'TERMOS' ? x : semTexto.length
+    ? parte(en ? 'Words to know' : 'Palavras para entender', `<dl class="palavras">${semTexto.map((x) => `<div><dt>${esc(x.termo)}</dt><dd>${esc(x.explica)}</dd></div>`).join('')}</dl>`, COR_PARTE.contexto) : '')).join('') })).filter((f) => f.corpo);
 
   const mais = `${opcoes.botao || ''}${botaoPerguntar(tipo)}${dc ? `<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))}</a>` : ''}`;
   return `
@@ -2899,6 +2940,7 @@ export function textoParaOuvir(tipo, obj) {
     add('', d.titulo);
     add(en ? 'In thirty seconds' : 'Em trinta segundos', [r.oQue, r.porQue].filter(Boolean).join('. '));
     add(en ? 'What happened' : 'O que aconteceu', d.oQueAconteceu);
+    if (d.seta) add({ piorou: en ? 'It got worse' : 'Piorou', igual: en ? 'About the same' : 'Está igual', melhorou: en ? 'It got better' : 'Melhorou' }[d.seta.direcao] || '', d.seta.porque);
     add(en ? 'Why it matters' : 'Por que é o destaque do dia', d.porQueImporta);
     add(en ? 'How it reaches you' : 'Como chega em você', r.voce || d.chegaEmVoce?.texto);
     const lados = d.comoCadaLadoVe?.lados || [];
@@ -2923,6 +2965,7 @@ export function textoParaOuvir(tipo, obj) {
     add('', obj.emUmaFrase);
     add('', obj.oQueAconteceu);
     add(en ? 'The context' : 'O contexto', obj.contexto);
+    for (const p of obj.perguntas || []) add('', `${p.pergunta} ${p.resposta}`);
     add(en ? 'Why it matters' : 'Por que importa', obj.porQueImporta);
     if (obj.comoCadaLadoVe?.lados?.length) add(en ? 'How each side sees it' : 'Como cada lado vê', obj.comoCadaLadoVe.lados.map((l) => `${l.lado}: ${l.comoConta}`).join('. '));
     add(en ? 'How it reaches you' : 'Como chega em você', obj.chegaEmVoce?.texto);

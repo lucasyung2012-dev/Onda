@@ -160,3 +160,32 @@
   .pag-radar .holograma { margin-left: 0; margin-right: 0; }
   .do-caderno .capa-leitura-foto { width: min(620px, 80%); }
 }
+
+/* ---------- Partes do complemento: palavras que abrem, datas, seta e sinais ---------- */
+.pagina-destaque .termo { display: inline; min-height: 0; padding: 0; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; line-height: inherit; letter-spacing: inherit; text-align: inherit; cursor: pointer; position: relative; text-decoration: underline dotted 2px; text-underline-offset: 4px; }
+.termo::after { content: ''; position: absolute; inset: -9px -4px; }
+.pagina-destaque .termo[aria-expanded="true"] { text-decoration-style: solid; background: #FFE08A; color: #15222E; }
+.termo-nota { display: block; margin: 8px 0 10px; padding: 10px 14px; background: #FFE9A8; color: #15222E; font: 400 16px/1.42 var(--imprensa); box-shadow: 0 2px 3px rgba(10, 20, 30, 0.2); rotate: -0.4deg; }
+.termo-nota[hidden] { display: none; }
+.pag-explica .termo-nota { background: #fff; }
+
+.quadro-datas { list-style: none; margin: 22px 0 0; padding: 0; }
+.quadro-datas li { display: grid; grid-template-columns: 82px 1fr; gap: 14px; }
+.quadro-datas strong { padding: 0 0 16px; font: 800 19px/1.15 var(--cartaz); font-stretch: 78%; color: #8A3D00;  }
+.quadro-datas span { position: relative; padding: 0 0 18px 20px; border-left: 3px solid #A34A00; font: 400 17.5px/1.36 var(--imprensa); color: #15222E; }
+.quadro-datas span::before { content: ''; position: absolute; left: -9px; top: 3px; width: 9px; height: 9px; border: 3px solid #A34A00; border-radius: 50%; background: #FFF0C9; }
+.quadro-datas li:last-child span { border-color: transparent; }
+.palavras { margin: 0; } .palavras div { padding: 8px 0; } .palavras dt { font: 780 18px/1.2 var(--cartaz); font-stretch: 84%; } .palavras dd { margin: 2px 0 0; font: 400 17px/1.4 var(--imprensa); }
+
+.com-sinal strong, .com-sinal span, .com-sinal em { display: block; }
+.com-sinal strong { font-weight: 650; } .com-sinal span { margin-top: 3px; opacity: 0.88; }
+.com-sinal em { margin-top: 5px; font: 700 14px/1.2 var(--cartaz); font-stretch: 100%; }
+.pag-radar .com-sinal .sobe em { color: #FF9C82; } .pag-radar .com-sinal .desce em { color: #7FE7B0; }
+
+.rumo { --tom: #FFC56B; display: grid; grid-template-columns: 74px 1fr; gap: 16px; align-items: start; margin: 26px 0 8px; padding: 18px 0 6px; border-top: 1px solid rgba(111, 243, 228, 0.3); }
+.rumo.piorou { --tom: #FF9C82; } .rumo.melhorou { --tom: #7FE7B0; }
+.rumo-seta { font-size: 62px; line-height: 0.95; text-align: center; color: var(--tom); text-shadow: 0 0 20px var(--tom); }
+.pagina-destaque .rumo h2 { margin: 0 0 4px; font: 820 30px/1 var(--cartaz); font-stretch: 80%; color: var(--tom); }
+.rumo p { margin: 0; font: 400 18px/1.36 var(--imprensa); color: #EAF6F6; }
+.rumo summary { min-height: 44px; display: flex; align-items: center; color: #A9D6D6; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.rumo a { display: block; padding: 8px 0; color: #EAF6F6; font: 400 16px/1.35 var(--imprensa); } .rumo a small { display: block; margin-top: 2px; font: 400 13px/1.3 Inter, sans-serif; color: #A9D6D6; }

@@ -30,6 +30,7 @@ import { revisarDestaque, numerosSuspeitos } from './revisor.mjs';
 import { lerMaterias } from './abrir.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
+import { complementar, fecharComplemento } from './complemento.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
@@ -309,6 +310,19 @@ async function principal() {
   console.log('3/4 Analisando o destaque…');
   const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || []);
 
+  // Complemento (opcional): seta do radar, sinais, termos, datas e frases repetidas
+  let anteriores = [];
+  try {
+    const limite = Date.now() - 24 * 3600e3;
+    if ((escolha.palavras || []).length >= 2) {
+      anteriores = (await buscarOutrasLinhas(escolha.palavras, { jaUsadas: [...destaque.materias, ...usadas].map((m) => m.link), dias: 7, maximo: 20, minimo: 2 }).catch(() => []))
+        .filter((m) => Date.parse(m.publicadoEm) < limite).slice(0, 4).map((m) => ({ ...m, antes: true }));
+    }
+    await esperar(65000);
+    const entrou = await complementar(analise, { materias: usadas, anteriores, hoje: hojeData, sistema: REGRAS });
+    console.log(`  Complemento (${anteriores.length} matérias de antes): ${entrou.join(', ') || 'nada passou nas travas'}`);
+  } catch (erro) { console.log(`  Complemento ficou de fora: ${erro.message}`); }
+
   // Etapa 3 (opcional): se falhar, o destaque sai do mesmo jeito, sem os lados.
   let lados = null;
   let outras = [];
@@ -330,7 +344,7 @@ async function principal() {
   try {
     await esperar(65000);
     console.log('  Revisando o texto…');
-    revisao = await revisarDestaque(analise, [...usadas, ...outras]); // as matérias com resumo
+    revisao = await revisarDestaque(analise, [...usadas, ...anteriores, ...outras]); // as matérias com resumo
     console.log(`  Revisão: ${revisao.conferidas} conferidas, ${revisao.corrigidas} corrigidas`);
   } catch (erro) {
     console.log(`  Revisão ficou de fora: ${erro.message}`);
@@ -338,6 +352,12 @@ async function principal() {
   }
 
   for (const x of cuidarTexto(analise, usadas)) console.log(`  Texto: ${x}`);
+
+  fecharComplemento(analise);
+  // As matérias de outros dias só entram na lista de fontes se alguma parte as cita
+  if ([...(analise.seta?.antes || []), ...(analise.linhaDoTempo || []), ...(analise.termos || [])].some((x) => (Number.isInteger(x) ? [x] : x.fontes).some((i) => i >= usadas.length))) {
+    fontesUsadas.push(...anteriores.map((m) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, antes: true })));
+  }
 
   // O selo final: a origem que a IA achou entra na conta, e o título de relato diz quem contou
   checagem = refinarNivel(checagem, destaque.materias, analise.origem);

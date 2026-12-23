@@ -21,7 +21,7 @@ const FIM_VAZIO = new RegExp(`,\\s+(?:o que|e isso|algo que|fato que|e)?\\s*${VA
 const COMECO_VAZIO = /^(?:vale|[eé] importante) (?:lembrar|ressaltar|destacar|notar) que\s+/i;
 const SO_VAZIO = new RegExp(`\\b${VAZIO}`, 'i');
 // Palavras que mudam o sentido: a frase que tem uma delas não sai por repetição nem por tamanho
-const PROTEGE = /\b(?:n[aã]o|nunca|jamais|nem|sem|s[oó]|somente|apenas|se|caso|exceto|mas|por[eé]m|segundo|de acordo|desment\w*|neg(?:a|ou|am|aram|ando)|rejeit\w*|refut\w*|descart\w*|recus\w*|contest\w*|alega\w*|suposto|suposta|teria|teriam)\b/i;
+export const PROTEGE = /\b(?:n[aã]o|nunca|jamais|nem|sem|s[oó]|somente|apenas|se|caso|exceto|mas|por[eé]m|segundo|de acordo|desment\w*|neg(?:a|ou|am|aram|ando)|rejeit\w*|refut\w*|descart\w*|recus\w*|contest\w*|alega\w*|suposto|suposta|teria|teriam)\b/i;
 // Depois do limite de tamanho, só entra quem nega ou avisa que não há confirmação
 const DESMENTE = /\b(?:desment\w*|neg(?:a|ou|am|aram|ando)|rejeit\w*|refut\w*|contest\w*|n[aã]o (?:foi|foram|h[aá]|est[aá]|se sabe|confirm\w*)[^.]*)\b/i;
 const INGLES = /\b(?:the|and|with|from|that|which|have|has|were|was|their|this|would|after|said|says)\b/gi;
@@ -35,7 +35,7 @@ export const semMarcas = (s) => String(s || '')
   .replace(/[ \t]{2,}/g, ' ').trim();
 
 // Não corta em "3.500", "Dr. Fulano" nem "U.S. Navy"
-const frasesDe = (p) => (p.match(/[\s\S]*?(?:(?<!\b(?:Dr|Dra|Sr|Sra|St|[Gg]en|[Pp]rof|[A-Z]))[.!?]["”’)]?(?=\s+["“]?[A-ZÀ-Ú0-9])|$)/g) || [p]).map((f) => f.trim()).filter(Boolean);
+export const frasesDe = (p) => (p.match(/[\s\S]*?(?:(?<!\b(?:Dr|Dra|Sr|Sra|St|[Gg]en|[Pp]rof|[A-Z]))[.!?]["”’)]?(?=\s+["“]?[A-ZÀ-Ú0-9])|$)/g) || [p]).map((f) => f.trim()).filter(Boolean);
 const contar = (s) => String(s).split(/\s+/).filter(Boolean).length;
 const fortes = (s) => new Set(String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z]{4,}/g)?.filter((p) => !VAZIAS.has(p)) || []);
 const numeros = (s) => String(s).match(/\d+(?:[.,]\d+)*/g) || [];

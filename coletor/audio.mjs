@@ -64,7 +64,7 @@ function materialDestaque(a) {
   return [
     `Título: ${d.titulo}`, `Em uma frase: ${d.emUmaFrase}`,
     r.oQue && `O quê: ${r.oQue}`, r.porQue && `Por quê: ${r.porQue}`, r.voce && `Para você: ${r.voce}`,
-    `O que aconteceu: ${d.oQueAconteceu}`, `Por que importa: ${d.porQueImporta}`,
+    `O que aconteceu: ${d.oQueAconteceu}`, d.seta && `Desde os últimos dias, a tensão ${d.seta.direcao === 'igual' ? 'está igual' : d.seta.direcao}: ${d.seta.porque}`, `Por que importa: ${d.porQueImporta}`,
     lados && `Como cada lado conta:\n${lados}`,
     d.oQueNaoSabemos && `O que ainda não sabemos: ${d.oQueNaoSabemos}`,
     d.oQueAcompanhar?.length && `O que acompanhar: ${d.oQueAcompanhar.join('; ')}`,
@@ -93,6 +93,7 @@ function materialCaderno(c) {
     `O que aconteceu: ${c.oQueAconteceu}`, c.porQueImporta && `Por que importa: ${c.porQueImporta}`,
     c.pontos?.length && `Pontos: ${c.pontos.join(' | ')}`, c.chegaEmVoce?.texto && `Para você: ${c.chegaEmVoce.texto}`,
     c.contexto && `Contexto: ${c.contexto}`,
+    c.perguntas?.length && c.perguntas.map((p) => `${p.pergunta} ${p.resposta}`).join(' | '),
     c.comoCadaLadoVe?.lados?.length && `Como cada lado conta: ${c.comoCadaLadoVe.lados.map((l) => `${l.lado}: ${l.comoConta}`).join(' | ')}`,
     c.oQueAcompanhar?.length && `O que acompanhar: ${c.oQueAcompanhar.join('; ')}`,
   ].filter(Boolean).join('\n');

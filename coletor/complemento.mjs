@@ -1,0 +1,169 @@
+// =============================================================
+// complemento.mjs — As partes que deixam o destaque mais direto.
+//
+// Depois que a análise está escrita, UM pedido pequeno à IA traz:
+//   - seta:         a história piorou, melhorou ou está igual (só geopolítica,
+//                   e só quando há notícia de dias anteriores para comparar);
+//   - sinais:       "se X acontecer, quer dizer Y", no lugar de "reações da China";
+//   - termos:       palavras difíceis do texto, explicadas em uma linha;
+//   - linhaDoTempo: 3 a 5 datas que estão nas matérias;
+//   - perguntas:    as perguntas próprias de cada caderno;
+//   - trocas:       frases novas no lugar das que repetem outra parte.
+// É um pedido separado de propósito: se falhar, a edição sai como antes.
+// Tudo passa por travas no código: sem matéria que sustente, ou com número
+// que não está nas matérias, a parte não entra. Depois, o revisor confere.
+// =============================================================
+
+import { perguntarIA } from './ia.mjs';
+import { parecidas, frasesDe, semMarcas, PROTEGE } from './cuidar.mjs';
+import { numerosSuspeitos, trechoPara } from './revisor.mjs';
+
+/** As perguntas de cada caderno (o texto é nosso; a IA só responde). */
+export const PERGUNTAS = {
+  brasil: ['O que muda na prática?', 'Quem decide o próximo passo?'],
+  economia: ['Quem ganha e quem perde?', 'Mexe no preço das coisas?'],
+  esporte: ['O que muda na disputa?', 'Quem foi decisivo?'],
+  ciencia: ['Como funciona?', 'Quão certo é isso?'],
+  tecnologia: ['Como funciona?', 'Quem já pode usar?'],
+  saude: ['Quem é afetado?', 'O que os especialistas recomendam?'],
+  educacao: ['Quem é afetado?', 'Quais são os prazos?'],
+  musica: ['Quem está por trás?', 'Onde dá para ouvir ou ver?'],
+  cultura: ['Por que isso é especial?', 'Onde dá para ver?'],
+  games: ['O que tem de novo?', 'Quem já pode jogar ou usar?'],
+  cinema: ['Sobre o que é?', 'Onde e quando dá para ver?'],
+};
+const DIRECOES = ['piorou', 'igual', 'melhorou'];
+const PARTES = ['oQueAconteceu', 'contexto', 'porQueImporta'];
+const contar = (s) => String(s).split(/\s+/).filter(Boolean).length;
+const texto = (v, max) => { const t = typeof v === 'string' ? semMarcas(v) : ''; return contar(t) <= max ? t : ''; };
+const simples = (s) => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const lista = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
+
+/** Frases do contexto e do "por que importa" que só dizem de novo o que outra parte já disse. */
+export function repetidas(d) {
+  const ditas = [];
+  const achadas = [];
+  for (const onde of PARTES) {
+    const daqui = String(d[onde] || '').split(/\n+/).flatMap(frasesDe);
+    if (onde !== 'oQueAconteceu') for (const frase of daqui) if (!PROTEGE.test(frase) && ditas.some((x) => parecidas(x, frase))) achadas.push({ onde, frase });
+    ditas.push(...daqui);
+  }
+  return achadas.slice(0, 3);
+}
+
+/**
+ * Muda `d` no lugar. `materias` = as que a análise leu; `anteriores` = de outros
+ * dias (numeradas depois das outras). Devolve o que entrou, para o registro.
+ */
+export async function complementar(d, { materias, anteriores = [], area = '', hoje, sistema, modeloGroq = '' }) {
+  const todas = [...materias, ...anteriores];
+  const ehAntes = (i) => i >= materias.length || Boolean(todas[i]?.antes);
+  const comSeta = !area && anteriores.length > 0;
+  const perguntas = PERGUNTAS[area] || [];
+  const iguais = repetidas(d);
+  const acompanhar = (d.oQueAcompanhar || []).filter((x) => typeof x === 'string');
+  const nosso = PARTES.map((c) => d[c]).filter(Boolean).join('\n\n');
+  const fontesTexto = todas.map((m) => `${m.publicadoEm || ''} ${m.titulo} ${m.resumo || ''}`).join(' ');
+
+  const usuario = `Hoje é ${hoje}. O texto abaixo já está pronto. Complete-o usando apenas as matérias.
+
+MATÉRIAS:
+${todas.map((m, i) => `[${i}] ${m.fonteNome}${ehAntes(i) ? ' — DE DIAS ANTERIORES' : ''} — ${String(m.publicadoEm || '').slice(0, 10)}\n${m.titulo}. ${trechoPara(m.resumo, nosso, { comeco: 300, extra: 300 })}`).join('\n')}
+
+TEXTO PRONTO:
+${nosso}
+
+Responda em JSON:
+{${comSeta ? `
+ "seta": {"direcao": "<piorou, igual ou melhorou: a tensão, comparando as matérias de hoje com as DE DIAS ANTERIORES>", "porque": "<1 frase de até 22 palavras: o que mudou desde então>", "antes": [<índices das matérias anteriores comparadas>], "fontes": [<índices das de hoje>]},` : ''}
+ "sinais": [{"item": <número do item da lista "O que acompanhar">, "se": "<o mesmo item, concreto: quem pode fazer o quê, até 14 palavras, começando com 'Se'>", "entao": "<o que isso indicaria, até 16 palavras, sempre com 'pode' ou 'indicaria'>"${area ? '' : ', "direcao": "<sobe, desce ou neutro: o que aconteceria com a tensão>"'}}],
+ "termos": [{"termo": "<palavra, sigla ou nome difícil, copiado EXATAMENTE como está no TEXTO PRONTO>", "explica": "<o que é, em até 18 palavras simples>", "fontes": [<índices; lista vazia se for só o significado da palavra>]}],
+ "linhaDoTempo": [{"quando": "<data como está nas matérias, ex.: '21 dez 2026', 'mar 2025', '2014'>", "oQue": "<o que aconteceu, até 14 palavras>", "fontes": [<índices>]}]${perguntas.length ? `,
+ "respostas": [${perguntas.map((p, i) => `{"n": ${i}, "resposta": "<${p} Até 40 palavras; vazio se as matérias não dizem>", "fontes": [<índices>]}`).join(', ')}]` : ''}${iguais.length ? `,
+ "trocas": [{"id": <número da frase repetida>, "frase": "<UMA frase nova, até 25 palavras, com informação das matérias que o TEXTO PRONTO ainda não traz; vazio se não houver>"}]` : ''}
+}
+
+O que acompanhar:
+${acompanhar.map((x, i) => `${i}. ${x}`).join('\n') || '(nada: devolva "sinais": [])'}
+${iguais.length ? `\nFrases repetidas:\n${iguais.map((x, i) => `${i}. ${x.frase}`).join('\n')}\n` : ''}
+Cuidados:
+- "termos": 2 a 4, só os que um estudante de 15 anos não conheceria. Nada de país ou palavra comum.
+- "linhaDoTempo": 3 a 5 datas DIFERENTES, da mais antiga para a mais nova, só as escritas nas matérias. Menos de 3? Lista vazia.
+- Não invente data, número nem nome. Na dúvida, deixe vazio.${comSeta ? '\n- "seta": se as matérias anteriores tratam de outra coisa, ou não dá para comparar, use null. Manchete mais forte não quer dizer que piorou.' : ''}`;
+
+  const { resposta: r } = await perguntarIA({
+    sistema, usuario, maxTokens: 3500, modeloGroq,
+    validar: (x) => { if (!x || typeof x !== 'object' || !['sinais', 'termos', 'linhaDoTempo'].some((c) => Array.isArray(x[c]))) throw new Error('complemento vazio'); },
+  });
+
+  const certas = (l) => [...new Set((Array.isArray(l) ? l : []).filter((i) => Number.isInteger(i) && i >= 0 && i < todas.length))];
+  const semInvencao = (...t) => !numerosSuspeitos(t.join(' '), fontesTexto).length;
+  const entrou = [];
+
+  // Trocas primeiro: os termos são procurados no texto final
+  for (const x of lista(r.trocas)) {
+    const alvo = iguais[x.id];
+    const nova = texto(x.frase, 32);
+    if (!alvo || contar(nova) < 6 || frasesDe(nova).length !== 1 || !semInvencao(nova)) continue;
+    const outras = PARTES.flatMap((c) => String(d[c] || '').split(/\n+/).flatMap(frasesDe)).filter((f) => f !== alvo.frase);
+    if (outras.some((f) => parecidas(f, nova)) || !d[alvo.onde].includes(alvo.frase)) continue;
+    d[alvo.onde] = d[alvo.onde].replace(alvo.frase, () => (/[.!?]$/.test(nova) ? nova : `${nova}.`));
+    entrou.push(`troca em ${alvo.onde}`);
+  }
+
+  if (comSeta && r.seta && DIRECOES.includes(r.seta.direcao)) {
+    const antes = certas(r.seta.antes).filter(ehAntes);
+    const fontes = certas(r.seta.fontes).filter((i) => !ehAntes(i));
+    const porque = texto(r.seta.porque, 32);
+    if (porque && antes.length && fontes.length && semInvencao(porque)) { d.seta = { direcao: r.seta.direcao, porque, antes, fontes }; entrou.push(`seta ${r.seta.direcao}`); }
+  }
+
+  // Cada sinal melhora um item que já existia; o que a IA não melhorou fica como estava
+  const sinais = acompanhar.map((se) => ({ se, entao: '' }));
+  let melhores = 0;
+  for (const x of lista(r.sinais)) {
+    const se = texto(x.se, 24); const entao = texto(x.entao, 26);
+    if (!sinais[x.item] || sinais[x.item].entao || !se || !/^(?:se|caso)\s/i.test(se) || !/\b(?:pode|podem|poderia|poderiam|indicaria|indicariam|indica|sugere|sugeriria)\b/i.test(entao) || !semInvencao(se, entao)) continue;
+    sinais[x.item] = { se, entao, ...(!area && ['sobe', 'desce'].includes(x.direcao) ? { direcao: x.direcao } : {}) };
+    melhores++;
+  }
+  if (melhores) { d.sinais = sinais; entrou.push(`${melhores} sinais`); }
+
+  const corrido = simples(PARTES.map((c) => d[c]).filter(Boolean).join(' '));
+  const vistos = new Set();
+  const termos = lista(r.termos).map((x) => ({ termo: texto(x.termo, 5), explica: texto(x.explica, 28), fontes: certas(x.fontes) })).filter((x) => {
+    const t = simples(x.termo);
+    if (t.length < 2 || !x.explica || vistos.has(t) || !corrido.includes(t) || !semInvencao(x.explica)) return false;
+    return vistos.add(t);
+  }).slice(0, 4);
+  if (termos.length) { d.termos = termos; entrou.push(`${termos.length} termos`); }
+
+  const datas = lista(r.linhaDoTempo).map((x) => ({ quando: texto(x.quando, 6), oQue: texto(x.oQue, 24), fontes: certas(x.fontes) }))
+    .filter((x, i, l) => /\d/.test(x.quando) && x.oQue && x.fontes.length && semInvencao(x.quando, x.oQue) && l.findIndex((y) => y.quando === x.quando) === i).slice(0, 5);
+  if (datas.length >= 3) { d.linhaDoTempo = datas; entrou.push(`${datas.length} datas`); }
+
+  const respostas = perguntas.map((pergunta, n) => {
+    const x = lista(r.respostas).find((y) => y.n === n) || {};
+    return { pergunta, resposta: texto(x.resposta, 60), fontes: certas(x.fontes) };
+  }).filter((x) => contar(x.resposta) >= 5 && x.fontes.length && semInvencao(x.resposta) && !/^(?:as mat[eé]rias|n[aã]o (?:h[aá]|foi|foram) (?:informa|divulga))/i.test(x.resposta));
+  if (respostas.length) { d.perguntas = respostas; entrou.push(`${respostas.length} perguntas do caderno`); }
+  return entrou;
+}
+
+/** As partes novas, com o endereço de cada uma, para o revisor conferir. */
+export const partesDoComplemento = (d) => [
+  ['seta.porque', d.seta?.porque],
+  ...(d.sinais || []).flatMap((x, i) => [[`sinais[${i}]`, x.se], [`sinais[${i}].entao`, x.entao]]),
+  ...(d.termos || []).map((x, i) => [`termos[${i}]`, x.explica]),
+  ...(d.linhaDoTempo || []).flatMap((x, i) => [[`linhaDoTempo[${i}].quando`, x.quando], [`linhaDoTempo[${i}]`, x.oQue]]),
+  ...(d.perguntas || []).map((x, i) => [`perguntas[${i}]`, x.resposta]),
+];
+export const LISTAS_DO_COMPLEMENTO = { sinais: 'se', termos: 'explica', linhaDoTempo: 'oQue', perguntas: 'resposta' };
+
+/** Depois do revisor: o que ficou pela metade sai, e a lista simples acompanha os sinais. */
+export function fecharComplemento(d) {
+  if (d.seta && !d.seta.porque) delete d.seta;
+  if (d.linhaDoTempo && d.linhaDoTempo.length < 3) delete d.linhaDoTempo;
+  if (d.sinais?.length) d.oQueAcompanhar = d.sinais.map((x) => x.se); // áudio e desafio usam a lista simples
+  for (const c of ['sinais', 'termos', 'perguntas']) if (d[c] && !d[c].length) delete d[c];
+}

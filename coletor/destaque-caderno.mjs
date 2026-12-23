@@ -30,6 +30,7 @@ import { buscarOutrasLinhas } from './linhas.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
 import { lerMaterias } from './abrir.mjs';
 import { cuidarTexto } from './cuidar.mjs';
+import { complementar, fecharComplemento } from './complemento.mjs';
 import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -268,6 +269,14 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     fontesUsadas: lidas.map((m, i) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(i >= materias.length ? { antes: true } : {}) })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
+  // Complemento (opcional): as perguntas deste caderno, termos, datas e sinais
+  if (completa) {
+    try {
+      await esperar(PAUSA);
+      const entrou = await complementar(edicao, { materias: lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m)), area, hoje, sistema: REGRAS, modeloGroq: MODELO_MAIOR });
+      console.log(`  Complemento: ${entrou.join(', ') || 'nada passou nas travas'}`);
+    } catch (erro) { console.log(`  Complemento ficou de fora: ${erro.message}`); }
+  }
   // 4. Olhares (opcional): só entra se houver mesmo mais de um lado
   let outras = [];
   if (completa) {
@@ -289,6 +298,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
   }
   for (const x of cuidarTexto(edicao, lidas)) console.log(`  Texto: ${x}`);
+  fecharComplemento(edicao);
   // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
   const soBrasil = doFato.every((m) => m.pais === 'Brasil');
   const checagem = await checarFato({ materias: doFato, palavras: escolha.palavras, soBrasil }, await carregarChecadores().catch(() => []))
