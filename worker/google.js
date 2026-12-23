@@ -9,6 +9,10 @@
 // - Os seus dados não passam por aqui: o app fala direto com o Drive.
 // - A renovação fica em cada aparelho. Este programa não guarda nada (não tem banco).
 //
+// Também é o DESPERTADOR do robô da manhã: o relógio do GitHub atrasa horas (22/12: começou às 12h35).
+// Nos horários marcados em Settings → Triggers → Cron, ele aperta o "Run workflow" do GitHub, só se
+// a edição de hoje ainda não saiu. Precisa do secret GITHUB_TOKEN (só do Onda, só Actions).
+//
 // Precisa de: variável GOOGLE_CLIENT_ID (texto) e secret GOOGLE_CLIENT_SECRET.
 // Passo a passo: docs/GOOGLE-DRIVE.md
 // =============================================================
@@ -74,7 +78,32 @@ const ROTAS = {
   '/google/renovar': (env, c) => google(env, { grant_type: 'refresh_token', refresh_token: campo(c.renovar, RENOVACAO) }),
 };
 
+const REPO = 'https://api.github.com/repos/lucasyung2012-dev/Onda';
+
+/** Chama o robô da manhã, se a edição de hoje ainda não saiu e nenhuma rodada está aberta. */
+async function acordar(env) {
+  if (!env.GITHUB_TOKEN) { console.log('Despertador: falta o GITHUB_TOKEN.'); return 'sem-chave'; }
+  const github = (caminho, extra = {}) => fetch(REPO + caminho, {
+    ...extra,
+    headers: { Authorization: `Bearer ${String(env.GITHUB_TOKEN).trim()}`, Accept: 'application/vnd.github+json', 'User-Agent': 'onda-robo', 'X-GitHub-Api-Version': '2022-11-28' },
+  });
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+  // Só segue com um "não existe" claro: se o GitHub falhar, a próxima tentativa resolve.
+  const saiu = await github(`/contents/data/analises/${hoje}.json?ref=main`);
+  if (saiu.ok) return 'ja-saiu';
+  if (saiu.status !== 404) throw new Error(`GitHub (edição): ${saiu.status}`);
+  const rodadas = await github('/actions/workflows/analisar.yml/runs?per_page=10');
+  if (!rodadas.ok) throw new Error(`GitHub (rodadas): ${rodadas.status}`);
+  if ((await rodadas.json()).workflow_runs.some((r) => r.status !== 'completed')) return 'ja-rodando';
+  const r = await github('/actions/workflows/analisar.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { parte: 'tudo' } }) });
+  if (!r.ok) throw new Error(`GitHub (chamar): ${r.status}`);
+  return 'chamado';
+}
+
 export default {
+  async scheduled(_evento, env, ctx) {
+    ctx.waitUntil(acordar(env).then((r) => console.log(`Despertador: ${r}`)));
+  },
   async fetch(pedido, env) {
     const origem = pedido.headers.get('Origin') ?? '';
     const permitido = ORIGENS.includes(origem);
@@ -92,7 +121,7 @@ export default {
       if (pedido.method === 'OPTIONS') return new Response(null, { status: permitido ? 204 : 403, headers: cabecalhos });
       const { pathname } = new URL(pedido.url);
       // Abrir o endereço no navegador mostra se está tudo ligado (sem mostrar nenhum segredo).
-      if (pedido.method === 'GET' && pathname === '/') return responder({ robo: 'onda', google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET) });
+      if (pedido.method === 'GET' && pathname === '/') return responder({ robo: 'onda', google: !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET), despertador: !!env.GITHUB_TOKEN });
       const rota = Object.hasOwn(ROTAS, pathname) ? ROTAS[pathname] : null;
       if (!rota || pedido.method !== 'POST') throw new Recusa(404, 'nao-existe');
       if (!permitido) throw new Recusa(403, 'origem');

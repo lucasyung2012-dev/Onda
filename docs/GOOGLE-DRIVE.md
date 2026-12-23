@@ -49,6 +49,16 @@ Sem isto, o app pede **Toque para reconectar** a cada hora. É o mesmo esquema d
 5. Abra o endereço do programa. Tem que aparecer `{"robo":"onda","google":true}`.
 6. Coloque o endereço em `ROBO_URL`, em `js/google.js`. Depois disso, cada aparelho entra com o Google mais uma vez.
 
+## 5. Despertador das 7h (mesmo programa da Cloudflare)
+
+O relógio do GitHub atrasa horas. O `onda-robo` chama o robô da manhã às 5h50 (e tenta de novo às 6h20 e 6h50, se precisar).
+
+1. **GitHub → Settings → Developer settings → Fine-grained tokens → Generate new token**: só o repositório `Onda`, permissão **Actions: Read and write**.
+2. **onda-robo → Edit code**: cole de novo o `worker/google.js` e toque em **Deploy**.
+3. **Settings → Variables and Secrets → Add**: tipo **Secret**, nome `GITHUB_TOKEN`.
+4. **Settings → Triggers → Add → Cron**: `50 8 * * *` e `20,50 9 * * *` (UTC).
+5. O endereço do programa tem que mostrar `"despertador":true`.
+
 ## Bom saber
 
 - Sem o passo 4, o acesso do Google vale cerca de 1 hora. Depois o app mostra **Toque para reconectar**; enquanto isso, tudo fica salvo no aparelho. Uma sugestão de tema só chega ao robô depois de reconectar.
