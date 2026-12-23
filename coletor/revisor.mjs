@@ -194,12 +194,17 @@ export async function revisarDestaque(analise, usadas) {
  * está nas matérias sai. Depois a IA revisa o resto.
  */
 export async function revisarCaderno(edicao, materias) {
-  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}): ${m.titulo}. ${(m.resumo || '').slice(0, 900)}`).join('\n');
+  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}): ${m.titulo}. ${(m.resumo || '').slice(0, 1400)}`).join('\n');
   const veiculos = [...new Set(materias.map((m) => String(m.fonteNome || '').split(' · ')[0]))].filter(Boolean);
   const feitos = [];
   edicao.pontos = (edicao.pontos || []).filter((p) => {
     const ok = !numerosSuspeitos(p, fontes).length;
     if (!ok) feitos.push({ onde: 'pontos', tipo: 'numero_errado', explicacao: 'número não encontrado nas matérias', antes: p, depois: '(removido)' });
+    return ok;
+  });
+  if (edicao.numeros) edicao.numeros = edicao.numeros.filter((n) => {
+    const ok = !numerosSuspeitos(`${n.valor} ${n.significado}`, fontes).length;
+    if (!ok) feitos.push({ onde: 'numeros', tipo: 'numero_errado', explicacao: 'número não encontrado nas matérias', antes: `${n.valor}: ${n.significado}`, depois: '(removido)' });
     return ok;
   });
   const partes = [
@@ -209,6 +214,12 @@ export async function revisarCaderno(edicao, materias) {
     ['porQueImporta', edicao.porQueImporta],
     ...edicao.pontos.map((p, i) => [`pontos[${i}]`, p]),
     ['chegaEmVoce.texto', edicao.chegaEmVoce?.texto],
+    // As partes da ficha completa (23/12)
+    ...Object.entries(edicao.emTrintaSegundos || {}).map(([k, v]) => [`emTrintaSegundos.${k}`, v]),
+    ['contexto', edicao.contexto],
+    ...(edicao.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
+    ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
+    ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
   ].filter(([, v]) => v);
   const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
   // 02/12: com só os resumos das matérias, o revisor apagou o objetivo de uma lei e trocou
@@ -216,9 +227,9 @@ export async function revisarCaderno(edicao, materias) {
   //  - "sem fonte" só tira trecho que traz número que não está nas matérias;
   //  - "segundo X" só quando UM veículo conta o fato.
   const r = await revisar({
-    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto' },
+    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse' },
     manter: (p) => p.tipo !== 'sem_fonte' || numerosSuspeitos(p.trecho, fontes).length > 0,
-    extra: `- As FONTES acima são só os RESUMOS das matérias: o texto completo diz mais. Não marque "sem_fonte" só porque um detalhe não aparece no resumo.
+    extra: `- As FONTES acima são o COMEÇO ou o resumo das matérias: o texto completo diz mais. Não marque "sem_fonte" só porque um detalhe não aparece no resumo.
 - Este fato foi contado por ${veiculos.length} veículo(s): ${veiculos.join(', ')}. ${veiculos.length > 1 ? 'Como mais de um veículo conta, NÃO exija "segundo X" para o fato principal.' : 'Só um veículo conta: o fato principal precisa de "segundo X".'}
 - Lei, decisão ou regra brasileira que muda a vida de estudantes TEM efeito direto no Brasil: não marque "brasil_forcado" nesses casos.`,
   });

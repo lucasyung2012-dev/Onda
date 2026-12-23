@@ -110,8 +110,8 @@ jobs:
         run: node coletor/historias.mjs
 
       # O Destaque do dia da primeira página: um caderno por dia, em rodízio.
-      # Um pedido só, num modelo MENOR do Groq (tem limite próprio): não
-      # disputa o limite do destaque de geopolítica nem do tema.
+      # Tão completo quanto o de geopolítica: escolhe e revisa no modelo menor,
+      # escreve no maior (o próprio robô espera o limite por minuto).
       - name: Destaque do caderno do dia (rodízio)
         if: always() && steps.cofre.outcome == 'success' && (github.event.inputs.parte == '' || github.event.inputs.parte == 'tudo' || github.event.inputs.parte == 'só o destaque do caderno')
         continue-on-error: true
@@ -160,7 +160,7 @@ jobs:
       # O "holograma": mapas do lugar do fato (mundo, país e região).
       # Se falhar, o destaque e o tema saem do mesmo jeito, sem mapa.
       - name: Desenhar o holograma
-        if: always() && steps.cofre.outcome == 'success' && github.event.inputs.parte != 'testar o aviso' && github.event.inputs.parte != 'só traduzir' && github.event.inputs.parte != 'só o áudio' && github.event.inputs.parte != 'só o destaque do caderno' && github.event.inputs.parte != 'só fotos e vídeos' && github.event.inputs.parte != 'testar o YouTube'
+        if: always() && steps.cofre.outcome == 'success' && github.event.inputs.parte != 'testar o aviso' && github.event.inputs.parte != 'só traduzir' && github.event.inputs.parte != 'só o áudio' && github.event.inputs.parte != 'só fotos e vídeos' && github.event.inputs.parte != 'testar o YouTube'
         continue-on-error: true
         env:
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}

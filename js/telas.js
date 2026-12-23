@@ -132,6 +132,7 @@ const NIVEIS = {
     explicaPt: 'Só um lado ou poucas fontes contam este fato até agora.', explicaEn: 'So far only one side or few sources report this.' },
   contestado: { cor: '#F0827A', icone: 'x', pt: 'Contestado', en: 'Disputed', aroPt: 'CONTESTADO', aroEn: 'DISPUTED',
     explicaPt: 'Uma agência de checagem desmentiu ou contesta este assunto.', explicaEn: 'A fact-checking agency has debunked or disputed this.' },
+  texto: { cor: '#45D0C4', icone: 'livro', pt: 'Texto revisado', en: 'Text reviewed', aroPt: 'REVISADO', aroEn: 'REVIEWED', explicaPt: '', explicaEn: '' },
   revisado: { cor: '#45D0C4', icone: 'livro', pt: 'Aula revisada', en: 'Lesson reviewed', aroPt: 'REVISADO', aroEn: 'REVIEWED',
     explicaPt: 'Números, datas e afirmações conferidos com as fontes.', explicaEn: 'Numbers, dates and claims checked against the sources.' },
 };
@@ -168,7 +169,8 @@ let seloContador = 0;
 export function seloChecagem(checagem, revisao, { tema = false } = {}) {
   if (!checagem && !revisao) return '';
   const en = emIngles();
-  const n = NIVEIS[tema ? 'revisado' : checagem?.nivel] || NIVEIS.nao_confirmado;
+  // Sem checagem por países (destaque do caderno), o selo diz só que o texto foi revisado
+  const n = NIVEIS[tema ? 'revisado' : checagem ? checagem.nivel : 'texto'] || NIVEIS.nao_confirmado;
   const uid = `s${++seloContador}`;
   const fora = revisao?.fora;
   const resumo = tema
@@ -703,6 +705,8 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
 export function telaDestaqueCaderno(dc, dados) {
   const en = emIngles();
   if (dc?.status !== 'ok') return `<div class="tela"><p class="vazio">${en ? 'No story of the day yet.' : 'O destaque do dia ainda não chegou.'}</p></div>`;
+  // Ficha completa (desde 23/12): a mesma página da geopolítica
+  if (dc.completo) return telaAnalise({ destaque: dc, dataReferencia: dc.dataReferencia, geradoEm: dc.geradoEm, ia: dc.ia }, dados, { caderno: true });
   const [, , , cor] = caixaDe(dc.area);
   const fr = dc.fatosRapidos;
   // Sem foto nas matérias, a capa usa a primeira foto livre do Commons
@@ -917,12 +921,14 @@ function semAnalise(analise, dados) {
 export function telaAnalise(analise, dados, opcoes = {}) {
   if (!analise?.destaque) return `<div class="tela"><p class="vazio">Ainda não há análise.</p></div>`;
   const d = analise.destaque;
+  const dc = opcoes.caderno ? d : null; // o destaque de um caderno usa esta mesma página
   const regiao = d.regioes[0];
   // Cada parte é um cartão com ícone e cor próprios.
   const VISUAL = {
     'parte-aconteceu': ['noticia', '#8A7FD1'], 'parte-porque': ['alvo', '#4F86C6'], 'parte-voce': ['pessoa', '#E9B949'],
     'parte-lados': ['balanca', '#45D0C4'], 'parte-quem': ['aspas', '#F2A65A'], 'parte-fatos': ['check', '#5DBB73'],
     'parte-agora': ['olho', '#B49CF2'], 'parte-fontes': ['link', '#6B7F92'],
+    'parte-contexto': ['livro', '#5B9BD5'], 'parte-numeros': ['alvo', '#45B08C'],
   };
   const bloco = (num, titulo, corpo, id = '') => {
     const [icone, cor] = VISUAL[id] || ['noticia', 'var(--acento)'];
@@ -933,7 +939,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
     </section>`;
   };
 
-  const dataFato = d.dataDoFato
+  const dataFato = dc && !d.dataDoFato ? '' : d.dataDoFato
     ? `<strong>Data do fato:</strong> ${esc(dataCurta(d.dataDoFato))}. ${esc(d.dataDoFatoObs || '')}`
     : `<strong>Data do fato:</strong> as matérias não deixam claro. ${esc(d.dataDoFatoObs || '')}`;
 
@@ -1025,8 +1031,10 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const placar = `<div class="placar">${Object.entries(contagem).map(([tipo, n]) => `<span style="--cor:var(--a-${tipo})"><b>${n}</b> ${esc(AFIRMACAO[tipo])}</span>`).join('')}</div>`;
   const partes = [
     ['parte-aconteceu', 'O que aconteceu', en ? 'What happened' : 'Aconteceu',
-      `${dobrado(d.oQueAconteceu, { mostrar: 1 })}<p class="data-fato">${dataFato}</p>`],
-    ['parte-porque', 'Por que é o destaque do dia', en ? 'Why' : 'Por quê', dobrado(d.porQueImporta, { mostrar: 1 })],
+      `${dobrado(d.oQueAconteceu, { mostrar: 1 })}${dataFato ? `<p class="data-fato">${dataFato}</p>` : ''}`],
+    d.contexto ? ['parte-contexto', en ? 'The context' : 'O contexto', en ? 'Context' : 'Contexto', dobrado(d.contexto, { mostrar: 1 })] : null,
+    d.numeros?.length ? ['parte-numeros', en ? 'In numbers' : 'Em números', en ? 'Numbers' : 'Números', `<div class="numeros-aula">${d.numeros.map((x) => `<div class="numero-aula"><strong>${esc(x.valor)}</strong><p>${esc(x.significado)}</p></div>`).join('')}</div>`] : null,
+    ['parte-porque', dc ? (en ? 'Why it matters' : 'Por que importa') : 'Por que é o destaque do dia', en ? 'Why' : 'Por quê', dobrado(d.porQueImporta, { mostrar: 1 })],
     ['parte-voce', 'Como chega em você', en ? 'You' : 'Você', `${passos}${gaveta(en ? 'See the full path' : 'Ver o caminho completo', cadeia)}`],
     ladosHtml ? ['parte-lados', 'Como cada lado vê', en ? 'Sides' : 'Lados', ladosHtml] : null,
     d.quemDisse?.length ? ['parte-quem', en ? 'Who said what' : 'Quem disse o quê', en ? 'Quotes' : 'Quem disse', `
@@ -1036,10 +1044,10 @@ export function telaAnalise(analise, dados, opcoes = {}) {
           <figcaption><strong>${esc(q.quem)}</strong>${q.cargo ? ` · ${esc(q.cargo)}` : ''}${q.literal ? '' : ` <span class="subtitulo">(${en ? 'summary' : 'resumo'})</span>`}
             <small>${q.fontes.map((i) => esc(d.fontesUsadas[i]?.fonte || '')).filter(Boolean).join(', ')}</small></figcaption>
         </figure>`).join('')}</div>`] : null,
-    ['parte-fatos', 'Fatos × versões', en ? 'Facts' : 'Fatos', `${placar}${gaveta(en ? `See all ${d.afirmacoes.length}` : `Ver as ${d.afirmacoes.length} afirmações`, afirmacoes)}`],
-    ['parte-agora', en ? 'What comes next' : 'E agora?', en ? 'Next' : 'E agora',
-      `<p class="rotulo">${t('O que ainda não sabemos')}</p>${dobrado(d.oQueNaoSabemos, { mostrar: 1 })}
-       <p class="rotulo" style="margin-top:14px">${t('O que acompanhar')}</p><ul class="lista-pontos">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`],
+    d.afirmacoes.length ? ['parte-fatos', 'Fatos × versões', en ? 'Facts' : 'Fatos', `${placar}${gaveta(en ? `See all ${d.afirmacoes.length}` : `Ver as ${d.afirmacoes.length} afirmações`, afirmacoes)}`] : null,
+    d.oQueNaoSabemos || d.oQueAcompanhar.length ? ['parte-agora', en ? 'What comes next' : 'E agora?', en ? 'Next' : 'E agora',
+      `${d.oQueNaoSabemos ? `<p class="rotulo">${t('O que ainda não sabemos')}</p>${dobrado(d.oQueNaoSabemos, { mostrar: 1 })}` : ''}
+       ${d.oQueAcompanhar.length ? `<p class="rotulo" style="margin-top:14px">${t('O que acompanhar')}</p><ul class="lista-pontos">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`] : null,
     ['parte-fontes', `${t('As fontes')} (${d.fontesUsadas.length})`, en ? 'Sources' : 'Fontes',
       gaveta(en ? `See the ${d.fontesUsadas.length} sources` : `Ver as ${d.fontesUsadas.length} fontes`, fontes)],
   ].filter(Boolean);
@@ -1047,12 +1055,13 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   return `
     <div class="tela tela-leitura">
       ${capaLeitura({
-        area: 'geopolitica', imagem: d.imagem, credito: d.credito, dados,
-        chapeu: analise.dataReferencia === dados.dataReferencia ? (en ? 'Geopolitics of the day' : 'Geopolítica do dia') : `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}`,
+        area: dc ? dc.area : 'geopolitica', dados, total: dc?.fontes || 0,
+        imagem: d.imagem || (dc && d.midia?.fotos?.[0]?.url) || '', credito: d.imagem || !dc ? d.credito : d.midia?.fotos?.[0]?.credito,
+        chapeu: dc ? (en ? 'Story of the day' : 'Destaque do dia') : analise.dataReferencia === dados.dataReferencia ? (en ? 'Geopolitics of the day' : 'Geopolítica do dia') : `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}`,
         titulo: d.titulo, frase: d.emUmaFrase, fontes: d.fontesUsadas.map((f) => f.fonte),
-        selo: seloMini(d.checagem), regiao: etiquetaRegiao(regiao, dados, 'sobre-foto'),
+        selo: dc ? '' : seloMini(d.checagem), regiao: dc ? '' : etiquetaRegiao(regiao, dados, 'sobre-foto'),
       })}
-      <div class="acoes-leitura">${botaoOuvir('analise')}${opcoes.botao || ''}${botaoPerguntar('analise')}${botaoCompartilhar('analise')}</div>
+      <div class="acoes-leitura">${botaoOuvir(dc ? 'caderno' : 'analise')}${opcoes.botao || ''}${botaoPerguntar(dc ? 'caderno' : 'analise')}${botaoCompartilhar(dc ? 'caderno' : 'analise')}${dc ? `<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))} <span class="icone i-seta" aria-hidden="true"></span></a>` : ''}</div>
       ${opcoes.historia || ''}
       ${tituloSecao(en ? 'In 30 seconds' : 'Em 30 segundos', en ? 'The essentials' : 'O essencial')}
       ${resumoBlocos([
@@ -1065,7 +1074,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         ${seloChecagem(d.checagem, d.revisao)}
         ${gaveta(en ? 'Why these scores?' : 'Por que essas notas?', notasDetalhe)}
       </div>
-      ${blocoMidia(d.midia, [], { titulo: en ? 'See it' : 'Veja' })}
+      ${blocoMidia(d.midia, dc ? d.fotos : [], { titulo: en ? 'See it' : 'Veja' })}
       ${ondeFoi}
       <div class="leitura">
         ${menuPartes(partes.map(([id, , curto]) => [id, curto]))}
@@ -3182,8 +3191,11 @@ export function textoParaOuvir(tipo, obj) {
     add('', obj.titulo);
     add('', obj.emUmaFrase);
     add('', obj.oQueAconteceu);
+    add(en ? 'The context' : 'O contexto', obj.contexto);
     add(en ? 'Why it matters' : 'Por que importa', obj.porQueImporta);
+    if (obj.comoCadaLadoVe?.lados?.length) add(en ? 'How each side sees it' : 'Como cada lado vê', obj.comoCadaLadoVe.lados.map((l) => `${l.lado}: ${l.comoConta}`).join('. '));
     add(en ? 'How it reaches you' : 'Como chega em você', obj.chegaEmVoce?.texto);
+    if (obj.oQueAcompanhar?.length) add(en ? 'What to follow' : 'O que acompanhar', obj.oQueAcompanhar.join('. '));
   } else if (tipo === 'fato' && obj) {
     add('', obj.titulo);
     add('', obj.resumo);

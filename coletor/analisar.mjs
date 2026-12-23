@@ -24,7 +24,7 @@
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { perguntarIA, temIA } from './ia.mjs';
-import { buscarOutrasLinhas } from './linhas.mjs';
+import { comoCadaLadoVe } from './lados.mjs';
 import { carregarChecadores, checarFato, passa } from './checagem.mjs';
 import { revisarDestaque } from './revisor.mjs';
 
@@ -219,75 +219,6 @@ Cuidados (erros que já aconteceram):
   return { analise: resposta, fontesUsadas, usadas, provedor, modelo };
 }
 
-// ---------- Etapa 3: como cada lado vê ----------
-// Junta as matérias do destaque com notícias sobre o mesmo fato vindas de
-// OUTROS países e linhas editoriais (buscadas nos últimos 3 dias) e pede à
-// IA para mostrar como cada lado conta a história. Sem dar razão a ninguém.
-
-async function comoCadaLadoVe(analise, fontesUsadas, palavras) {
-  const outras = await buscarOutrasLinhas(palavras, {
-    jaUsadas: fontesUsadas.map((f) => f.link),
-    fontesVistas: fontesUsadas.map((f) => f.id),
-    paisesVistos: fontesUsadas.map((f) => f.pais),
-    dias: 3, maximo: 8, minimo: palavras.length >= 4 ? 2 : 1,
-  });
-  console.log(`  Outros olhares achados: ${outras.length} (${outras.map((n) => `${n.fonteNome}/${n.pais}`).join(', ') || 'nenhum'})`);
-  const todas = [
-    ...fontesUsadas,
-    ...outras.map((n) => ({ id: n.fonte, fonte: n.fonteNome, pais: n.pais, visao: n.visao, estatal: n.estatal, titulo: n.titulo, link: n.link, publicadoEm: n.publicadoEm, resumo: n.resumo })),
-  ];
-  const texto = todas.map((m, i) =>
-    `[${i}] ${m.fonte} (${m.pais}; linha: ${m.visao || 'sem descrição'}${m.estatal ? '; VEÍCULO ESTATAL' : ''}): ${m.titulo}. ${(m.resumo || '').slice(0, 300)}`).join('\n');
-
-  const usuario = `O destaque do dia é: ${analise.titulo}
-Resumo: ${analise.oQueAconteceu.slice(0, 1200)}
-
-Matérias sobre ele, de vários países e linhas editoriais:
-${texto}
-
-Mostre COMO CADA LADO VÊ este acontecimento. JSON:
-{"lados": [{"lado": "<quem é esse olhar, ex.: 'Governo e imprensa da Rússia', 'Polônia e aliados da OTAN', 'Imprensa da Ásia'>",
-   "comoConta": "<como esse lado conta o fato, em 1 ou 2 frases>",
-   "destaca": "<o que esse lado enfatiza>",
-   "deixaDeFora": "<o que esse lado não menciona e outros mencionam; só se der para ver comparando as matérias; string vazia se não der>",
-   "fontes": [<índices [n] das matérias desse lado>]}],
- "ondeConcordam": "<o que todos os lados aceitam (costuma ser o fato em si); string vazia se não houver>",
- "ondeDivergem": "<o ponto central em que as versões se separam; string vazia se não houver>",
- "faltaOlhar": "<se um lado importante do fato não aparece nas matérias (ex.: o governo acusado), diga qual; string vazia se todos aparecem>"}
-Regras:
-- Agrupe por LADO POLÍTICO do fato (ex.: um lado do conflito, o outro lado, países neutros ou mediadores), não por país de cada jornal: jornais que contam do mesmo jeito ficam juntos num lado só, mesmo sendo de países diferentes. Mostre todos os lados que existem de verdade nas matérias, nem mais nem menos: podem ser 2, podem ser 5. Nunca invente um lado sem matéria.
-- Com 2 ou mais lados, "ondeConcordam" e "ondeDivergem" são OBRIGATÓRIOS (uma frase cada).
-- Em "faltaOlhar": se o governo ou a imprensa de um país ENVOLVIDO no fato não aparece nas matérias (ex.: a imprensa oficial da Rússia num ataque à Rússia), diga qual falta. Imprensa de exílio ou de oposição não substitui a versão oficial.
-- Se todas as matérias contam do mesmo jeito, devolva "lados": [] e explique em "faltaOlhar" que não há outro olhar nas fontes.
-- Apresente cada lado com equilíbrio, sem dar razão a nenhum e sem adjetivos de julgamento.
-- Veículo estatal mostra a posição daquele governo, não um fato comprovado.
-- Use só o que está nas matérias: não invente declarações nem omissões.`;
-
-  const { resposta } = await perguntarIA({
-    sistema: REGRAS,
-    usuario,
-    maxTokens: 3000,
-    validar: (r) => {
-      const ok = (i) => Number.isInteger(i) && i >= 0 && i < todas.length;
-      r.lados = (Array.isArray(r.lados) ? r.lados : [])
-        .map((l) => ({ ...l, fontes: [...new Set((l.fontes || []).filter(ok))] }))
-        .filter((l) => l.lado && l.comoConta && l.fontes.length)
-        .slice(0, 6);
-      if (r.lados.length < 2) r.lados = []; // um lado só não é comparação
-    },
-  });
-  // As fontes de cada lado vêm dos NOSSOS dados (nome, país, linha, link).
-  return {
-    lados: resposta.lados.map((l) => ({
-      lado: l.lado, comoConta: l.comoConta, destaca: l.destaca || '', deixaDeFora: l.deixaDeFora || '',
-      fontes: l.fontes.map((i) => ({ fonte: todas[i].fonte, pais: todas[i].pais, visao: todas[i].visao, estatal: todas[i].estatal, link: todas[i].link })),
-    })),
-    ondeConcordam: resposta.lados.length ? resposta.ondeConcordam || '' : '',
-    ondeDivergem: resposta.lados.length ? resposta.ondeDivergem || '' : '',
-    faltaOlhar: resposta.faltaOlhar || '',
-  };
-}
-
 // ---------- Programa principal ----------
 
 async function principal() {
@@ -364,7 +295,7 @@ async function principal() {
   try {
     await esperar(65000);
     console.log('4/4 Como cada lado vê…');
-    lados = await comoCadaLadoVe(analise, fontesUsadas, escolha.palavras || []);
+    lados = await comoCadaLadoVe(analise, fontesUsadas, escolha.palavras || [], { sistema: REGRAS });
     console.log(`  Lados: ${lados.lados.map((l) => l.lado).join(' | ') || 'nenhum'}`);
   } catch (erro) {
     console.log(`  Como cada lado vê ficou de fora: ${erro.message}`);

@@ -86,11 +86,14 @@ function materialCaderno(c) {
     `Caderno: ${c.nomeCaderno}`, `Título: ${c.titulo}`, `Em uma frase: ${c.emUmaFrase}`,
     `O que aconteceu: ${c.oQueAconteceu}`, c.porQueImporta && `Por que importa: ${c.porQueImporta}`,
     c.pontos?.length && `Pontos: ${c.pontos.join(' | ')}`, c.chegaEmVoce?.texto && `Para você: ${c.chegaEmVoce.texto}`,
+    c.contexto && `Contexto: ${c.contexto}`,
+    c.comoCadaLadoVe?.lados?.length && `Como cada lado conta: ${c.comoCadaLadoVe.lados.map((l) => `${l.lado}: ${l.comoConta}`).join(' | ')}`,
+    c.oQueAcompanhar?.length && `O que acompanhar: ${c.oQueAcompanhar.join('; ')}`,
   ].filter(Boolean).join('\n');
 }
 
 async function escreverRoteiro(tipo, material) {
-  const tamanho = tipo === 'tema' ? '550 a 700 palavras (uns 5 minutos)' : tipo === 'caderno' ? '250 a 350 palavras (uns 2 minutos)' : '350 a 450 palavras (uns 3 minutos)';
+  const tamanho = tipo === 'tema' ? '550 a 700 palavras (uns 5 minutos)' : '350 a 450 palavras (uns 3 minutos)';
   const abertura = {
     destaque: 'Comece com "Oi! Aqui é o Onda. Na geopolítica de hoje…" e termine com uma frase curta de despedida.',
     caderno: 'Comece com "Oi! Aqui é o Onda, e o destaque de hoje vem do caderno de…" (diga qual) e termine com uma frase curta de despedida.',

@@ -225,6 +225,21 @@ for (const [nome, caminhoArquivo, pegar] of [
   await new Promise((r) => setTimeout(r, 1500)); // o Nominatim pede no máximo 1 pedido por segundo
 }
 
+// Destaque do caderno: só quando o fato tem um lugar (a IA deixa vazio, por
+// exemplo, num lançamento de jogo). Grava direto no arquivo do dia.
+try {
+  const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const doDia = await lerJson(`data/cadernos/${hoje}.json`, null);
+  const c = doDia?.versoes?.at(-1);
+  const lugar = neutralizar(c?.lugar || '');
+  if (c?.completo && lugar && c.holograma?.lugar !== lugar) {
+    const ponto = await coordenadasComReserva(lugar.replace(/\s*\(territ[oó]rio disputado\)/i, ''));
+    c.holograma = { lugar, lat: ponto.lat, lon: ponto.lon, ...desenhar(ponto, DISPUTADO.test(lugar)) };
+    await gravarJson(`data/cadernos/${hoje}.json`, doDia);
+    console.log(`Caderno: holograma pronto (${lugar}).`);
+  } else console.log('Caderno: sem mapa para desenhar.');
+} catch (erro) { console.log(`Caderno: holograma ficou de fora (${erro.message}).`); }
+
 // Globo vivo (29/11): o índice das edições guarda o lugar e as coordenadas de
 // cada destaque, para o app acender os pontos no planeta. Preenche também os
 // dias antigos que já tinham holograma (sem novo pedido de mapa).

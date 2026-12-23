@@ -56,7 +56,9 @@ function contexto(alvo) {
     };
   }
   return {
-    texto: [`Caderno: ${v.nomeCaderno}`, `Título: ${v.titulo}`, `Em uma frase: ${v.emUmaFrase}`, `O que aconteceu: ${v.oQueAconteceu}`, `Por que importa: ${v.porQueImporta || ''}`, `Para você: ${v.chegaEmVoce?.texto || ''}`].join('\n'),
+    texto: [`Caderno: ${v.nomeCaderno}`, `Título: ${v.titulo}`, `Em uma frase: ${v.emUmaFrase}`, `O que aconteceu: ${v.oQueAconteceu}`, `Por que importa: ${v.porQueImporta || ''}`, `Para você: ${v.chegaEmVoce?.texto || ''}`,
+      v.contexto && `Contexto: ${v.contexto}`, (v.comoCadaLadoVe?.lados || []).length && `Como cada lado conta: ${v.comoCadaLadoVe.lados.map((l) => `${l.lado}: ${l.comoConta}`).join(' | ')}`,
+      (v.numeros || []).length && `Números: ${v.numeros.map((n) => `${n.valor}: ${n.significado}`).join(' | ')}`, v.oQueNaoSabemos && `O que ainda não sabemos: ${v.oQueNaoSabemos}`, (v.quemDisse || []).length && `Quem disse: ${v.quemDisse.map((q) => `${q.quem}: ${q.disse}`).join(' | ')}`].filter(Boolean).join('\n'),
     fontes: (v.fontesUsadas || []).map((f) => f.fonte),
   };
 }

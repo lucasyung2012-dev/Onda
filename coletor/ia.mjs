@@ -37,9 +37,9 @@ export function temIA() {
 }
 
 /** Faz um pedido a um provedor. Devolve o texto da resposta. */
-async function pedir(provedor, mensagens, maxTokens) {
+async function pedir(provedor, mensagens, maxTokens, modeloGroq) {
   const corpo = {
-    model: provedor.modelo,
+    model: (provedor.nome === 'Groq' && modeloGroq) || provedor.modelo,
     messages: mensagens,
     temperature: 0.3,              // respostas mais estáveis, menos "criativas"
     max_completion_tokens: maxTokens,
@@ -68,7 +68,7 @@ async function pedir(provedor, mensagens, maxTokens) {
     const dados = await resposta.json();
     const texto = dados.choices?.[0]?.message?.content;
     if (!texto) throw new Error(`${provedor.nome} devolveu uma resposta vazia`);
-    return { texto, modelo: dados.model || provedor.modelo };
+    return { texto, modelo: dados.model || corpo.model };
   }
   throw new Error(`${provedor.nome}: limite de uso atingido`);
 }
@@ -85,8 +85,9 @@ function lerJson(texto) {
  * Pergunta à IA e devolve { resposta (objeto JSON), provedor, modelo }.
  * `validar` é uma função que lança erro se a resposta não servir;
  * nesse caso tentamos de novo (uma vez) e depois o próximo provedor.
+ * `modeloGroq` troca o modelo do Groq só neste pedido.
  */
-export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar = () => {} }) {
+export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar = () => {}, modeloGroq = '' }) {
   const erros = [];
   for (const provedor of PROVEDORES) {
     if (!provedor.chave()) continue;
@@ -95,7 +96,7 @@ export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar 
         const { texto, modelo } = await pedir(provedor, [
           { role: 'system', content: sistema },
           { role: 'user', content: usuario },
-        ], maxTokens);
+        ], maxTokens, modeloGroq);
         const resposta = lerJson(texto);
         validar(resposta);
         return { resposta, provedor: provedor.nome, modelo };
