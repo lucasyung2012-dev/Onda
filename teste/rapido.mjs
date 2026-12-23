@@ -52,6 +52,7 @@ async function regras() {
   const { cadernoCerto } = await import('../coletor/caderno.mjs');
   const caso = (area, titulo, link, esperado) => { const r = cadernoCerto(area, titulo, [{ link, resumo: '' }]).area; confere('caderno errado', r === esperado, `"${titulo}" foi para ${r}, devia ir para ${esperado}`); };
   caso('economia', 'Banco Central mantém juros', 'https://exemplo.com.br/x/', 'economia');
+  caso('economia', 'EUA e China estendem trégua comercial', 'https://exemplo.com.br/politica/x/', 'economia');
   caso('economia', 'Quina: confira o resultado do concurso', 'https://exemplo.com.br/x/', 'fora');
   caso('economia', 'Partido escolhe candidato', 'https://exemplo.com.br/politica/x/', 'brasil');
   caso('tecnologia', 'Celular cai de preço em até 12x sem juros', 'https://exemplo.com.br/x/', 'fora');

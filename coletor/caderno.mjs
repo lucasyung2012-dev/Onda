@@ -29,7 +29,7 @@ const FORTE = new RegExp(`\\b(?:${[
   'bitcoin', 'cripto\\w*', 'crypto\\w*', 'tokeniz\\w*', 'pix', 'fintechs?',
   'mercados?', 'markets?', 'precos?', 'prices?', 'pricing', 'custos?', 'costs?', 'tarif\\w*', 'tariffs?', 'impostos?', 'tributar\\w*', 'taxes', 'tax', 'fiscal', 'superavit', 'deficit', 'orcamento', 'budget', 'divida\\w*', 'debts?', 'credito', 'loans?', 'emprestimos?', 'financ\\w*', 'mortgages?',
   'salarios?', 'wages?', 'empregos?', 'desemprego', 'jobs', 'unemployment', 'trabalhador(?:es)?', 'workers', 'demiss\\w*', 'layoffs?', 'aposentador\\w*', 'previdencia', 'inss', 'fgts', 'consignado',
-  'vendas?', 'sales', 'varejo', 'retail\\w*', 'consumidor(?:es)?', 'consumers?', 'exporta\\w*', 'exports?', 'importac\\w*', 'imports?', 'comercio', 'trade', 'industria\\w*', 'agronegocio', 'safras?',
+  'vendas?', 'sales', 'varejo', 'retail\\w*', 'consumidor(?:es)?', 'consumers?', 'exporta\\w*', 'exports?', 'importac\\w*', 'imports?', 'comercio', 'comercia(?:l|is)', 'farm bill', 'trade', 'industria\\w*', 'agronegocio', 'safras?',
   'empresas?', 'marcas?', 'parcerias?', 'brands?', 'compan(?:y|ies)', 'recuperacao judicial', 'falencia', 'bankruptcy', 'lucros?', 'profits?', 'prejuizos?', 'receitas?', 'revenue', 'earnings', 'fusao', 'mergers?', 'takeover', 'aquisic\\w*', 'startups?', 'bilionari\\w*', 'billionaires?',
   'petrobras', 'opep', 'opec', 'petroleo', 'oil', 'combustive(?:l|is)', 'gasolina', 'diesel', 'conta de luz', 'fazenda', 'turis(?:mo|tas)', 'planejamento financeiro',
 ].join('|')})\\b|r\\$|us\\$|\\bbi(?:lhoes|lhao|llion)?\\b|\\$\\d`);
