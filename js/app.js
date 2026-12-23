@@ -283,10 +283,27 @@ function passosDoDia() {
   return passos.map((p) => ({ ...p, feito: p.feito ?? lidos.includes(p.id) }));
 }
 
-/** Chegou ao fim da página? Conta como lida. */
+/** As folhas da notícia: mostra uma por vez e lembra onde a pessoa parou. */
+let paginaAberta = { rota: '', n: 0, vistas: new Set() };
+let reverFim = null;
+function abrirPag(n) {
+  const pags = [...conteudo.querySelectorAll('.pag')];
+  if (!pags[n]) return;
+  paginaAberta.n = n; paginaAberta.vistas.add(n);
+  pags.forEach((p, i) => { p.hidden = i !== n; });
+  conteudo.querySelector('.pagina-destaque').classList.toggle('meio', n < pags.length - 1); // fontes e "continue" ficam no fim
+  conteudo.querySelectorAll('.pags button').forEach((b, i) => { b.setAttribute('aria-pressed', String(i === n)); b.classList.toggle('vista', paginaAberta.vistas.has(i)); });
+}
+function prepararFolhas() {
+  if (paginaAberta.rota !== location.hash) paginaAberta = { rota: location.hash, n: 0, vistas: new Set() };
+  if (conteudo.querySelector('.pags')) abrirPag(paginaAberta.n);
+}
+
+/** Chegou ao fim da página, tendo aberto todas as folhas? Conta como lida. */
 let olheiro = null;
 function observarLeitura() {
-  olheiro?.disconnect();
+  olheiro?.disconnect(); reverFim = null;
+  prepararFolhas();
   const fim = conteudo.querySelector('[data-lido]');
   if (!fim || !('IntersectionObserver' in window)) return;
   // Pular direto para o fim não é ler: precisa ter ficado pelo menos 20 segundos na página
@@ -298,10 +315,12 @@ function observarLeitura() {
   });
   const marcar = () => {
     if (!fim.isConnected) return; // já saiu da página
+    if (paginaAberta.vistas.size < conteudo.querySelectorAll('.pag').length) return; // ainda há folha fechada
     olho.disconnect();
     gravarLocal(LIDO_HOJE, { data: estado.dados.dataReferencia, ids: [...new Set([...lidoHoje(), fim.dataset.lido])] });
   };
   olheiro.observe(fim);
+  reverFim = () => { olho.unobserve(fim); olho.observe(fim); };
 }
 
 /** Desenha a tela do endereço atual, com transição suave. */
@@ -1248,7 +1267,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-quiz-prox], [data-lado], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-quiz-prox], [data-lado], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-pag], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1348,6 +1367,15 @@ document.addEventListener('click', (e) => {
   else if (alvo.dataset.dia) { estado.cal.dia = alvo.dataset.dia; estado.cal.mes = alvo.dataset.dia.slice(0, 7); atualizarHistorico(); }
   else if (alvo.dataset.acompanhar) alternarAcompanhar(alvo);
   else if (alvo.dataset.guardar) alternarGuardar(alvo);
+  else if (alvo.dataset.pag) {
+    abrirPag(Number(alvo.dataset.pag)); som('pagina');
+    // Volta ao começo da folha, com as abas à vista
+    const nav = conteudo.querySelector('.pags');
+    const topo = nav.parentElement.getBoundingClientRect().top + window.scrollY - document.querySelector('.topo').getBoundingClientRect().bottom;
+    if (window.scrollY > topo || alvo.classList.contains('pag-proxima')) window.scrollTo(0, topo);
+    if (alvo.classList.contains('pag-proxima')) nav.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
+    reverFim?.();
+  }
   else if (alvo.dataset.holo) {
     // Mapa: os botões vão direto; tocar no globo chega mais perto (e, no fim, volta ao mundo)
     const h = alvo.closest('.holograma');

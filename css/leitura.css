@@ -1,0 +1,77 @@
+/* =============================================================
+   leitura.css — Destaque do dia e Geopolítica em folhas de jornal.
+   Uma ficha curta em cima; depois quatro folhas, uma de cada vez.
+   O texto é o mesmo: muda só onde ele fica e o tamanho da entrada.
+   ============================================================= */
+.pagina-destaque .capa-leitura { min-height: min(390px, 54vh); border-radius: 0; }
+.pagina-destaque .capa-leitura-texto { gap: 8px; padding-bottom: 16px; }
+
+/* ---------- Ficha: a notícia inteira numa olhada ---------- */
+.pagina-destaque .trinta { margin-top: 14px; padding: 0 !important; border: 0 !important; }
+.pagina-destaque .trinta h2 { margin: 0; padding: 0 0 6px; font: 800 20px/1.2 var(--cartaz); font-stretch: 80%; color: var(--texto); border-bottom: 4px solid var(--fio); }
+.pagina-destaque .trinta dl { display: block; margin: 0; }
+.pagina-destaque .trinta dl > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: baseline; padding: 7px 0; border-bottom: 1px solid var(--borda-forte); }
+.pagina-destaque .trinta dt { font: 750 15px/1.35 var(--cartaz); font-stretch: 88%; color: var(--cor); }
+.pagina-destaque .trinta dd { font-size: 16.5px; line-height: 1.35; }
+
+/* ---------- As abas das folhas ---------- */
+.pags { position: sticky; top: calc(var(--altura-topo) + env(safe-area-inset-top)); z-index: 6; display: flex; gap: 0 3px; margin: 24px calc(-1 * var(--margem)) 0; padding: 6px var(--margem) 0; background: var(--fundo); border-bottom: 4px solid var(--fio); }
+.pags button { flex: 1 1 auto; min-height: 46px; padding: 8px 8px 6px; border: 0; border-top: 4px solid var(--cor); background: none; color: var(--texto-2); font: 760 17px/1.05 var(--cartaz); font-stretch: 80%; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pags button.vista { color: var(--texto); }
+.pags button[aria-pressed="true"] { background: var(--cor); color: #fff; }
+.pags button:focus-visible { outline: 3px solid var(--texto); outline-offset: -5px; }
+.pag:not([hidden]) { animation: vira-folha 0.2s ease-out; }
+@keyframes vira-folha { from { opacity: 0; transform: translateX(14px); } }
+
+/* ---------- Dentro da folha ---------- */
+.pagina-destaque .pag .parte { margin-top: 0; padding-top: 16px; border-top: 0; }
+.pagina-destaque .pag .parte + .parte { margin-top: 20px; border-top: 1px solid var(--fio); }
+.pagina-destaque .pag .parte > h2, .pagina-destaque .origem > h2 { margin: 0 0 8px; font: 820 25px/1.08 var(--cartaz); font-stretch: 78%; }
+.pagina-destaque .pag .texto-lido { gap: 9px; }
+.pagina-destaque .parte .texto-lido p, .pagina-destaque .pag .parte > p:not(.efeito) { font-size: 17px; line-height: 1.48; }
+.pagina-destaque .parte .texto-lido .lide, .pagina-destaque .parte .texto-lido.abre > p:first-child { font: 600 19.5px/1.36 var(--imprensa); color: var(--texto); }
+.pagina-destaque .parte .texto-lido:not(.abre) .lide { padding-left: 12px; border-left: 4px solid var(--cor); }
+.pagina-destaque .fileira { margin-top: 14px; }
+.pagina-destaque .numero-cartao { width: min(44vw, 190px); padding: 12px 14px; }
+.pagina-destaque .numero-cartao strong { font-size: 27px; } .pagina-destaque .numero-cartao p { margin-top: 5px; font-size: 14.5px; line-height: 1.32; }
+
+/* Falas: colunas separadas por fio, sem balão */
+.pagina-destaque .balao { gap: 10px; width: min(68vw, 300px); padding: 0 14px 0 0; border-radius: 0 !important; border-right: 1px solid var(--fio); background: none; box-shadow: none; }
+.pagina-destaque .balao:last-child { border-right: 0; }
+.pagina-destaque .balao blockquote { font-size: 18px; line-height: 1.35; font-style: italic; }
+.pagina-destaque .balao-rosto { display: none; }
+
+/* Notas ao lado do texto */
+.pagina-destaque .nao-sabemos { margin-top: 14px; padding: 10px 14px 12px; border-radius: 2px; background: #FFE9A8; color: #15222E !important; rotate: -0.4deg; box-shadow: 0 2px 3px rgba(10, 20, 30, 0.22); }
+.pagina-destaque .nao-sabemos :is(p, strong) { color: #15222E; } .pagina-destaque .nao-sabemos p { font-size: 16px; line-height: 1.42; }
+.pagina-destaque .acordo { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 18px; }
+.pagina-destaque .acordo > div { display: block; padding-top: 8px; border-top: 4px solid var(--bom); } .pagina-destaque .acordo > .nao { border-color: var(--atencao); }
+.pagina-destaque .acordo p { font: 400 15.5px/1.42 var(--imprensa); } .pagina-destaque .acordo strong { font: 780 17px/1.2 var(--cartaz); font-stretch: 84%; }
+.pagina-destaque .de-olho { gap: 0; } .pagina-destaque .de-olho li { padding-top: 7px; padding-bottom: 7px; border-bottom: 1px solid var(--borda-forte); font-size: 16.5px; line-height: 1.38; }
+.pagina-destaque .lados { gap: 8px; } .pagina-destaque .lado > summary { min-height: 60px; padding: 7px 12px; }
+.pagina-destaque .lado-corpo p { font-size: 16.5px; line-height: 1.44; } .pagina-destaque .lado-corpo { gap: 10px; padding-top: 10px; }
+.pagina-destaque .pag > .parte > .linha-abre { border-top: 0; }
+.pagina-destaque .pag > .parte > .linha-abre + .linha-abre { border-top: 1px solid var(--borda-forte); }
+.pagina-destaque .pag > .parte:has(> .linha-abre:first-child) { padding-top: 0; }
+
+.pag-proxima { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 58px; margin-top: 22px; padding: 8px 16px; border: 0; background: var(--cor); color: #fff; text-align: left; cursor: pointer; clip-path: polygon(0 0, 100% 0, 100% calc(100% - 20px), calc(100% - 20px) 100%, 0 100%); }
+.pag-proxima small { font-size: 15px; color: #fff; } .pag-proxima strong { margin-right: 14px; font: 820 23px/1.1 var(--cartaz); font-stretch: 78%; }
+
+/* ---------- Fim: fontes e o que falta ler ---------- */
+.pagina-destaque .origem, .pagina-destaque .continuar { margin-top: 30px; padding-top: 12px; }
+.pagina-destaque .fontes-fim { margin: 0; padding: 0; border: 0; }
+.pagina-destaque .continuar > h2 { margin-bottom: 4px; font: 820 25px/1.08 var(--cartaz); font-stretch: 78%; }
+.pagina-destaque .continuar-lista { gap: 0; }
+.pagina-destaque .continuar-lista a { padding: 10px 0; border-radius: 0; border-bottom: 1px solid var(--borda-forte); background: none; box-shadow: none; }
+
+@media (min-width: 768px) {
+  .pags { margin-left: 0; margin-right: 0; padding-left: 0; padding-right: 0; } .pags button { font-size: 20px; }
+  .leitura-lado > .origem { margin-top: 24px; }
+  .pagina-destaque .trinta dl { columns: 2; column-gap: 36px; } .pagina-destaque .trinta dl > div { break-inside: avoid; }
+}
+@media (prefers-reduced-motion: reduce) { .pag:not([hidden]) { animation: none; } }
+:root[data-movimento="reduzido"] .pag:not([hidden]) { animation: none; }
+/* No celular, as fontes e o "continue" aparecem na última folha */
+@media (max-width: 767px) { .pagina-destaque.meio :is(.leitura-lado, .continuar) { display: none; } }
+@media (max-width: 360px) { .pagina-destaque .trinta dl > div { grid-template-columns: 66px minmax(0, 1fr); } .pags button { padding-left: 4px; padding-right: 4px; } }
+@media (min-width: 768px) { .pagina-destaque .fileira.falas > * { flex: 1 1 200px; } }

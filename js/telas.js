@@ -884,21 +884,28 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const nomesDas = (l) => [...new Set((l || []).map((i) => fontes[i]?.fonte).filter(Boolean))].join(', ');
 
   const texto = (x) => emBlocos(x).map((p) => `<p>${comNumeros(esc(p))}</p>`).join('');
-  const parte = (titulo, corpo, icone, cor, classe = '') => (corpo ? `<section class="parte ${classe}" style="--cor:${cor}"><h2 class="com-icone">${iconeParte(icone, cor)}<span>${titulo}</span></h2>${corpo}</section>` : '');
+  // A primeira frase vai na frente, maior: quem só bate o olho já entende a parte
+  const comLide = (x) => {
+    const [primeiro = '', ...resto] = emBlocos(x);
+    const m = primeiro.match(/^(.{30,}?(?:[a-zà-ú0-9)”"]{2}|[A-Z]{2})[.!?]["”]?)\s+(?=["“]?[A-ZÀ-Ú])([\s\S]+)$/);
+    const blocos = m ? [m[1], m[2], ...resto] : [primeiro, ...resto];
+    return blocos.filter(Boolean).map((p, i) => `<p${i ? '' : ' class="lide"'}>${comNumeros(esc(p))}</p>`).join('');
+  };
+  const parte = (titulo, corpo, cor, classe = '') => (corpo ? `<section class="parte ${classe}" style="--cor:${cor}"><h2>${titulo}</h2>${corpo}</section>` : '');
 
   const efeito = efeitoNoDia(d.notas?.voce, chega.tipo) || IMPACTO[chega.tipo] || '';
 
   // Em 30 segundos
-  const linha30 = (rotulo, x, icone, cor) => (x ? `<div style="--cor:${cor}">${iconeParte(icone, cor)}<dt>${rotulo}</dt><dd>${esc(x)}</dd></div>` : '');
-  const resumo = `
+  const linha30 = (rotulo, x, cor) => (x ? `<div style="--cor:${cor}"><dt>${rotulo}</dt><dd>${esc(x)}</dd></div>` : '');
+  const resumo = (rapidos) => `
     <section class="trinta"><h2>${en ? 'In 30 seconds' : 'Em 30 segundos'}</h2><dl>
-      ${linha30(en ? 'What' : 'O quê', r30.oQue || primeiraFrase(d.oQueAconteceu), 'noticia', COR_PARTE.fato)}
-      ${linha30(en ? 'Why' : 'Por quê', r30.porQue || primeiraFrase(d.porQueImporta), 'alvo', COR_PARTE.importa)}
-      ${linha30(en ? 'You' : 'Você', efeito || r30.voce || primeiraFrase(chega.texto), 'pessoa', COR_PARTE.voce)}
-    </dl></section>`;
+      ${linha30(en ? 'What' : 'O quê', r30.oQue || primeiraFrase(d.oQueAconteceu), COR_PARTE.fato)}
+      ${linha30(en ? 'Why' : 'Por quê', r30.porQue || primeiraFrase(d.porQueImporta), COR_PARTE.importa)}
+      ${linha30(en ? 'You' : 'Você', efeito || r30.voce || primeiraFrase(chega.texto), COR_PARTE.voce)}
+    ${rapidos.map(([rotulo, valor]) => linha30(rotulo, valor, 'var(--texto-2)')).join('')}</dl></section>`;
 
   // Por que importa, com o que ainda não se sabe
-  const porque = d.porQueImporta || d.oQueNaoSabemos ? `${texto(d.porQueImporta)}${d.oQueNaoSabemos ? `<div class="nao-sabemos">${iconeParte('pergunta', COR_PARTE.duvida)}<p><strong>${t('O que ainda não sabemos')}</strong>${esc(semMarcas(d.oQueNaoSabemos))}</p></div>` : ''}` : '';
+  const porque = d.porQueImporta || d.oQueNaoSabemos ? `<div class="texto-lido">${comLide(d.porQueImporta)}</div>${d.oQueNaoSabemos ? `<div class="nao-sabemos"><p><strong>${t('O que ainda não sabemos')}</strong>${esc(semMarcas(d.oQueNaoSabemos))}</p></div>` : ''}` : '';
 
   // Como chega em você: a frase de efeito, o texto e, com um toque, o caminho e as notas
   const caminho = cadeia.length > 1 && chega.tipo !== 'nenhum' ? `
@@ -929,8 +936,8 @@ export function telaAnalise(analise, dados, opcoes = {}) {
           <p class="lado-fontes"><small>${en ? 'Who tells it this way' : 'Quem conta assim'}</small>${l.fontes.map((f) => `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.fonte)}${f.estatal ? ` (${en ? 'state' : 'estatal'})` : ''}</a>`).join('')}</p></div>
       </details>`; }).join('')}</div>
       <div class="acordo">
-        ${cl.ondeConcordam ? `<div class="sim">${iconeParte('check', 'var(--bom)')}<p><strong>${en ? 'Where they agree' : 'Onde concordam'}</strong>${esc(cl.ondeConcordam)}</p></div>` : ''}
-        ${cl.ondeDivergem ? `<div class="nao">${iconeParte('balanca', 'var(--atencao)')}<p><strong>${en ? 'Where they split' : 'Onde discordam'}</strong>${esc(cl.ondeDivergem)}</p></div>` : ''}
+        ${cl.ondeConcordam ? `<div class="sim"><p><strong>${en ? 'Where they agree' : 'Onde concordam'}</strong>${esc(cl.ondeConcordam)}</p></div>` : ''}
+        ${cl.ondeDivergem ? `<div class="nao"><p><strong>${en ? 'Where they split' : 'Onde discordam'}</strong>${esc(cl.ondeDivergem)}</p></div>` : ''}
       </div>
       ${cl.faltaOlhar ? `<p class="subtitulo">${en ? 'Missing view' : 'Olhar que falta'}: ${esc(cl.faltaOlhar)}</p>` : ''}` : '';
 
@@ -945,10 +952,9 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const quando = fr.quando || dataFato;
   // O que antes ficava em gavetas e agora aparece ao longo da leitura
   const jaDito = [d.titulo, d.emUmaFrase, r30.oQue].join(' ').toLowerCase();
-  const rapidos = [['mapa', en ? 'Where' : 'Onde', fr.onde], ['calendario', en ? 'When' : 'Quando', quando], ['grupo', en ? 'Who' : 'Quem', fr.quem]]
+  const rapidos = [[en ? 'Where' : 'Onde', fr.onde], [en ? 'When' : 'Quando', quando], [en ? 'Who' : 'Quem', fr.quem]]
     // Só o que o título e o resumo ainda não disseram ("sem data clara" não informa nada)
-    .filter(([, , v]) => v && !/^(?:sem data|no clear date|unclear)/i.test(v) && !String(v).split(/\s*,\s*/).every((x) => jaDito.includes(x.toLowerCase())));
-  const fichas = rapidos.length ? `<dl class="fichas">${rapidos.map(([icone, rotulo, valor]) => `<div>${iconeParte(icone, COR_PARTE.fato)}<dt>${rotulo}</dt><dd>${esc(valor)}</dd></div>`).join('')}</dl>` : '';
+    .filter(([, v]) => v && !/^(?:sem data|no clear date|unclear)/i.test(v) && !String(v).split(/\s*,\s*/).every((x) => jaDito.includes(x.toLowerCase())));
   const numerosHtml = fileira((d.numeros || []).map((x) => `<div class="numero-cartao"><strong>${esc(x.valor)}</strong><p>${esc(x.significado)}</p></div>`), en ? 'In numbers' : 'Em números', 'numeros');
   const iniciais = (nome) => String(nome).split(/\s+/).filter((x) => /^[A-ZÀ-Ú]/.test(x)).slice(0, 2).map((x) => x[0]).join('') || String(nome).slice(0, 1).toUpperCase();
   const falasHtml = fileira(falas.map((q) => `
@@ -957,9 +963,9 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const acompanharHtml = d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const grupos = [['fato', conta(['fato']), en ? 'Facts' : 'Fatos'], ['versao', conta(['alegacao', 'declaracao']), en ? 'Claims' : 'Versões'], ['falta', conta(['nao_confirmado']), en ? 'Unconfirmed' : 'Não confirmado'], ['analise', conta(['analise']), en ? 'Analysis' : 'Análise']].filter((g) => g[1]);
   const barraFatos = grupos.length ? `<div class="barra-fatos" aria-hidden="true">${grupos.map(([c, n]) => `<i class="${c}" style="flex:${n}"></i>`).join('')}</div><p class="barra-legenda">${grupos.map(([c, n, nome]) => `<span class="${c}">${nome} <b>${n}</b></span>`).join('')}</p>` : '';
-  const aprofundar = [
-    linhaAbre(en ? 'Facts and claims' : 'Fatos e versões', previaFatos, !afirmacoes.length ? '' : barraFatos + afirmacoes.map((a) => `
-      <div class="fato-versao ${a.tipo}"><small>${esc(AFIRMACAO[a.tipo] || '')}</small><p>${esc(a.texto)}</p>${a.fontes?.length ? `<small class="de-onde">${esc(nomesDas(a.fontes))}</small>` : ''}</div>`).join('')),
+  const fatosHtml = linhaAbre(en ? 'Facts and claims' : 'Fatos e versões', previaFatos, !afirmacoes.length ? '' : barraFatos + afirmacoes.map((a) => `
+      <div class="fato-versao ${a.tipo}"><small>${esc(AFIRMACAO[a.tipo] || '')}</small><p>${esc(a.texto)}</p>${a.fontes?.length ? `<small class="de-onde">${esc(nomesDas(a.fontes))}</small>` : ''}</div>`).join(''));
+  const verHtml = [
     linhaAbre(en ? 'Photos and video' : 'Fotos e vídeo', [plural(fotosDaPagina, en ? 'photo' : 'foto', en ? 'photos' : 'fotos'), plural(videos, en ? 'video' : 'vídeo', en ? 'videos' : 'vídeos')].filter(Boolean).join(', '), blocoMidia(d.midia, dc?.fotos || [], { semTitulo: true })),
     linhaAbre(en ? 'On the map' : 'No mapa', [d.holograma?.lugar || d.lugar, d.dataDoFatoObs].filter(Boolean).join(' · '), d.holograma || d.dataDoFatoObs ? `${d.dataDoFatoObs ? `<p class="subtitulo">${esc(d.dataDoFatoObs)}</p>` : ''}${holograma(d.holograma)}` : ''),
   ].join('');
@@ -970,12 +976,27 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const doDia = fontes.filter((f) => !f.antes); const antes = fontes.filter((f) => f.antes);
   const origem = `
     ${blocoSelo(d.checagem, d.revisao)}
-    <div class="fontes-fim"><h3>${t('Fontes')}</h3><p>${contagemFontes(fontes)}</p>${lista(doDia)}${antes.length ? gaveta(en ? 'From earlier days, for context' : 'De dias anteriores, para o contexto', lista(antes)) : ''}</div>`;
+    ${linhaAbre(t('Fontes'), contagemFontes(fontes), `<div class="fontes-fim">${lista(doDia)}${antes.length ? gaveta(en ? 'From earlier days, for context' : 'De dias anteriores, para o contexto', lista(antes)) : ''}</div>`)}`;
+
+  // Quatro folhas, como um jornal: uma pergunta por vez
+  const folhas = [
+    { nome: en ? 'The facts' : 'O fato', cor: '#1C6FA8', corpo: [
+      parte(t('O que aconteceu'), d.oQueAconteceu ? `<div class="texto-lido abre">${comLide(d.oQueAconteceu)}</div>${numerosHtml}` : '', COR_PARTE.fato),
+      parte(en ? 'Who said what' : 'Quem disse o quê', falasHtml, COR_PARTE.fala),
+      verHtml ? `<div class="parte">${verHtml}</div>` : ''] },
+    { nome: en ? 'The why' : 'O porquê', cor: '#B23A2E', corpo: [
+      parte(en ? 'The context' : 'O contexto', d.contexto ? `<div class="texto-lido">${comLide(d.contexto)}</div>` : '', COR_PARTE.contexto),
+      parte(en ? 'Why it matters' : 'Por que importa', porque, COR_PARTE.importa),
+      parte(en ? 'What to follow' : 'O que acompanhar', acompanharHtml, COR_PARTE.olho)] },
+    { nome: en ? 'The sides' : 'Os lados', cor: '#6A4BB0', corpo: [
+      parte(t('Como cada lado vê'), lados, COR_PARTE.lados),
+      fatosHtml ? `<div class="parte">${fatosHtml}</div>` : ''] },
+    { nome: en ? 'You' : 'Você', cor: '#8A5A00', corpo: [parte(t('Como chega em você'), voce, COR_PARTE.voce, 'para-voce')] },
+  ].map((f) => ({ ...f, corpo: f.corpo.join('') })).filter((f) => f.corpo);
 
   const mais = `${opcoes.botao || ''}${botaoPerguntar(tipo)}${dc ? `<a class="botao" href="#area/${esc(dc.area)}">${en ? 'Section' : 'Caderno'} ${esc(nomeCaixa(dc.area))}</a>` : ''}`;
   return `
     <div class="tela tela-leitura pagina-destaque">
-      <div class="barra-leitura" aria-hidden="true"></div>
       ${capaLeitura({
         area: dc ? dc.area : 'geopolitica',
         imagem: d.imagem || (dc && d.midia?.fotos?.[0]?.url) || '', credito: d.imagem || !dc ? d.credito : d.midia?.fotos?.[0]?.credito,
@@ -985,19 +1006,12 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       })}
       <div class="acoes-linha">${botaoOuvir(tipo)}${botaoCompartilhar(tipo)}${opcoes.guardar || ''}${mais ? `<details class="menu-mais"><summary aria-label="${en ? 'More options' : 'Mais opções'}"><span aria-hidden="true">•••</span></summary><div>${mais}</div></details>` : ''}</div>
       ${opcoes.historia || ''}
-      <div class="leitura-grade"><div>
-      ${resumo}${fichas}
-      <article class="corpo-destaque">
-        ${parte(t('O que aconteceu'), texto(d.oQueAconteceu) ? `<div class="texto-lido abre">${texto(d.oQueAconteceu)}</div>${numerosHtml}` : '', 'noticia', COR_PARTE.fato)}
-        ${parte(en ? 'Who said what' : 'Quem disse o quê', falasHtml, 'aspas', COR_PARTE.fala)}
-        ${parte(en ? 'The context' : 'O contexto', texto(d.contexto) ? `<div class="texto-lido">${texto(d.contexto)}</div>` : '', 'livro', COR_PARTE.contexto)}
-        ${parte(en ? 'Why it matters' : 'Por que importa', porque, 'alvo', COR_PARTE.importa)}
-        ${parte(t('Como chega em você'), voce, 'pessoa', COR_PARTE.voce, 'para-voce')}
-        ${parte(t('Como cada lado vê'), lados, 'balanca', COR_PARTE.lados)}
-        ${parte(en ? 'What to follow' : 'O que acompanhar', acompanharHtml, 'olho', COR_PARTE.olho)}
-      </article></div>
-      <div class="leitura-lado">${parte(en ? 'Go deeper' : 'Para aprofundar', aprofundar, 'lampada', COR_PARTE.contexto, 'aprofundar')}
-      ${parte(en ? 'Where it came from' : 'De onde veio', origem, 'link', COR_PARTE.fato)}</div></div>
+      ${resumo(rapidos)}
+      <div class="leitura-grade"><article class="corpo-destaque">
+        ${folhas.length > 1 ? `<nav class="pags" aria-label="${en ? 'Pages of this story' : 'Folhas desta notícia'}">${folhas.map((f, i) => `<button type="button" data-pag="${i}" aria-pressed="${!i}" style="--cor:${f.cor}">${f.nome}</button>`).join('')}</nav>` : ''}
+        ${folhas.map((f, i) => `<div class="pag"${i ? ' hidden' : ''} style="--cor:${f.cor}">${f.corpo}${folhas[i + 1] ? `<button type="button" class="pag-proxima" data-pag="${i + 1}" style="--cor:${folhas[i + 1].cor}"><small>${en ? 'Next page' : 'Próxima folha'}</small><strong>${folhas[i + 1].nome}</strong></button>` : ''}</div>`).join('')}
+      </article>
+      <div class="leitura-lado">${parte(en ? 'Where it came from' : 'De onde veio', origem, COR_PARTE.fato, 'origem')}</div></div>
       ${continuarHtml}
 
       ${opcoes.comOutros && analise.tambemImporta?.length ? `
