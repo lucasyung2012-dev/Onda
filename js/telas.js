@@ -30,7 +30,7 @@ const AFIRMACAO = traduzido({
 /** Tira as marcas de fonte que a IA deixa no meio do texto: "(fonte [3])", "[2]", "(0, 1)". */
 const semMarcas = (s) => String(s || '')
   .replace(/\s*\((?:fontes?|sources?)\s*\[?[\d,\s]+\]?\)/gi, '')
-  .replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '')
+  .replace(/(?:\s+(?:em|in))?\s*\[\d+(?:\s*,\s*\d+)*\](?:\s*(?:,|e|and)\s*\[\d+(?:\s*,\s*\d+)*\])*/g, '') // "nos textos [3] e [4]", "críticas em [5] mostram"
   .replace(/\s*\(\d(?:\s*,\s*\d)+\)/g, '');
 
 /** Endereço de site vira nome: "www12.senado.leg.br" → "Senado"; nomes comuns ficam como estão. */
@@ -1221,7 +1221,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
 
   // 5. Como funciona (e quem é quem, num toque)
   if (tema.comoFunciona) {
-    cartao(en ? 'How it works' : 'Como funciona', 'engrenagem', '#4F86C6', `<p class="aula-ideia">${esc(semMarcas(tema.comoFuncionaIdeia || primeiraFrase(tema.comoFunciona)))}</p>
+    cartao(en ? 'How it works' : 'Como funciona', 'engrenagem', '#4F86C6', `<p class="aula-ideia">${esc(semMarcas(tema.comoFuncionaIdeia || primeiraFrase(tema.comoFunciona, 280)))}</p>
       ${tema.exemplo ? `<div class="uma-frase"><p class="rotulo">${en ? 'A real example' : 'Um exemplo de verdade'}</p><p>${esc(semMarcas(tema.exemplo))}</p></div>` : ''}
       ${lerMais(tema.comoFunciona)}
       ${extra(en ? 'Who is who' : 'Quem é quem', (tema.atores || []).map((x) => `<p><strong>${esc(x.nome)}</strong><br>${esc(semMarcas(x.quer))}</p>`).join(''))}`);
@@ -1256,7 +1256,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
   // 9. E você com isso? Primeiro o efeito, depois o caminho
   if (tema.eHoje || tema.cadeia?.length || tema.chegaEmVoce?.texto) {
     cartao(en ? 'And you?' : 'E você com isso?', 'pessoa', '#9A6B00', `
-      ${tema.chegaEmVoce?.texto ? `<p class="aula-frase">${esc(IMPACTO[tema.chegaEmVoce.tipo] || (en ? 'For you' : 'Para você'))}</p><p class="aula-ideia">${esc(semMarcas(tema.chegaEmVoce.texto))}</p>` : ''}
+      ${tema.chegaEmVoce?.texto ? `<p class="aula-frase">${esc(IMPACTO[tema.chegaEmVoce.tipo] || (en ? 'For you' : 'Para você'))}</p><p class="aula-ideia">${esc(semMarcas(tema.chegaEmVoce.texto))}</p>` : tema.chegaEmVoce?.tipo === 'nenhum' ? `<p class="aula-frase">${en ? 'It does not change your day' : 'Não muda o seu dia'}</p><p class="aula-ideia">${en ? 'But it helps you understand the world.' : 'Mas ajuda a entender o mundo.'}</p>` : ''}
       ${extra(en ? 'The path to you' : 'O caminho até você', tema.cadeia?.length ? `<ol class="caminho">${tema.cadeia.map((c) => `<li>${esc(semMarcas(c.passo))}</li>`).join('')}</ol>` : '')}
       ${extra(en ? 'In the news now' : 'Nas notícias de agora', tema.eHoje ? paragrafos(tema.eHoje) : '')}`);
   }

@@ -129,6 +129,15 @@ async function analisar(fato, hojeData, palavras = []) {
   const materias = [];
   for (const m of fato.materias) if (!vistas.has(m.fonte)) { vistas.add(m.fonte); materias.push(m); }
   for (const m of fato.materias) if (materias.length < MAX_MATERIAS && !materias.includes(m)) materias.push(m);
+  // Duas vagas para o que o grupo costuma deixar de fora (23/12): a ligação com o Brasil e em que pé a história está
+  if (palavras.length >= 2) {
+    const perto = await buscarOutrasLinhas(palavras, { jaUsadas: fato.materias.map((m) => m.link), dias: 3, maximo: 40, minimo: 2 }).catch(() => []);
+    const brasil = perto.find((m) => /\bbras(?:il|ileir[oa]s?)\b|\bbrazil(?:ian)?\b/i.test(m.titulo));
+    const decisao = perto.find((m) => m !== brasil && /\b(?:veto|assinar?|sancion\w+|sign(?:s|ing)?|unsure|decid\w+|undecided|next|pr[oó]xim\w+|falta)\b/i.test(m.titulo));
+    const extras = [brasil, decisao].filter(Boolean);
+    materias.splice(Math.min(materias.length, MAX_MATERIAS - extras.length), extras.length, ...extras);
+    if (extras.length) console.log(`  Também entram: ${extras.map((m) => m.titulo).join(' | ')}`);
+  }
   // Abre as matérias: o resumo do feed tem só uma ou duas frases
   const { lidas: usadas, abertas } = await lerMaterias(materias.slice(0, MAX_MATERIAS), { abrir: MAX_MATERIAS });
   console.log(`  ${usadas.length} matérias (${abertas.filter((x) => x.texto).length} abertas)`);
@@ -180,6 +189,7 @@ Cuidados (erros que já aconteceram):
 - Copie os números exatamente como estão nas matérias (se a matéria diz "3 lançadores atingidos", não escreva "1 lançador destruído").
 - Em "porQueImporta" e na "cadeia", não diga que algo JÁ está acontecendo (ex.: "já afeta o mercado de energia") se as matérias não dizem isso.
 - Toda afirmação, inclusive "analise", precisa citar as matérias em que se apoia.
+- Se uma matéria diz que o Brasil está envolvido, isso ENTRA em "chegaEmVoce" e no texto. Se falta uma decisão (assinatura, votação, julgamento), diga em "oQueAconteceu" quem decide e o que falta.
 - Não force uma ligação com o Brasil. Se as matérias não falam de energia, preços ou comércio, não invente um caminho até o seu bolso (ex.: "pode subir o preço da energia"): a cadeia pode terminar dizendo que, por enquanto, não há efeito claro no Brasil, e "chegaEmVoce" pode ser "nenhum".`;
 
   const { resposta, provedor, modelo } = await perguntarIA({

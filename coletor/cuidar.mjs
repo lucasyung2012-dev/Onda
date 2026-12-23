@@ -30,7 +30,8 @@ const VAZIAS = new Set('para pelo pela pelos pelas como mais menos sobre entre u
 
 export const semMarcas = (s) => String(s || '')
   .replace(/\s*\((?:fontes?|sources?|mat[eé]rias?)\s*\[?[\d,\se]+\]?\)/gi, '')
-  .replace(/\s*\[\d+(?:\s*,\s*\d+)*\]/g, '')
+  .replace(/(?:\s+(?:em|in))?\s*\[\d+(?:\s*,\s*\d+)*\](?:\s*(?:,|e|and)\s*\[\d+(?:\s*,\s*\d+)*\])*/g, '') // "nos textos [3] e [4]", "críticas em [5] mostram"
+  .replace(/,?\s*conforme (?:descrito|citado|mostrado) nos textos(?=[.,;]|$)/gi, '')
   .replace(/[ \t]{2,}/g, ' ').trim();
 
 // Não corta em "3.500", "Dr. Fulano" nem "U.S. Navy"
@@ -38,6 +39,23 @@ const frasesDe = (p) => (p.match(/[\s\S]*?(?:(?<!\b(?:Dr|Dra|Sr|Sra|St|[Gg]en|[P
 const contar = (s) => String(s).split(/\s+/).filter(Boolean).length;
 const fortes = (s) => new Set(String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z]{4,}/g)?.filter((p) => !VAZIAS.has(p)) || []);
 const numeros = (s) => String(s).match(/\d+(?:[.,]\d+)*/g) || [];
+
+/** A mesma "primeira vez" com dois anos na aula (23/12: transplante em 1956 na linha do tempo e 1958 na curiosidade). */
+export function anoEmConflito(frase, linha = []) {
+  const ano = (s) => String(s).match(/\b1\d{3}\b|\b20\d{2}\b/)?.[0];
+  if (!ano(frase) || !/primeir/i.test(frase)) return false;
+  const palavras = (s) => new Set([...fortes(s)].filter((p) => !/^(?:primeir|celula|tronco)/.test(p)));
+  const x = palavras(frase);
+  return linha.some((l) => /primeir/i.test(l.oQue) && ano(l.quando) && ano(l.quando) !== ano(frase) && [...palavras(l.oQue)].some((p) => x.has(p)));
+}
+
+/** No máximo 2 números do mesmo estudo ou ensaio (mesma fonte e mesmo ano). */
+export function numerosVariados(lista = []) {
+  const grupo = (n) => `${n.fonte}|${String(n.significado).match(/\b(?:19|20)\d{2}\b/)?.[0] || ''}`;
+  const estudos = new Set(lista.filter((n) => /\b(?:ensaio|estudo)\b/i.test(n.significado)).map(grupo));
+  const vistos = {};
+  return lista.filter((n) => !estudos.has(grupo(n)) || (vistos[grupo(n)] = (vistos[grupo(n)] || 0) + 1) <= 2);
+}
 
 /** Frase parecida: 60% das palavras fortes da menor também estão na outra. */
 export function parecidas(a, b) {

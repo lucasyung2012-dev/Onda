@@ -26,7 +26,7 @@ const ler = async (n, padrao = null) => { try { return JSON.parse(await readFile
 const gravar = (n, d) => writeFile(new URL(n, RAIZ), JSON.stringify(d) + '\n', 'utf8');
 const AREAS = ['brasil', 'economia', 'esporte', 'ciencia', 'tecnologia', 'saude', 'educacao', 'musica', 'cultura', 'games', 'cinema'];
 const POR_PEDIDO = 32; // com 40, a resposta às vezes não coube (teste de 23/12)
-const PEDIDOS = Number(process.env.PEDIDOS_MANCHETES ?? 2);
+const PEDIDOS = Number(process.env.PEDIDOS_MANCHETES ?? 0) /* desligado até o teste de duas semanas; ligue com 1 */;
 const PAUSA = Number(process.env.PAUSA_IA ?? 65000);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -130,7 +130,8 @@ async function principal() {
   const capas = Object.values(arquivos['capas.json']?.cadernos || {}).flat();
   const deAreas = AREAS.map((a) => arquivos[`area-${a}.json`]?.fatos || []);
   const geo = arquivos['hoje.json']?.fatos || [];
-  const fila = [...capas, ...geo.slice(0, 12), ...deAreas.flatMap((l) => l.slice(0, 9)), ...geo.slice(0, 40), ...deAreas.flatMap((l) => l.slice(9)), ...geo.slice(40, 150)];
+  // Começa só pela geopolítica: no teste de 23/12, esporte, jogos e NASA foram os que mais erraram
+  const fila = process.env.MANCHETES_TUDO ? [...capas, ...geo.slice(0, 12), ...deAreas.flatMap((l) => l.slice(0, 9)), ...geo.slice(0, 40), ...deAreas.flatMap((l) => l.slice(9)), ...geo.slice(40, 150)] : geo.slice(0, 40);
   const faltam = [...new Set(fila.filter((f) => !emPortugues(f)).map((f) => f.titulo))].filter((x) => !(x in guardadas)); // recusada fica guardada vazia: não gasta IA de novo
   console.log(`Manchetes: ${faltam.length} para traduzir, ${Object.values(guardadas).filter(Boolean).length} já guardadas.`);
 

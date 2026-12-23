@@ -31,7 +31,7 @@
 // =============================================================
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { semMarcas, parecidas } from './cuidar.mjs';
+import { semMarcas, parecidas, anoEmConflito, numerosVariados } from './cuidar.mjs';
 import { perguntarIA, temIA } from './ia.mjs';
 import * as fila from './fila.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
@@ -468,6 +468,12 @@ async function principal() {
   for (const [k, antes] of [['comoFuncionaIdeia', ['emUmaFrase', 'paraComecarIdeia']], ['historiaIdeia', ['emUmaFrase', 'paraComecarIdeia', 'comoFuncionaIdeia']]]) {
     if (aula[k] && antes.some((a) => aula[a] && parecidas(aula[a], aula[k]))) aula[k] = '';
   }
+  // A frase da história precisa contar uma mudança: sem ano, vale a 1ª frase do capítulo que tem um
+  if (!/\b1\d{3}\b|\b20\d{2}\b/.test(aula.historiaIdeia || '')) {
+    aula.historiaIdeia = semMarcas(String(aula.historia || '')).split(/(?<=[.!?])\s+/).find((f) => f.length <= 220 && /\b1\d{3}\b|\b20\d{2}\b/.test(f)) || aula.historiaIdeia || '';
+  }
+  aula.numeros = numerosVariados(aula.numeros);
+  aula.voceSabia = (aula.voceSabia || []).filter((v) => !anoEmConflito(v, aula.linhaDoTempo));
 
   // Revisor: confere números, datas e as partes mais arriscadas da aula com as fontes.
   try {
