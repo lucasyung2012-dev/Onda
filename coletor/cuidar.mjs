@@ -71,15 +71,36 @@ function semEnchimento(f) {
   return SO_VAZIO.test(t) && !PROTEGE.test(t) && !numeros(t).length && !nomes(t).length && contar(t) <= 14 ? '' : t;
 }
 
+/**
+ * "Bill" é projeto: só vira lei depois de assinado (teste de 23/12: "Congresso aprova
+ * lei" quando o presidente ainda nem tinha decidido). Vale se nenhuma matéria falar em sanção.
+ */
+function projetoNaoELei(d, materias) {
+  const fontes = materias.map((m) => `${m.titulo} ${m.resumo || ''}`).join(' ');
+  if (!/\b(?:bill|projeto de lei|PL)\b/i.test(fontes) || /\b(?:signed (?:it )?into law|signs? .{0,30}(?:into law|bill)|became law|sancion(?:a|ou|ada)|promulg\w+)\b/i.test(fontes)) return 0;
+  let n = 0;
+  const trocar = (s) => s.replace(/\b(aprov\w+)\s+(a |uma )?(nova )?lei\b/gi, (_, v, artigo, nova) => { n++; return `${v} ${artigo ? (/^a/i.test(artigo) ? 'o ' : 'um ') : ''}${nova ? 'novo ' : ''}projeto de lei`; })
+    .replace(/\b(aprovação) d(a|e uma) lei\b/gi, (_, v, a) => { n++; return `${v} d${a === 'a' ? 'o' : 'e um'} projeto de lei`; });
+  const andar = (o) => { for (const [k, v] of Object.entries(o || {})) { if (['fontesUsadas', 'fontes', 'link', 'url', 'midia', 'checagem', 'revisao'].includes(k)) continue; if (typeof v === 'string') o[k] = trocar(v); else if (v && typeof v === 'object') andar(v); } };
+  andar(d);
+  return n;
+}
+const CASA = { no: 'na', do: 'da', ao: 'à', o: 'a', pelo: 'pela', No: 'Na', Do: 'Da', Ao: 'À', O: 'A', Pelo: 'Pela' };
+/** "no House" vira "na Câmara"; "1.1%" vira "1,1%". */
+const emPortuguesClaro = (s) => s.replace(/\b([Nn]o|[Dd]o|[Aa]o|[Oo]|[Pp]elo) House\b(?! of (?!Representatives)| [A-Z])(?: of Representatives)?/g, (_, a) => `${CASA[a] || 'a'} Câmara`)
+  .replace(/(\d)\.(\d{1,2})(?=\s?%)/g, '$1,$2');
+
 const emIngles = (f) => (f.match(INGLES) || []).length >= 3;
 
 /** Arruma o destaque no lugar e devolve a lista do que mudou (vai para o registro do robô). */
-export function cuidarTexto(d) {
+export function cuidarTexto(d, materias = []) {
   const feitos = [];
+  const leis = projetoNaoELei(d, materias);
+  if (leis) feitos.push(`"lei" → "projeto de lei" (${leis}x: nenhuma matéria fala em sanção)`);
   const andar = (o) => { // tira as marcas de fonte de todos os textos (menos títulos e links das matérias)
     for (const [k, v] of Object.entries(o || {})) {
       if (['fontesUsadas', 'fontes', 'link', 'url', 'imagem', 'midia', 'fotos', 'palavras', 'origem', 'checagem'].includes(k)) continue;
-      if (typeof v === 'string') o[k] = semMarcas(v); else if (v && typeof v === 'object') andar(v);
+      if (typeof v === 'string') o[k] = emPortuguesClaro(semMarcas(v)); else if (v && typeof v === 'object') andar(v);
     }
   };
   andar(d);

@@ -28,6 +28,7 @@ import { comoCadaLadoVe } from './lados.mjs';
 import { carregarChecadores, checarFato, passa, refinarNivel, atribuirTitulo, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 import { revisarDestaque, numerosSuspeitos } from './revisor.mjs';
 import { lerMaterias } from './abrir.mjs';
+import { buscarOutrasLinhas } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -53,6 +54,7 @@ Regras que nunca podem ser quebradas:
 - Use SOMENTE as informações das matérias fornecidas. Não invente fatos, números, datas, citações ou fontes.
 - Atribuição: fato que vem da reportagem de UM veículo ("segundo o Washington Post", "fontes disseram ao jornal X") sai sempre atribuído, no título e no texto ("diz o X", "segundo o X"), nunca como fato comprovado. A situação de uma lei ou projeto (apresentado, aprovado, sancionado, em vigor) é exatamente a que as fontes dizem. Nunca acrescente competição, vaga, edição, ano ou evento futuro que as fontes não citem.
 - Não confunda declaração oficial com fato comprovado. Não apresente previsão como certeza.
+- Etapa certa: "bill" é PROJETO de lei; só escreva "lei" se as matérias dizem que foi sancionada ou assinada. "House" é a Câmara, "Senate" é o Senado, "Congress" são os dois: diga qual aprovou e o que falta (ex.: a assinatura do presidente).
 - Gravidade não é o mesmo que importância histórica; repercussão na mídia não é relevância estratégica.
 - Não exagere o impacto no Brasil. Se não há impacto relevante no dia a dia, diga isso.
 - O número de veículos que publicaram NÃO é critério de importância.
@@ -121,7 +123,7 @@ const CAMADAS = ['economia', 'precos', 'energia', 'politica', 'seguranca', 'tecn
 const TIPOS_AFIRMACAO = ['fato', 'declaracao', 'alegacao', 'nao_confirmado', 'analise'];
 const TIPOS_IMPACTO = ['direto', 'indireto', 'risco', 'nenhum'];
 
-async function analisar(fato, hojeData) {
+async function analisar(fato, hojeData, palavras = []) {
   // Prioriza matérias de fontes diferentes, para a IA ver vários olhares.
   const vistas = new Set();
   const materias = [];
@@ -131,13 +133,18 @@ async function analisar(fato, hojeData) {
   const { lidas: usadas, abertas } = await lerMaterias(materias.slice(0, MAX_MATERIAS), { abrir: MAX_MATERIAS });
   console.log(`  ${usadas.length} matérias (${abertas.filter((x) => x.texto).length} abertas)`);
 
+  // Em que pé a história está: só os títulos mais novos sobre o mesmo assunto
+  const recentes = palavras.length >= 2 ? await buscarOutrasLinhas(palavras, { jaUsadas: usadas.map((m) => m.link), dias: 2, maximo: 8, minimo: 2 }).catch(() => []) : [];
   const texto = usadas.map((m, i) =>
     `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nTexto: ${m.resumo || '(sem resumo)'}`).join('\n\n');
 
   const usuario = `Hoje é ${hojeData} (horário de Brasília). Analise o acontecimento abaixo, usando apenas estas matérias:
 
 ${texto}
-
+${recentes.length ? `
+Outros títulos recentes sobre o assunto (não numere nem cite como fonte; servem para não errar a etapa da história e para "oQueNaoSabemos" e "oQueAcompanhar"):
+${recentes.map((m) => `- ${m.titulo}`).join('\n')}
+` : ''}
 ${REGUA}
 
 Responda neste formato JSON (todos os campos são obrigatórios):
@@ -290,7 +297,7 @@ async function principal() {
 
   await esperar(65000); // respeita o limite de uso por minuto do plano gratuito
   console.log('3/4 Analisando o destaque…');
-  const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData);
+  const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || []);
 
   // Etapa 3 (opcional): se falhar, o destaque sai do mesmo jeito, sem os lados.
   let lados = null;
@@ -320,7 +327,7 @@ async function principal() {
     diagnostico.revisao = erro.message.slice(0, 300); // fica anotado no destaque
   }
 
-  for (const x of cuidarTexto(analise)) console.log(`  Texto: ${x}`);
+  for (const x of cuidarTexto(analise, usadas)) console.log(`  Texto: ${x}`);
 
   // O selo final: a origem que a IA achou entra na conta, e o título de relato diz quem contou
   checagem = refinarNivel(checagem, destaque.materias, analise.origem);

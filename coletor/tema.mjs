@@ -31,7 +31,7 @@
 // =============================================================
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
-import { semMarcas } from './cuidar.mjs';
+import { semMarcas, parecidas } from './cuidar.mjs';
 import { perguntarIA, temIA } from './ia.mjs';
 import * as fila from './fila.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
@@ -280,7 +280,7 @@ Textos sobre a história:
 ${material(artigos, PALAVRAS.historia)}
 
 Conte como chegamos até aqui. JSON:
-{"historiaIdeia": "<a ideia principal deste capítulo em UMA frase curta, até 140 caracteres>",
+{"historiaIdeia": "<o que MUDOU do começo até hoje, em UMA frase curta com pelo menos um ano, até 140 caracteres; não defina o tema de novo>",
  "historia": "<4 a 6 parágrafos separados por \\n\\n, em ordem cronológica, como capítulos de uma história>",
  "linhaDoTempo": [{"quando": "<ano ou data que está nos textos>", "oQue": "<o que aconteceu>", "fonte": <índice [n] do texto>}]}
 Linha do tempo: 5 marcos, os que mais mudaram a história, cada um em até 15 palavras, só com datas que aparecem nos textos, um marco por acontecimento (não repita o mesmo fato em duas datas, como "processo de adesão" e "entrada oficial"), escritas em português (ex.: "julho de 1944", "27 de dezembro de 1945").`, 4000, (r) => {
@@ -295,13 +295,13 @@ Textos sobre a estrutura e o funcionamento:
 ${material(artigos, PALAVRAS.funcionamento)}
 
 Explique como o tema funciona por dentro. JSON:
-{"comoFuncionaIdeia": "<a ideia principal deste capítulo em UMA frase curta, até 140 caracteres>",
+{"comoFuncionaIdeia": "<o mecanismo em UMA frase curta, até 140 caracteres: o que faz o quê; não defina o tema de novo>",
  "comoFunciona": "<3 a 5 parágrafos separados por \\n\\n: regras, quem decide, quem paga, quem manda, como as peças se encaixam>",
 
  "exemplo": "<UM exemplo concreto que está nos textos (um caso, um país, uma pessoa pública, um produto) mostrando o tema funcionando, até 45 palavras; vazio se os textos não trazem>",
  "numeros": [{"valor": "<número exatamente como nos textos, com unidade>", "significado": "<o que ele mostra>", "fonte": <índice [n]>}],
  "voceSabia": ["<1 ou 2 curiosidades surpreendentes e verdadeiras que estão nos textos, em 1 frase cada>"]}
-Números: 3 a 5, os mais importantes primeiro, só os que aparecem nos textos. Prefira os mais recentes; diga sempre o ano no "significado" quando o texto informar (ex.: "PIB da UE em 2010"). Têm de ser QUANTIDADES que ajudam a entender o tema (valores em dinheiro, porcentagens, número de membros, população, produção...), nunca um ano sozinho.`, 3500, (r) => {
+Números: 3 a 5, os mais importantes primeiro, só os que aparecem nos textos. Prefira os mais recentes; diga sempre o ano no "significado" quando o texto informar (ex.: "PIB da UE em 2010"). Têm de ser QUANTIDADES que ajudam a entender o tema (valores em dinheiro, porcentagens, número de membros, população, produção...), nunca um ano sozinho. No máximo 2 números do mesmo estudo ou caso: prefira os que mostram o TAMANHO do tema (quantas pessoas, quanto dinheiro, quantos países).`, 3500, (r) => {
     if (!r.comoFunciona) throw new Error('sem funcionamento');
     r.numeros = (r.numeros || []).filter((n) => n.valor && n.significado && fonteValida(n.fonte)).slice(0, 6);
     r.exemplo = typeof r.exemplo === 'string' ? r.exemplo.trim() : '';
@@ -463,6 +463,11 @@ async function principal() {
   await esperar(PAUSA);
   console.log('Escrevendo a aula em partes…');
   const { aula, ia } = await escreverAula(escolhido.escolha, escolhido.artigos, noticias, anteriores, outras);
+
+  // A mesma definição não abre três cartões: a repetida sai e o app usa a 1ª frase do capítulo
+  for (const [k, antes] of [['comoFuncionaIdeia', ['emUmaFrase', 'paraComecarIdeia']], ['historiaIdeia', ['emUmaFrase', 'paraComecarIdeia', 'comoFuncionaIdeia']]]) {
+    if (aula[k] && antes.some((a) => aula[a] && parecidas(aula[a], aula[k]))) aula[k] = '';
+  }
 
   // Revisor: confere números, datas e as partes mais arriscadas da aula com as fontes.
   try {

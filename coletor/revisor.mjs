@@ -81,7 +81,9 @@ function aplicar(obj, problemas, listas) {
       const campo = onde.split(/[.[]/)[0];
       const texto = pegar(obj, onde) ?? obj[campo];
       if (typeof texto !== 'string' || !antes || !texto.includes(antes)) continue;
-      const novo = texto.replace(antes, depois).replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').trim();
+      // Tirou o fim de uma frase? O ponto fica ("331 a 0, China e...")
+      const fecha = !depois && /[.!?]$/.test(antes) && !/(?:^|[.!?]\s*)$/.test(texto.slice(0, texto.indexOf(antes)));
+      const novo = texto.replace(antes, () => (fecha ? '.' : depois)).replace(/[,;\s]+(?:e\s*)?\.(?=\s|$)/g, '.').replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').trim();
       if (onde.includes('.')) {
         const partes = onde.split('.');
         const pai = pegar(obj, partes.slice(0, -1).join('.'));
@@ -202,8 +204,25 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
 // ---------- Destaque ----------
 
 /** Revisa a análise do destaque (muda `analise` no lugar). */
+/**
+ * O começo da matéria e, dela, as frases que têm os números e os nomes do nosso texto.
+ * No teste de 23/12 o revisor só via o começo e tirou um dado certo ("18 meses").
+ */
+export function trechoPara(resumo, texto, { comeco = 350, extra = 500 } = {}) {
+  const r = String(resumo || '');
+  if (r.length <= comeco) return r;
+  const marcas = [...new Set([...numeros(texto), ...(texto.match(/\b[A-ZÀ-Ú][\wÀ-ú]{3,}/g) || [])])];
+  const frases = r.slice(comeco).split(/(?<=[.!?]["”’)]?)\s+/)
+    .map((f, i) => ({ f, i, n: marcas.filter((x) => f.includes(x) || f.includes(x.replace(',', '.'))).reduce((s, x) => s + (/\d/.test(x) ? 3 : 1), 0) }))
+    .filter((x) => x.n).sort((a, b) => b.n - a.n);
+  let sobra = extra;
+  const boas = frases.filter((x) => { if (x.f.length > sobra) return false; sobra -= x.f.length; return true; }).sort((a, b) => a.i - b.i);
+  return `${r.slice(0, comeco)}${boas.length ? ` (…) ${boas.map((x) => x.f).join(' ')}` : ''}`;
+}
+
 export async function revisarDestaque(analise, usadas) {
-  const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}): ${m.titulo}. ${(m.resumo || '').slice(0, 350)}`).join('\n');
+  const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto)].join(' ');
+  const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
   const partes = [
     ['titulo', analise.titulo],
     ['oQueAconteceu', analise.oQueAconteceu],

@@ -42,10 +42,11 @@ Mostre COMO CADA LADO VÊ este acontecimento. JSON:
  "ondeDivergem": "<o ponto central em que as versões se separam; string vazia se não houver>",
  "faltaOlhar": "<se um lado importante do fato não aparece nas matérias (ex.: o governo acusado), diga qual; string vazia se todos aparecem>"}
 Regras:
-- Agrupe por LADO POLÍTICO do fato (ex.: um lado do conflito, o outro lado, países neutros ou mediadores), não por país de cada jornal: jornais que contam do mesmo jeito ficam juntos num lado só, mesmo sendo de países diferentes. Mostre todos os lados que existem de verdade nas matérias, nem mais nem menos: podem ser 2, podem ser 5. Nunca invente um lado sem matéria.
+- Agrupe por LADO POLÍTICO do fato (ex.: um lado do conflito, o outro lado, países neutros ou mediadores), não por país de cada jornal: jornais que contam do mesmo jeito ficam juntos num lado só, mesmo sendo de países diferentes. Mostre todos os lados que existem de verdade nas matérias, sem inventar: podem ser 2, podem ser 5. Nunca invente um lado sem matéria.
 - Com 2 ou mais lados, "ondeConcordam" e "ondeDivergem" são OBRIGATÓRIOS (uma frase cada).
 - Em "faltaOlhar": se o governo ou a imprensa de um país ENVOLVIDO no fato não aparece nas matérias (ex.: a imprensa oficial da Rússia num ataque à Rússia), diga qual falta. Imprensa de exílio ou de oposição não substitui a versão oficial.
 - Se todas as matérias contam do mesmo jeito, devolva "lados": [] e explique em "faltaOlhar" que não há outro olhar nas fontes.
+- No máximo 4 lados, os que têm interesse direto no fato. "Mercado financeiro" ou um país que só comenta de longe não é um lado.
 - Apresente cada lado com equilíbrio, sem dar razão a nenhum e sem adjetivos de julgamento.
 - Você leu só o título e um trecho de cada matéria. Nunca diga que um jornal escondeu, omitiu ou ignorou algo.
 - Veículo estatal mostra a posição daquele governo, não um fato comprovado.

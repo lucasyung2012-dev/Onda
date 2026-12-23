@@ -258,7 +258,9 @@ export async function checarFato({ materias = [], palavras = [], buscaEn = '', s
 
   // 3. Checadores: alguma checagem recente fala desse assunto?
   const limpas = [...new Set(palavras.map((p) => semAcento(p).trim()).filter((p) => p.length >= 4))];
+  const noTexto = (t, p) => new RegExp(`(?<![a-z])${p}`).test(semAcento(t));
   let ligadas = checagens
+    .filter((c) => limpas.some((p) => noTexto(c.titulo, p))) // só no corpo não basta: uma lista de 800 boatos cita de tudo
     .filter((c) => limpas.filter((p) => semAcento(`${c.titulo} ${c.resumo || ''}`).includes(p)).length >= 2)
     .slice(0, 3)
     .map((c) => ({ checador: c.checador, titulo: c.titulo, link: c.link, desmente: DESMENTIDO.test(c.titulo) }));

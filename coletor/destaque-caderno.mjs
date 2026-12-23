@@ -288,7 +288,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
   } catch (erro) {
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
   }
-  for (const x of cuidarTexto(edicao)) console.log(`  Texto: ${x}`);
+  for (const x of cuidarTexto(edicao, lidas)) console.log(`  Texto: ${x}`);
   // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
   const soBrasil = doFato.every((m) => m.pais === 'Brasil');
   const checagem = await checarFato({ materias: doFato, palavras: escolha.palavras, soBrasil }, await carregarChecadores().catch(() => []))

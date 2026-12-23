@@ -43,6 +43,7 @@ const SENTIDOS = {
   bilhao: [/\b(billions?|bn|mil millones|milliards?)\b|\d\s?bn?\b/, /\b(bilh\w+|bi)\b/],
   trilhao: [/\b(trillions?|tn|billones)\b/, /\b(trilh\w+|tri)\b/],
 };
+SENTIDOS.projeto = [/\b(?:(?:tax|new|chip|spending|immigration|defen[cs]e|crime|budget|farm|aid) )?bill\b/, /\b(projetos?|proposta|pl|conta|nota|bill)\b/]; // "bill" ainda não é lei
 SENTIDOS.dezenas = [/\bdozens\b/, /\bdezenas\b/];
 SENTIDOS.centenas = [/\bhundreds\b/, /\bcentenas\b/];
 SENTIDOS.milhares = [/\bthousands\b/, /\bmilhares\b/];
@@ -95,6 +96,7 @@ const DE_FORA = /\b(the|and|with|from|after|says|over|of|for|by|to|has|will|amid
 export function traducaoBoa(original, pt) {
   if (typeof pt !== 'string') return false;
   const t = pt.trim();
+  if (/%\{|\{\{|<\w/.test(original)) return false; // título quebrado na origem
   if (t.length < 8 || t.length > Math.max(160, original.length * 1.8)) return false;
   const o = semAcento(original); const p = semAcento(t).replace(/alerta (?:antecipado|precoce)/g, ' '); // o avião de alerta não "alerta" ninguém
   if (o.replace(/\W/g, '') === p.replace(/\W/g, '')) return false; // voltou igual
@@ -128,7 +130,7 @@ async function principal() {
   const capas = Object.values(arquivos['capas.json']?.cadernos || {}).flat();
   const deAreas = AREAS.map((a) => arquivos[`area-${a}.json`]?.fatos || []);
   const geo = arquivos['hoje.json']?.fatos || [];
-  const fila = [...capas, ...deAreas.flatMap((l) => l.slice(0, 9)), ...geo.slice(0, 40), ...deAreas.flatMap((l) => l.slice(9)), ...geo.slice(40, 150)];
+  const fila = [...capas, ...geo.slice(0, 12), ...deAreas.flatMap((l) => l.slice(0, 9)), ...geo.slice(0, 40), ...deAreas.flatMap((l) => l.slice(9)), ...geo.slice(40, 150)];
   const faltam = [...new Set(fila.filter((f) => !emPortugues(f)).map((f) => f.titulo))].filter((x) => !(x in guardadas)); // recusada fica guardada vazia: não gasta IA de novo
   console.log(`Manchetes: ${faltam.length} para traduzir, ${Object.values(guardadas).filter(Boolean).length} já guardadas.`);
 
@@ -138,7 +140,7 @@ async function principal() {
       const lote = faltam.slice(k * POR_PEDIDO, (k + 1) * POR_PEDIDO);
       try {
         const { resposta } = await perguntarIA({
-          sistema: 'Você traduz manchetes de jornal para o português do Brasil, claro e natural. Traduza só o que está escrito: não acrescente, não explique e não troque atribuições ("diz", "segundo", "acusa"). Números, nomes de pessoas e de veículos ficam iguais; países e cidades vão com o nome em português. Responda apenas com JSON válido.',
+          sistema: 'Você traduz manchetes de jornal para o português do Brasil, claro e natural. Traduza só o que está escrito: não acrescente, não explique e não troque atribuições ("diz", "segundo", "acusa"). Números, nomes de pessoas e de veículos ficam iguais; países e cidades vão com o nome em português. "Bill" é projeto de lei (só é lei se foi assinada); "report" no fim é "diz reportagem"; "to" + verbo é futuro ("vai"). Se for jogo de palavras, ou se você não tiver certeza do sentido, devolva "" nessa posição. Responda apenas com JSON válido.',
           usuario: `Traduza cada manchete. Responda {"t": [...]} com exatamente ${lote.length} textos, na mesma ordem.\n\n${JSON.stringify(lote)}`,
           maxTokens: 4000,
           validar: (r) => { if (!Array.isArray(r.t) || r.t.length !== lote.length) throw new Error('quantidade diferente de manchetes'); },

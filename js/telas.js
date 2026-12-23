@@ -826,7 +826,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         <div class="nota-linha ${k === 'voce' ? 'voce' : ''}"><span class="valor">${esc(d.notas[k]?.nota ?? '–')}</span><div><strong>${rotulo}</strong><p>${esc(d.notas[k]?.porque || '')}</p></div></div>`).join('')}
     </div>` : '';
   const voce = chega.texto ? `
-    ${efeito ? `<p class="efeito">${esc(efeito)}</p>` : ''}${texto(chega.texto)}
+    ${efeito ? `<p class="efeito">${esc(efeito)}</p>` : ''}${efeito && /^n[ãa]o muda o seu dia\.?$/i.test(chega.texto.trim()) ? '' : texto(chega.texto)}
     ${linhaAbre(en ? 'See the path to you' : 'Ver o caminho até você', '', caminho)}
     ${linhaAbre(en ? 'See the scores' : 'Ver as notas', en ? 'importance, world and you, from 0 to 10' : 'importância, no mundo e em você, de 0 a 10', notas)}` : '';
 
@@ -839,7 +839,6 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       <div class="lados">${cl.lados.map((l) => `
         <article><h3>${esc(l.lado)}</h3><p>${esc(l.comoConta)}</p>
           ${l.destaca ? `<p><small>${en ? 'Emphasizes' : 'O que destaca'}</small>${esc(l.destaca)}</p>` : ''}
-          ${l.deixaDeFora && d.checagem?.regra === 2 ? `<p><small>${en ? 'Not in the excerpts we read' : 'Não aparece nos trechos que lemos'}</small>${esc(l.deixaDeFora)}</p>` : ''}
           <p class="lado-fontes">${l.fontes.map((f) => `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.fonte)}${f.estatal ? ` (${en ? 'state' : 'estatal'})` : ''}</a>`).join('')}</p>
         </article>`).join('')}</div>
       ${cl.faltaOlhar ? `<p class="subtitulo">${en ? 'Missing view' : 'Olhar que falta'}: ${esc(cl.faltaOlhar)}</p>` : ''}`)}` : '';
