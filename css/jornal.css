@@ -1,0 +1,140 @@
+/* =============================================================
+   jornal.css — O jornal com janelas digitais.
+   O que você LÊ é jornal: papel, fio, coluna e letra de imprensa.
+   O que está VIVO (mapa, números, placar) é digital: o papel rasga
+   e a tela aparece por baixo (.janela). Os recortes são da aula.
+   ============================================================= */
+:root { --imprensa: ui-serif, 'New York', Georgia, 'Times New Roman', serif; --luz: #6FF3E4; --ambar: #FFD166; --vidro: #04141F; --fio: var(--texto); --papel-jornal: #FAF8F2; }
+
+/* ---------- A janela digital ---------- */
+.janela { position: relative; color: #DDFBF6; background-color: var(--vidro);
+  background-image: linear-gradient(rgba(111, 243, 228, 0.09) 1px, transparent 1px), linear-gradient(90deg, rgba(111, 243, 228, 0.09) 1px, transparent 1px); background-size: 26px 26px; }
+
+/* ---------- Holograma ---------- */
+.holo-camada { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transform: scale(0.4); transition: transform 0.65s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.35s ease; filter: drop-shadow(0 0 5px rgba(111, 243, 228, 0.65)); }
+.holo-camada.passou { transform: scale(2.8); }
+.holo-camada.ativa { opacity: 1; transform: none; }
+.holo-camada path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.holo-esfera { fill: rgba(38, 150, 170, 0.28); stroke: var(--luz); stroke-width: 1.4; }
+.holo-grade { fill: none; stroke: var(--luz); stroke-width: 0.6; opacity: 0.28; }
+.holo-terra { fill: rgba(111, 243, 228, 0.24); stroke: var(--luz); stroke-width: 1.1; }
+.holo-fronteira { fill: none; stroke: var(--luz); stroke-width: 0.6; opacity: 0.5; }
+.holo-pais { fill: rgba(255, 184, 56, 0.82); stroke: var(--ambar); stroke-width: 2; }
+.holo-ponto { fill: #fff; }
+.holo-feixe { fill: #fff; opacity: 0.55; }
+.holo-onda { fill: none; stroke: #fff; stroke-width: 1.6; animation: holo-pulso 2.4s ease-out infinite; }
+.holo-onda.d2 { animation-delay: 1.2s; }
+@keyframes holo-pulso { from { transform: scale(0.5); opacity: 1; } to { transform: scale(3.4); opacity: 0; } }
+.holo-luz { position: absolute; left: 0; right: 0; top: 0; height: 26%; pointer-events: none; background: linear-gradient(transparent, rgba(111, 243, 228, 0.2)); border-bottom: 1px solid rgba(111, 243, 228, 0.55); animation: holo-luz 6s linear infinite; }
+@keyframes holo-luz { from { transform: translateY(-100%); } to { transform: translateY(400%); } }
+
+.holograma { display: grid; justify-items: center; margin: 14px calc(-1 * var(--margem)) 6px; padding: 30px var(--margem) 34px; }
+.holo-tela { position: relative; z-index: 1; width: min(100%, 330px); aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-mask: radial-gradient(closest-side, #000 90%, transparent); mask: radial-gradient(closest-side, #000 90%, transparent); }
+.holo-tela:focus-visible { -webkit-mask: none; mask: none; outline: 3px solid var(--ambar); }
+/* O projetor: o feixe sobe da base até o globo */
+.holo-base { width: min(76%, 250px); height: 74px; margin-top: -30px; background: radial-gradient(ellipse 50% 11px at 50% 84%, rgba(111, 243, 228, 0.95), rgba(111, 243, 228, 0.25) 60%, transparent 70%), linear-gradient(to top, rgba(111, 243, 228, 0.42), transparent 88%); clip-path: polygon(0 0, 100% 0, 72% 84%, 72% 100%, 28% 100%, 28% 84%); }
+.holograma .holo-lugar { display: grid; justify-items: center; gap: 2px; margin: 4px 0 16px; text-align: center; color: #fff; }
+.holo-lugar strong { font: 800 24px/1.1 var(--cartaz); font-stretch: 84%; color: #fff; }
+.holo-lugar span { font: 600 15px/1.3 var(--cartaz); font-stretch: 112%; font-variant-numeric: tabular-nums; color: var(--luz); }
+.holo-passos { display: flex; gap: 26px; }
+.holo-passos button { position: relative; min-height: 46px; padding: 0 4px; border: 0; background: none; color: #A9CFCF; font: 700 17px/1 var(--cartaz); cursor: pointer; }
+.holo-passos button + button::before { content: ''; position: absolute; left: -19px; top: 50%; width: 12px; height: 1.5px; background: var(--luz); opacity: 0.6; }
+.holo-passos button[aria-pressed="true"] { color: var(--luz); box-shadow: inset 0 -3px 0 var(--luz); text-shadow: 0 0 12px rgba(111, 243, 228, 0.8); }
+.holo-passos button:focus-visible { outline: 2px solid var(--ambar); }
+
+/* ---------- Cabeçalho do Início ---------- */
+.cabeca-jornal { display: grid; grid-template-columns: minmax(0, 1fr) 46%; margin: 0 0 18px; }
+.cabeca-jornal h1 { align-self: end; padding: 16px 0 14px; font-size: clamp(46px, 14.5vw, 84px); line-height: 0.86; font-stretch: 70%; font-weight: 880; overflow-wrap: anywhere; }
+.cabeca-janela { display: block; height: 172px; margin: 0 calc(-1 * var(--margem)) -8px 0; overflow: hidden; }
+.cabeca-janela .holo-camada { inset: auto; width: 214px; height: 214px; right: -26px; top: 6px; }
+.cabeca-janela { clip-path: polygon(4% 7px, 10% 7px, 16% 2px, 22% 3px, 28% 6px, 34% 7px, 40% 8px, 46% 8px, 52% 1px, 58% 5px, 64% 6px, 70% 5px, 76% 2px, 82% 4px, 88% 1px, 94% 8px, 100% 8px, 100% calc(100% - 4px), 94% calc(100% - 2px), 88% calc(100% - 6px), 82% calc(100% - 4px), 76% calc(100% - 6px), 70% calc(100% - 6px), 64% calc(100% - 4px), 58% calc(100% - 3px), 52% calc(100% - 4px), 46% calc(100% - 3px), 40% calc(100% - 1px), 34% calc(100% - 2px), 28% calc(100% - 6px), 22% calc(100% - 0px), 16% calc(100% - 0px), 10% calc(100% - 4px), 4% calc(100% - 2px), 3px 97%, 1px 91%, 5px 85%, 2px 79%, 1px 73%, 5px 67%, 12px 61%, 10px 55%, 10px 49%, 3px 43%, 7px 37%, 4px 31%, 2px 25%, 1px 19%, 3px 13%, 12px 7%, 11px 1%); }
+.cabeca-lugar { position: absolute; left: 14px; bottom: 16px; max-width: 80%; padding: 2px 6px; font: 750 15px/1.2 var(--cartaz); color: #fff; background: rgba(4, 20, 31, 0.8); }
+.cabeca-figura { justify-self: end; } .cabeca-figura .recorte { width: 130px; height: 130px; margin: 14px 0; }
+.cabeca-data { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 16px; margin: 0; padding: 9px 0; border-top: 4px solid var(--fio); border-bottom: 1px solid var(--fio); font: 500 15px/1.4 var(--imprensa); color: var(--texto); position: relative; z-index: 1; background: var(--fundo); }
+
+/* ---------- Letra e fio de jornal ---------- */
+.parte-inicio { margin-top: 34px; padding-top: 12px; border-top: 4px solid var(--fio); }
+.cartaz-texto > span, .folha-resumo, .pagina-destaque .parte .texto-lido p, .cartao-lado small:not(.de-caderno):not(.tempo-aula), .balao blockquote, .trinta dd, .lado-corpo p { font-family: var(--imprensa); }
+.pagina-destaque .parte .texto-lido p { font-size: 18.5px; line-height: 1.55; }
+.pagina-destaque .parte .texto-lido.abre > p:first-child { font-size: 21px; line-height: 1.45; font-weight: 500; }
+.texto-lido.abre > p:first-child::first-letter { float: left; margin: 5px 8px 0 0; font: 880 66px/0.74 var(--cartaz); font-stretch: 74%; }
+.cartazes { gap: 0; }
+.cartaz, .cartaz:nth-child(n) { rotate: none; padding: 0 16px 0 0; margin-right: 16px; background: none; color: var(--texto); box-shadow: none; border-right: 1px solid var(--fio); }
+.cartaz:last-child { border-right: 0; }
+.cartaz-texto { padding: 12px 0 4px; } .cartaz-texto strong { color: var(--texto); } .cartaz-texto small, .cartaz-texto > span { color: var(--texto-2); }
+.cartao-lado, .parte-inicio .cartao-lado { padding: 14px 0; border: 0; border-radius: 0 !important; background: none; box-shadow: none; }
+.heroi + .cartao-lado, .inicio-grade > div > .cartao-lado { border-bottom: 1px solid var(--fio); }
+.pagina-destaque .parte { padding-top: 14px; border-top: 4px solid var(--fio); }
+.trinta { padding: 16px 0 !important; border: solid var(--fio) !important; border-width: 1px 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+
+/* Cadernos: a vinheta do caderno, com a cor dele no fio grosso */
+.topo-caderno:not(.topo-simples) { margin-bottom: 16px; padding: 12px var(--margem) 12px; color: var(--texto); background: none; }
+.topo-caderno:not(.topo-simples)::after { content: ''; display: block; height: 14px; margin-top: 12px; border-top: 10px solid var(--cor); border-bottom: 1.5px solid var(--fio); box-sizing: content-box; height: 3px; }
+.topo-caderno:not(.topo-simples) > .mar-ondas { display: none; }
+.topo-caderno:not(.topo-simples) h1 { font-size: clamp(50px, 15.5vw, 92px); line-height: 0.88; color: var(--texto); }
+.topo-caderno:not(.topo-simples) :is(p, .volta-primeira) { color: var(--texto-2); }
+.topo-caderno:not(.topo-simples) > p { font-family: var(--imprensa); }
+.topo-caderno:not(.topo-simples) .volta-primeira .icone { background: var(--texto-2); }
+
+/* ---------- Números: painel digital ---------- */
+.mares.janela { gap: 0; margin-top: 4px; padding: 26px var(--margem) 24px; }
+.mares .mare-cartao, .mares .mare-cartao:nth-child(n) { --c: var(--luz); width: 158px; padding: 2px 16px 52px 0; margin-right: 16px; border-radius: 0 !important; border-right: 1px solid rgba(111, 243, 228, 0.35); background: none; box-shadow: none; color: #fff; }
+.mares .mare-cartao:last-child { border-right: 0; }
+.mares .mare-cartao > span:first-child { color: #B9DAD9; }
+.mares .mare-cartao strong { font: 750 25px/1.15 var(--cartaz); font-stretch: 104%; font-variant-numeric: tabular-nums; color: var(--luz); text-shadow: 0 0 14px rgba(111, 243, 228, 0.6); }
+.mares .mare-cartao .selo { color: #fff; }
+.mares .mare-cartao > svg { width: calc(100% - 16px); right: 16px; filter: drop-shadow(0 0 4px var(--c)); }
+.mares .mare-cartao.sobe { --c: #FFB46B; } .mares .mare-cartao.desce { --c: var(--luz); }
+.numero-cartao, .numero-cartao:nth-child(n) { border: 0; border-radius: 2px; color: #DDFBF6; background: var(--vidro) linear-gradient(rgba(111, 243, 228, 0.09) 1px, transparent 1px) 0 0 / 26px 26px; }
+.numero-cartao strong { font: 760 32px/1.05 var(--cartaz); font-stretch: 104%; color: var(--luz); text-shadow: 0 0 16px rgba(111, 243, 228, 0.6); }
+.numero-cartao p { color: #DDFBF6; }
+
+/* ---------- Como cada lado vê: um recorte de jornal por lado ---------- */
+.lados { display: grid; gap: 10px; }
+.lado { background: var(--papel-jornal); color: #15222E; border-top: 7px solid var(--l); box-shadow: 0 2px 3px rgba(10, 20, 30, 0.28); }
+.lado-0 { --l: #1F8FC4; } .lado-1 { --l: #E3A712; } .lado-2 { --l: #D4506C; } .lado-3 { --l: #35A25A; }
+.lado > summary { display: grid; grid-template-columns: 46px 1fr 20px; gap: 12px; align-items: center; min-height: 72px; padding: 10px 14px; list-style: none; cursor: pointer; }
+.lado > summary::-webkit-details-marker { display: none; }
+.lado > summary::after { content: ''; width: 10px; height: 10px; border: solid #15222E; border-width: 0 3px 3px 0; rotate: 45deg; translate: 0 -3px; transition: rotate 0.2s; }
+.lado[open] > summary::after { rotate: 225deg; translate: 0 3px; }
+.lado > summary .recorte { width: 46px; height: 46px; }
+.lado > summary strong { display: block; font: 800 22px/1.08 var(--cartaz); font-stretch: 80%; overflow-wrap: anywhere; }
+.lado > summary small { font-size: 14px; color: #3A4A57; }
+.lado-corpo { display: grid; gap: 14px; margin: 0 14px; padding: 14px 0 8px; border-top: 1px solid #15222E; }
+.lado-corpo p { margin: 0; font-size: 18px; line-height: 1.5; color: #15222E; }
+.lado-corpo small { display: block; margin-bottom: 2px; font: 700 14px/1.4 var(--fonte-texto); color: #3A4A57; }
+.lado-corpo .lado-destaca { padding-left: 14px; border-left: 4px solid var(--l); font-style: italic; }
+.lado-destaca small { font-style: normal; }
+.lado-corpo .lado-fontes { display: flex; flex-wrap: wrap; gap: 0 16px; padding-top: 8px; border-top: 1px solid rgba(21, 34, 46, 0.3); }
+.lado-fontes small { flex: 1 0 100%; }
+.lado-fontes a { display: inline-flex; align-items: center; min-height: 44px; font: 500 15px/1.3 var(--fonte-texto); color: #0B5563; }
+.lado[open] .lado-corpo { animation: abre-lado 0.22s ease-out; }
+@keyframes abre-lado { from { opacity: 0; transform: translateY(-8px); } }
+
+/* ---------- Placar do desafio: digital ---------- */
+.desafio-placar.janela { margin: 0 calc(-1 * var(--margem)); padding: 26px var(--margem) 28px; }
+.desafio-placar.janela p { color: #B9DAD9; }
+.desafio-placar.janela strong { color: var(--luz); text-shadow: 0 0 14px rgba(111, 243, 228, 0.6); }
+.placar-dias strong { font-size: 38px !important; font-stretch: 100% !important; }
+.placar-dias:not(.zero) strong { color: var(--ambar) !important; text-shadow: 0 0 14px rgba(255, 209, 102, 0.6) !important; }
+.desafio-placar .mar-nivel { height: 14px; padding: 2px; border: 1.5px solid var(--luz); border-radius: 0; background: none; }
+.desafio-placar .mar-nivel i { border-radius: 0; background: repeating-linear-gradient(90deg, var(--luz) 0 8px, transparent 8px 11px); box-shadow: 0 0 10px rgba(111, 243, 228, 0.7); }
+
+@media (min-width: 768px) {
+  .cabeca-jornal { grid-template-columns: minmax(0, 1fr) 42%; } .cabeca-janela { height: 230px; margin-right: 0; } .cabeca-janela .holo-camada { width: 290px; height: 290px; right: 8px; top: 4px; }
+  .cartaz, .cartaz:nth-child(n) { margin: 0; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--fio); } .cartazes { gap: 16px; }
+  .holograma, .desafio-placar.janela { margin-left: 0; margin-right: 0; }
+  .holograma { padding-left: 24px; padding-right: 24px; } .desafio-placar.janela { padding-left: 28px; padding-right: 28px; }
+}
+@media (prefers-reduced-motion: reduce) { .holo-camada { transition: none; } .holo-onda, .holo-luz, .lado-corpo { animation: none !important; } .holo-luz { display: none; } }
+:root[data-movimento="reduzido"] .holo-camada { transition: none; }
+:root[data-movimento="reduzido"] :is(.holo-onda, .holo-luz, .lado-corpo) { animation: none !important; }
+
+.cabeca-data span:first-child { display: inline-block; } .cabeca-data span:first-child::first-letter { text-transform: uppercase; }
+/* No escuro, a tela acende mais que a página: o rasgo continua aparecendo */
+:root[data-tema="escuro"] { --vidro: #0A3343; --papel-jornal: #F1EDE2; }
+.heroi-linha-fina, .pagina-destaque .parte > p:not(.efeito), .de-olho li { font-family: var(--imprensa); }
+.pagina-destaque .parte > p:not(.efeito) { font-size: 18.5px; line-height: 1.55; }
+/* As linhas do painel ficam acesas também no tema claro */
+.mares.janela .mare-cartao > svg :is(polyline, path) { stroke: #6FF3E4 !important; }
+.mares.janela .mare-cartao.sobe > svg :is(polyline, path) { stroke: #FFB46B !important; }

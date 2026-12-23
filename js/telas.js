@@ -103,9 +103,28 @@ const RECORTES = {
 const iconeParte = (nome, cor) => (RECORTES[nome] ? `<span class="icone-parte figura" style="--cor:${cor}" aria-hidden="true">${recorte(RECORTES[nome])}</span>`
   : `<span class="icone-parte" style="--cor:${cor}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES[nome] || ICONES.noticia}</svg></span>`);
 
-// ---------- O mapa do lugar, em três distâncias ----------
-// O robô manda os traços prontos (mundo, país, região); aqui viram um globo de
-// papel. Tocar no mapa chega mais perto; os botões vão direto (app.js, data-holo).
+// ---------- Holograma: o lugar do fato, em três distâncias ----------
+// O papel do jornal rasga e aparece a tela digital. O robô manda os traços prontos
+// (mundo, país, região). Tocar chega mais perto; os botões vão direto (app.js, data-holo).
+function camadaHolo(e, L, i = 0) {
+  const [contorno, grade] = (e.extra || '').split('|');
+  const [x, y] = e.ponto;
+  return `
+      <svg class="holo-camada${i ? '' : ' ativa'}" data-n="${i}" style="transform-origin:${(x / L) * 100}% ${(y / L) * 100}%" viewBox="0 0 ${L} ${L}" aria-hidden="true">
+        ${contorno ? `<path class="holo-esfera" d="${contorno}"/>` : ''}${grade ? `<path class="holo-grade" d="${grade}"/>` : ''}
+        <path class="holo-terra" d="${e.terra}"/>
+        ${e.fronteiras ? `<path class="holo-fronteira" d="${e.fronteiras}"/>` : ''}
+        ${e.destaque ? `<path class="holo-pais" d="${e.destaque}"/>` : ''}
+        <g transform="translate(${x} ${y}) scale(${L / 240})"><circle class="holo-onda" r="7"/><circle class="holo-onda d2" r="7"/><path class="holo-feixe" d="M-1.2 0L-5-46H5L1.2 0z"/><circle class="holo-ponto" r="3.4"/></g>
+      </svg>`;
+}
+/** 49.99, 36.23 → "49,99° N  36,23° L" */
+function coordenadas(h) {
+  if (!Number.isFinite(h?.lat) || !Number.isFinite(h?.lon)) return '';
+  const en = emIngles();
+  const g = (v, mais, menos) => `${numero(Number(Math.abs(v).toFixed(2)))}° ${v >= 0 ? mais : menos}`;
+  return `${g(h.lat, 'N', 'S')}, ${g(h.lon, en ? 'E' : 'L', en ? 'W' : 'O')}`;
+}
 export function holograma(h) {
   if (!h?.escalas?.length) return '';
   const en = emIngles();
@@ -113,23 +132,13 @@ export function holograma(h) {
   const L = h.tamanho || 240;
   // Longe do mar e das fronteiras, a região seria só uma mancha de cor: fica de fora
   const escalas = h.escalas.filter((e) => e.nome !== 'regiao' || e.fronteiras || (e.terra || '').length > 60);
-  const camadas = escalas.map((e, i) => {
-    const [, grade] = (e.extra || '').split('|');
-    const [x, y] = e.ponto;
-    return `
-      <svg class="mapa-camada${i ? '' : ' ativa'}" data-n="${i}" style="transform-origin:${(x / L) * 100}% ${(y / L) * 100}%" viewBox="${e.nome === 'mundo' ? `8 8 ${L - 16} ${L - 16}` : `0 0 ${L} ${L}`}" aria-hidden="true">
-        ${grade ? `<path class="mapa-grade" d="${grade}"/>` : ''}
-        <path class="mapa-terra" d="${e.terra}"/>
-        ${e.fronteiras ? `<path class="mapa-fronteira" d="${e.fronteiras}"/>` : ''}
-        ${e.destaque ? `<path class="mapa-pais" d="${e.destaque}"/>` : ''}
-        <g transform="translate(${x} ${y})"><ellipse class="mapa-sombra" rx="${L / 40}" ry="${L / 90}"/><g class="mapa-alfinete" transform="scale(${L / 240})"><path d="M0 0C-4-9-11-14-11-22a11 11 0 0 1 22 0C11-14 4-9 0 0z"/><circle cy="-22" r="4.2"/></g></g>
-      </svg>`;
-  }).join('');
+  const onde = coordenadas(h);
   return `
-    <div class="holograma" role="group" aria-label="${esc(`${en ? 'Map' : 'Mapa'}: ${h.lugar}`)}">
-      <button type="button" class="mapa-globo" data-holo="mais" aria-label="${en ? 'Move closer on the map' : 'Chegar mais perto no mapa'}">${camadas}</button>
-      <p class="mapa-lugar">${esc(h.lugar)}</p>
-      <div class="mapa-passos">${escalas.map((e, i) => `<button type="button" data-holo="${i}" aria-pressed="${!i}">${NOMES[e.nome] || e.nome}</button>`).join('')}</div>
+    <div class="holograma janela" style="${rasgado(11, 12)}" role="group" aria-label="${esc(`${en ? 'Map' : 'Mapa'}: ${h.lugar}`)}">
+      <button type="button" class="holo-tela" data-holo="mais" aria-label="${en ? 'Move closer on the map' : 'Chegar mais perto no mapa'}">${escalas.map((e, i) => camadaHolo(e, L, i)).join('')}<span class="holo-luz" aria-hidden="true"></span></button>
+      <span class="holo-base" aria-hidden="true"></span>
+      <p class="holo-lugar"><strong>${esc(h.lugar)}</strong>${onde ? `<span>${onde}</span>` : ''}</p>
+      <div class="holo-passos">${escalas.map((e, i) => `<button type="button" data-holo="${i}" aria-pressed="${!i}">${NOMES[e.nome] || e.nome}</button>`).join('')}</div>
     </div>`;
 }
 
@@ -600,6 +609,18 @@ const topoMar = (titulo, sub = '', { cor = '', corpo = '', figuras = [] } = {}) 
       ${figuras.length ? `<div class="topo-figuras" aria-hidden="true">${figuras.map((f, i) => recorte(f, `f${i}`)).join('')}</div>` : ''}
       <h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}${corpo}${marAnimado()}
     </header>`;
+/** Cabeçalho do Início: jornal à esquerda; à direita o papel rasga e mostra, em holograma, onde o dia aconteceu. */
+function cabecalhoJornal(dados, mapa) {
+  const en = emIngles();
+  const mundo = mapa?.[0].escalas[0];
+  const janela = mundo ? `<a class="cabeca-janela janela" href="${esc(mapa[1])}" aria-label="${esc(`${en ? 'On the map today' : 'No mapa hoje'}: ${mapa[0].lugar}`)}">${camadaHolo(mundo, mapa[0].tamanho || 240)}<span class="holo-luz" aria-hidden="true"></span><span class="cabeca-lugar">${esc(lugarCurto(mapa[0].lugar))}</span></a>`
+    : `<div class="cabeca-figura" aria-hidden="true">${recorte('newspaper')}</div>`;
+  return `
+    <header class="cabeca-jornal">
+      <h1>${saudacao()}</h1>${janela}
+      <p class="cabeca-data"><span>${esc(dataPorExtenso(dados.dataReferencia))}</span><span>${en ? 'Updated at' : 'Atualizado às'} ${hora(dados.geradoEm)}</span></p>
+    </header>`;
+}
 /** Números seus, com ícone e cor. */
 const conquistas = (lista) => `<ul class="conquistas">${lista.map(([n, nome, icone, cor]) => `<li class="${n ? '' : 'zero'}" style="--cor:${cor}">${iconeParte(icone, cor)}<strong>${n}</strong><span>${nome}</span></li>`).join('')}</ul>`;
 const atalhoCor = (href, titulo, sub, icone, cor) => `<a class="atalho-cor" href="${href}" style="--cor:${cor}">${iconeParte(icone, '#fff')}<strong>${titulo}</strong><small>${sub}</small></a>`;
@@ -667,7 +688,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   const ptPrimeiro = (lista = []) => lista.find((f) => f.tituloPt || f.materias?.some((m) => m.idioma === 'pt')) || lista[0];
 
   const topo = `
-    ${topoMar(saudacao(), `<span class="data-dia">${esc(dataPorExtenso(dados.dataReferencia))}</span><span>${en ? 'Updated at' : 'Atualizado às'} ${hora(dados.geradoEm)}</span>`, { figuras: ['newspaper', 'water-wave', 'ship'] })}
+    ${cabecalhoJornal(dados, geo?.holograma?.escalas ? [geo.holograma, '#analise'] : tema?.holograma?.escalas ? [tema.holograma, `#tema/${tema.dataReferencia}`] : null)}
     ${aviso ? avisoAtraso(aviso) : ''}`;
 
   // 1. Destaque do dia; sem ele, a geopolítica ocupa o lugar
@@ -714,7 +735,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   const nums = ['dolar', 'gasolina-sp', 'ipca', 'euro', 'selic', 'petroleo'].map((id) => (indicadores?.indicadores || []).find((i) => i.id === id)).filter(Boolean);
   const numerosHtml = nums.length ? `
     <section class="parte-inicio">${cabecaSecao(en ? 'The world in numbers' : 'O mundo em números', `<a class="link-secao" href="#indicadores">${en ? 'See all' : 'Ver todos'}</a>`)}
-      <div class="mares">${nums.map((i) => `<a class="mare-cartao ${classeVariacao(i.comparacao)}" href="#indicadores/${esc(i.id)}"><span>${esc(t(i.nome))}</span><strong>${valorFormatado(i, i.ultimo.valor)}</strong>${selo(i.comparacao)}${miniGrafico(i)}</a>`).join('')}</div>
+      <div class="mares janela" style="${rasgado(8, 10)}">${nums.map((i) => `<a class="mare-cartao ${classeVariacao(i.comparacao)}" href="#indicadores/${esc(i.id)}"><span>${esc(t(i.nome))}</span><strong>${valorFormatado(i, i.ultimo.valor)}</strong>${selo(i.comparacao)}${miniGrafico(i)}</a>`).join('')}</div>
     </section>` : '';
   const mais = [
     linhaAbre(en ? 'It reaches you' : 'Chega em você', en ? 'weather and what touches your day' : 'o tempo e o que toca o seu dia', chegaHtml),
@@ -2525,7 +2546,7 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
     <section class="tela tela-desafio">
       ${voltar}
       <h1 class="titulo-tela">${titulo}</h1>
-      <div class="desafio-placar">
+      <div class="desafio-placar janela" style="${rasgado(3, 9)}">
         <div class="placar-dias${p.sequencia ? '' : ' zero'}">${recorte('fire')}<p><strong>${p.sequencia}</strong>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</p></div>
         <div class="placar-nivel">${recorte('ship')}<p><strong>${esc(p.nivel.nome)}</strong>${p.nivel.proximo ? (en ? `${p.nivel.faltam} right to ${esc(p.nivel.proximo)}` : `${p.nivel.faltam === 1 ? 'Falta 1 acerto' : `Faltam ${p.nivel.faltam} acertos`} para ${esc(p.nivel.proximo)}`) : (en ? 'Top level' : 'Nível máximo')}</p>
           <div class="mar-nivel" aria-hidden="true"><i style="width:${Math.max(4, Math.round(p.nivel.parte * 100))}%"></i></div></div>

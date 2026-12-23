@@ -99,49 +99,6 @@ h1, h2, h3, .topo-mar h1, .capa h2, .cartaz-texto strong, .mosaico-peca > strong
   .inicio-grade > :nth-child(3) { grid-area: 2 / 1; } .inicio-grade > :nth-child(4) { grid-area: 3 / 1; }
 }
 
-/* ---------- O mapa: um globo de papel ---------- */
-.holograma { display: grid; justify-items: center; gap: 14px; margin: 14px 0 6px; }
-.mapa-globo { position: relative; width: min(100%, 340px); aspect-ratio: 1; padding: 0; border: 7px solid #fff; border-radius: 50%; overflow: hidden; background: #7CC6E8; box-shadow: 0 6px 0 rgba(10, 20, 30, 0.22); cursor: pointer; isolation: isolate; -webkit-tap-highlight-color: transparent; }
-.mapa-camada { position: absolute; inset: 0; width: 100%; height: 100%; background: #7CC6E8; opacity: 0; transform: scale(0.35); transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1), opacity 0.35s ease; }
-.mapa-camada.passou { transform: scale(3); }
-.mapa-camada.ativa { opacity: 1; transform: none; }
-.mapa-camada path { vector-effect: non-scaling-stroke; stroke-linejoin: round; }
-.mapa-grade { fill: none; stroke: #fff; stroke-width: 1; opacity: 0.38; }
-.mapa-terra { fill: #FFF6DF; stroke: #15222E; stroke-width: 1.2; }
-.mapa-fronteira { fill: none; stroke: #15222E; stroke-width: 0.8; opacity: 0.35; }
-.mapa-pais { fill: #FFC93C; stroke: #15222E; stroke-width: 2.4; }
-.mapa-alfinete path { fill: #D9402B; stroke: #fff; stroke-width: 2.5; }
-.mapa-alfinete circle { fill: #fff; }
-.mapa-sombra { fill: #15222E; opacity: 0.35; }
-.mapa-camada.ativa .mapa-alfinete { animation: finca 0.45s 0.3s cubic-bezier(0.3, 0, 0.6, 1.3) backwards; }
-@keyframes finca { from { translate: 0 -70px; opacity: 0; } }
-.mapa-lugar { position: relative; z-index: 1; max-width: 100%; margin: -34px 0 0 !important; padding: 7px 16px 9px; background: #15222E; color: #fff; font: 760 19px/1.2 var(--cartaz); font-stretch: 86%; text-align: center; rotate: -1.5deg; }
-.mapa-passos { display: flex; width: min(100%, 340px); }
-.mapa-passos button { flex: 1; min-height: 46px; border: 2px solid currentColor; margin-left: -2px; background: none; color: inherit; font: 700 16px/1 var(--cartaz); cursor: pointer; }
-.mapa-passos button:first-child { margin-left: 0; border-radius: 8px 0 0 8px; } .mapa-passos button:last-child { border-radius: 0 8px 8px 0; }
-.mapa-passos button[aria-pressed="true"] { background: #FFC93C; color: #15222E; border-color: #15222E; }
-
-/* ---------- Como cada lado vê: um cartaz por lado, abre no lugar ---------- */
-.lados { display: grid; gap: 8px; }
-.lado { background: var(--l); color: #15222E; border-radius: 4px; }
-.lado-0 { --l: #7CC6E8; } .lado-1 { --l: #FFC93C; } .lado-2 { --l: #F2A0B1; } .lado-3 { --l: #8FD19E; }
-.lado > summary { display: grid; grid-template-columns: 50px 1fr 20px; gap: 12px; align-items: center; min-height: 72px; padding: 10px 14px; list-style: none; cursor: pointer; }
-.lado > summary::-webkit-details-marker { display: none; }
-.lado > summary::after { content: ''; width: 10px; height: 10px; border: solid #15222E; border-width: 0 3px 3px 0; rotate: 45deg; translate: 0 -3px; transition: rotate 0.2s; }
-.lado[open] > summary::after { rotate: 225deg; translate: 0 3px; }
-.lado > summary .recorte { width: 50px; height: 50px; }
-.lado > summary strong { display: block; font: 780 20px/1.12 var(--cartaz); font-stretch: 84%; overflow-wrap: anywhere; }
-.lado > summary small { font-size: 14px; color: #15222E; }
-.lado-corpo { margin: 0 6px 6px; padding: 16px; display: grid; gap: 14px; background: #fff; border-radius: 2px; }
-.lado-corpo p { margin: 0; font-size: 17px; line-height: 1.5; color: #15222E; }
-.lado-corpo small { display: block; margin-bottom: 2px; font-size: 14px; font-weight: 700; color: #15222E; }
-.lado-corpo .lado-destaca { padding-left: 14px; border-left: 5px solid var(--l); }
-.lado-corpo .lado-fontes { display: flex; flex-wrap: wrap; gap: 0 16px; padding-top: 10px; border-top: 1.5px solid #15222E; }
-.lado-fontes small { flex: 1 0 100%; }
-.lado-fontes a { display: inline-flex; align-items: center; min-height: 44px; font-size: 15px; color: #0B5563; }
-.lado[open] .lado-corpo { animation: abre-lado 0.22s ease-out; }
-@keyframes abre-lado { from { opacity: 0; transform: translateY(-8px); } }
-
 /* ---------- Desafio do dia ---------- */
 .tela-desafio { gap: 18px; }
 .desafio-placar { display: grid; grid-template-columns: auto 1fr; gap: 20px; align-items: start; }
@@ -200,9 +157,8 @@ h1, h2, h3, .topo-mar h1, .capa h2, .cartaz-texto strong, .mosaico-peca > strong
 .desafio-conquistas .falta { color: var(--texto-2); } .desafio-conquistas .falta .recorte { filter: grayscale(1) contrast(0.6); opacity: 0.55; }
 .desafio-capa-icone { background: none !important; } .desafio-capa-icone .recorte { width: 52px; height: 52px; }
 @media (min-width: 700px) { .desafio-conquistas { grid-template-columns: repeat(6, minmax(0, 1fr)); } .desafio-pergunta, .desafio-fim { margin: 0; padding: 28px; border-radius: 6px; } .desafio-figura { width: 150px; height: 150px; } .desafio-caderno { margin-top: 48px; } }
-@media (prefers-reduced-motion: reduce) { .mapa-camada { transition: none; } .mapa-alfinete, .lado-corpo, .desafio-explica > strong { animation: none !important; } }
-:root[data-movimento="reduzido"] :is(.mapa-camada) { transition: none; }
-:root[data-movimento="reduzido"] :is(.mapa-alfinete, .lado-corpo, .desafio-explica > strong) { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .desafio-explica > strong { animation: none !important; } }
+:root[data-movimento="reduzido"] .desafio-explica > strong { animation: none !important; }
 .tela-desafio, .desafio-pergunta, .bilhete { grid-template-columns: minmax(0, 1fr); }
 .desafio-placar { grid-template-columns: auto minmax(0, 1fr); }
 .desafio-pergunta h2, .bilhete h2, .desafio-op { overflow-wrap: anywhere; }

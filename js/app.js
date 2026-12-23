@@ -1351,11 +1351,11 @@ document.addEventListener('click', (e) => {
   else if (alvo.dataset.holo) {
     // Mapa: os botões vão direto; tocar no globo chega mais perto (e, no fim, volta ao mundo)
     const h = alvo.closest('.holograma');
-    const camadas = [...h.querySelectorAll('.mapa-camada')];
+    const camadas = [...h.querySelectorAll('.holo-camada')];
     const antes = camadas.findIndex((c) => c.classList.contains('ativa'));
     const n = alvo.dataset.holo === 'mais' ? (antes + 1) % camadas.length : Number(alvo.dataset.holo);
     camadas.forEach((c, i) => { c.classList.toggle('ativa', i === n); c.classList.toggle('passou', i < n); });
-    h.querySelectorAll('.mapa-passos button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
+    h.querySelectorAll('.holo-passos button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
     if (n !== antes) som('pagina');
   }
   else if (alvo.dataset.tirarGuardada) { meus.tirarDasGuardadas(alvo.dataset.tirarGuardada); conteudo.innerHTML = htmlMeu(); }
