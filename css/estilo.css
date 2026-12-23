@@ -2942,3 +2942,72 @@ button.heroi-capa { width: 100%; padding: 0; border: 0; font: inherit; text-alig
   .faixa-dia { overflow: visible; background: #0B5F68; box-shadow: 0 0 0 100vmax #0B5F68; clip-path: inset(0 -100vmax); }
 }
 .galeria figcaption a, .linha-abre-corpo figcaption a, .secao-cabeca a { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* =============================================================
+   3ª avaliação (23/12): aula em uma tela, Buscar/Temas/Meu Onda, telas pequenas e iPad
+   ============================================================= */
+.topo-simples { margin-top: 4px; }
+.linha-numeros { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 14px 0 0; font-size: 14px; color: var(--texto-2); }
+.linha-numeros strong { font-family: var(--fonte-titulo); font-size: 19px; color: var(--texto); }
+.atalhos-linha { margin-top: 14px; }
+.atalhos-linha .linha-link + .linha-link { border-top: 0; }
+.tela-temas .heroi { margin-left: 0; margin-right: 0; }
+
+/* Aula: sem as barras do app, um cartão por tela e o "Próximo" numa barra cheia */
+body:has(.aula-cartoes) :is(.topo, .abas) { display: none; }
+.aula-cartoes { padding-top: calc(8px + env(safe-area-inset-top)); padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
+.aula-cartoes.no-inicio { padding-bottom: 20px; }
+.aula-cartoes .aula-barra { top: env(safe-area-inset-top); }
+.aula-cartoes .aula-nav { position: fixed; left: 0; right: 0; bottom: 0; margin: 0; padding: 10px var(--margem) calc(10px + env(safe-area-inset-bottom)); border-radius: 0; background: var(--fundo); border-top: 1px solid var(--borda-forte); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.cartao-aula .cartao-topo { min-height: 60px; }
+.cartao-aula .cartao-topo.com-foto { min-height: 92px; }
+.cartao-aula .aula-ideia, .cartao-aula .datas-aula p { font-size: 15.5px; line-height: 1.45; }
+.cartao-aula .datas-aula { gap: 10px; }
+.cartao-aula .previa-inteira { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.cartao-aula details[open] .previa-inteira { display: block; }
+/* Teste: uma pergunta de cada vez */
+.cartao-aula .quiz:not(.respondida) ~ .quiz { display: none; }
+.cartao-aula .concluida { padding: 0; }
+.cartao-aula .concluida-selo { width: 44px; height: 44px; font-size: 22px; }
+
+/* Buscar: branco com contraste sobre a cor, e o mapa só no canto, atrás */
+.cartao-regiao { background: linear-gradient(150deg, color-mix(in srgb, var(--cor) 60%, #04121c), color-mix(in srgb, var(--cor) 38%, #04121c)); }
+.cartao-regiao .mapa { opacity: 0.12; }
+.cartao-regiao .conta, .cartao-regiao .manchete { opacity: 1; font-size: 13px; }
+
+/* Análise no iPad: o texto de um lado, o que abre com um toque do outro */
+@media (min-width: 768px) {
+  .pagina-destaque.tela-leitura { max-width: 1080px; }
+  .leitura-grade { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 0 36px; align-items: start; }
+  .leitura-lado > .parte:first-child { margin-top: 18px; }
+  .faixa-dia .mar-ondas { left: 50%; width: 100vw; transform: translateX(-50%); }
+}
+@media (min-width: 1000px) {
+  .inicio .heroi.heroi-leve, .area-tela .heroi.heroi-leve, .tela-temas .heroi { margin-left: 0; margin-right: 0; }
+}
+
+/* Telas de 320 px e letra grande */
+.chave-groq { flex-wrap: wrap; }
+.chave-groq input { flex: 1 1 180px; }
+.texto-longo a, .fonte-dado a { display: inline-block; padding: 8px 0; }
+@media (max-width: 340px) { .capa-aula .credito { top: auto; bottom: 100%; position: static; justify-self: end; margin: 8px 10px; } }
+:root[data-letra="gg"] .marca small { display: none; }
+:root[data-letra="gg"] .abas { zoom: 0.84; }
+:root[data-letra="gg"] .menu-mais > div { max-width: 240px; }
+.tela-temas .topo-caderno + .heroi { margin-top: 0; }
+.cartao-aula .botao.largo { width: auto; }
+body:has(.aula-cartoes) main { padding-bottom: 0; }
+.cartao-aula .dobra { margin-top: 0 !important; margin-bottom: 0 !important; padding: 0; }
+.cartao-aula .pontos { margin-top: 4px; margin-bottom: 4px; }
+.cartao-aula .numeros-lista { gap: 10px; }
+@media (max-width: 360px) { :root[data-letra="gg"] .marca strong { display: none; } }
+.tela-meu .segmentos button { min-width: 0; }
+.grupo-config, .grupo-config > *, .chave-groq input { min-width: 0; max-width: 100%; }
+@media (max-width: 360px) {
+  :root[data-letra="gg"] .tela-meu .segmentos button { padding-left: 2px; padding-right: 2px; font-size: 12px; letter-spacing: -0.02em; }
+  :root[data-letra="gg"] .acoes-linha { flex-wrap: wrap; }
+  :root[data-letra="gg"] .grupo-config h2, :root[data-letra="gg"] .grupo-config p { overflow-wrap: anywhere; }
+}
+.secao-cabeca a { min-width: 44px; justify-content: center; }
+.tela a.credito { min-height: 44px; }
+.tela > a:not([class]), .tela article > a:not([class]) { display: inline-flex; align-items: center; min-height: 44px; }

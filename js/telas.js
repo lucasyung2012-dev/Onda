@@ -238,7 +238,8 @@ export function textoDoSelo(c) {
     antiga: ['neutro', 'Checagem antiga', 'Old check', 'Neste dia, o Onda só contava em quantos países a notícia saiu. Isso não prova que é verdade.', 'On this day Onda only counted how many countries carried the story. That does not prove it.'],
   };
   const [tom, pt, ing, detPt, detEn] = T[c.regra === 2 || c.nivel === 'contestado' ? c.nivel : 'antiga'] || T.sem;
-  const nega = c.nega ? (en ? ` ${c.nega} denies it.` : ` ${c.nega.charAt(0).toUpperCase()}${c.nega.slice(1)} nega.`) : c.negado && c.nivel !== 'opostas' ? (en ? ' One party denies it.' : ' Um envolvido nega.') : '';
+  // Diz o que foi negado; sem essa informação, não dá a entender que tudo foi negado
+  const nega = c.nega ? (en ? ` ${c.nega} denies ${c.negaOQue || 'at least part of it'}.` : ` ${c.nega.charAt(0).toUpperCase()}${c.nega.slice(1)} nega ${c.negaOQue || 'ao menos parte da história'}.`) : c.negado && c.nivel !== 'opostas' ? (en ? ' One party denies it.' : ' Um envolvido nega.') : '';
   return { tom, titulo: en ? ing : pt, detalhe: (en ? detEn : detPt) + nega, antiga: c.regra !== 2 };
 }
 
@@ -473,7 +474,7 @@ function capaLeitura({ area = 'geopolitica', imagem: foto = '', credito = '', ch
       <button class="voltar-flutuante" type="button" data-voltar aria-label="${en ? 'Back' : 'Voltar'}"><span class="icone i-voltar" aria-hidden="true"></span></button>
       ${credito ? `<span class="credito">${en ? 'Photo' : 'Foto'}: ${esc(credito)}</span>` : ''}
       <div class="capa-leitura-texto">
-        <p class="heroi-chapeu">${rotuloCaderno(area)}<span>${chapeu}</span></p>
+        <p class="heroi-chapeu">${area === 'geopolitica' ? '' : rotuloCaderno(area)}<span>${chapeu}</span></p>
         <h1>${esc(titulo)}</h1>
         ${frase ? `<p class="heroi-linha-fina">${esc(frase)}</p>` : ''}
         ${meta || selo ? `<p class="capa-meta">${selo}${meta ? `<span>${esc(meta)}</span>` : ''}</p>` : ''}
@@ -529,6 +530,10 @@ export function faixaCaderno(area, subtitulo = '') {
       ${subtitulo ? `<p>${subtitulo}</p>` : ''}
     </header>`;
 }
+
+/** O mesmo topo dos cadernos, para Buscar, Temas e Meu Onda. */
+const topoSimples = (titulo, sub = '', cor = 'var(--acento)') => `
+    <header class="topo-caderno topo-simples" style="--cor:${cor}"><h1>${titulo}</h1>${sub ? `<p>${sub}</p>` : ''}</header>`;
 
 /** "O mundo em números" em destaque: os 4 principais em cartões grandes. */
 function numerosGrandes(indicadores) {
@@ -686,7 +691,7 @@ export function telaDestaqueCaderno(dc, dados) {
 
 export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) {
   const en = emIngles();
-  const topo = faixaCaderno(area, dadosArea ? `${numero(dadosArea.totalNoticias)} ${en ? 'stories' : 'notícias'} · ${en ? 'updated at' : 'atualizado às'} ${hora(dadosArea.geradoEm)}` : '');
+  const topo = faixaCaderno(area, dadosArea ? `${en ? 'Updated at' : 'Atualizado às'} ${hora(dadosArea.geradoEm)}` : '');
   if (!dadosArea) return `<div class="tela">${topo}<p class="carregando">${en ? 'Loading…' : 'Carregando…'}</p></div>`;
   if (!dadosArea.fatos?.length) return `<div class="tela">${topo}<p class="vazio">${en ? 'No stories in the last 24 hours yet. The collector runs every 3 hours.' : 'Ainda não há notícias desta área nas últimas 24 horas. A coleta roda a cada 3 horas.'}</p></div>`;
 
@@ -714,7 +719,7 @@ export function telaArea(area, dadosArea, dados, { indicadoresHtml = '' } = {}) 
 /** Caderno de Geopolítica: o destaque com a análise, os outros fatos do dia e o resto. */
 export function telaHoje(analise, dados, indicadoresHtml = '', semanaHtml = '') {
   const en = emIngles();
-  const topo = faixaCaderno('geopolitica', `${numero(dados.totalNoticias)} ${en ? 'stories' : 'notícias'} · ${en ? 'updated at' : 'atualizado às'} ${hora(dados.geradoEm)}`);
+  const topo = faixaCaderno('geopolitica', `${en ? 'Updated at' : 'Atualizado às'} ${hora(dados.geradoEm)}`);
   const indic = indicadoresHtml ? linhaAbre(en ? 'The numbers today' : 'Os números de hoje', en ? 'dollar, oil, inflation' : 'dólar, petróleo, inflação', indicadoresHtml) : '';
   if (analise?.status !== 'ok' || !analise.destaque) return `<div class="tela">${topo}${semAnalise(analise, dados)}${indic}${semanaHtml}</div>`;
   const d = analise.destaque;
@@ -810,7 +815,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
     </dl></section>`;
 
   // Por que importa, com o que ainda não se sabe
-  const porque = d.porQueImporta ? `${texto(d.porQueImporta)}${d.oQueNaoSabemos ? `<p class="nao-sabemos"><strong>${t('O que ainda não sabemos')}:</strong> ${esc(semMarcas(d.oQueNaoSabemos))}</p>` : ''}` : '';
+  const porque = d.porQueImporta || d.oQueNaoSabemos ? `${texto(d.porQueImporta)}${d.oQueNaoSabemos ? `<p class="nao-sabemos"><strong>${t('O que ainda não sabemos')}:</strong> ${esc(semMarcas(d.oQueNaoSabemos))}</p>` : ''}` : '';
 
   // Como chega em você: a frase de efeito, o texto e, com um toque, o caminho e as notas
   const caminho = cadeia.length > 1 && chega.tipo !== 'nenhum' ? `
@@ -884,6 +889,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       })}
       <div class="acoes-linha">${botaoOuvir(tipo)}${botaoCompartilhar(tipo)}${opcoes.guardar || ''}${mais ? `<details class="menu-mais"><summary aria-label="${en ? 'More options' : 'Mais opções'}"><span aria-hidden="true">•••</span></summary><div>${mais}</div></details>` : ''}</div>
       ${opcoes.historia || ''}
+      <div class="leitura-grade"><div>
       ${resumo}
       <article class="corpo-destaque">
         ${parte(t('O que aconteceu'), texto(d.oQueAconteceu))}
@@ -891,9 +897,9 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         ${parte(en ? 'Why it matters' : 'Por que importa', porque)}
         ${parte(t('Como chega em você'), voce, 'para-voce')}
         ${parte(t('Como cada lado vê'), lados)}
-      </article>
-      <section class="parte aprofundar"><h2>${en ? 'Go deeper' : 'Para aprofundar'}</h2>${aprofundar}</section>
-      ${parte(en ? 'Where it came from' : 'De onde veio', origem)}
+      </article></div>
+      <div class="leitura-lado"><section class="parte aprofundar"><h2>${en ? 'Go deeper' : 'Para aprofundar'}</h2>${aprofundar}</section>
+      ${parte(en ? 'Where it came from' : 'De onde veio', origem)}</div></div>
 
       ${opcoes.comOutros && analise.tambemImporta?.length ? `
         <section class="secao">
@@ -916,22 +922,15 @@ export function telaExplorar(dados, modo, busca, historico = {}) {
   const emAlta = dados.fatos.filter((f) => f.fontes >= 3 && f.imagem && f.temas[0] !== 'outros').slice(0, 8);
   return `
     <div class="tela">
-      ${cabecalho('Notícias de hoje', 'Buscar', `${numero(dados.totalNoticias)} ${en ? 'stories in' : 'notícias em'} ${numero(dados.fatos.length)} ${en ? 'events, last 24 h' : 'fatos, últimas 24 h'}`)}
+      ${topoSimples(t('Buscar'), en ? 'Today’s news and earlier editions' : 'As notícias de hoje e as edições anteriores')}
       <label class="busca busca-grande"><span class="icone i-busca" aria-hidden="true"></span>
         <span class="sr-only">${en ? 'Search' : 'Buscar'}</span>
-        <input id="campo-busca" type="search" placeholder="${en ? 'Search today and the history: China, oil…' : 'Buscar hoje e no histórico: China, petróleo…'}" value="${esc(busca)}" autocomplete="off" enterkeyhint="search">
+        <input id="campo-busca" type="search" placeholder="${en ? 'China, oil, elections…' : 'China, petróleo, eleições…'}" value="${esc(busca)}" autocomplete="off" enterkeyhint="search">
       </label>
       ${!busca && emAlta.length ? `
         <div class="secao" style="margin-top:6px">
-          <div class="secao-cabeca"><h2>${en ? 'Trending now' : 'Em alta agora'}</h2><span>${en ? 'most covered' : 'mais repercutidos'}</span></div>
-          <div class="carrossel">
-            ${emAlta.map((f) => `
-              <button class="cartao-foto pequeno" type="button" data-fato="${esc(f.id)}">
-                ${imagem({ url: f.imagem, regiao: f.regioes[0], nomeRegiao: dados.nomesRegioes[f.regioes[0]], comCredito: false })}
-                <span class="numero-foto" style="width:auto;padding:0 8px;border-radius:999px;font-size:12px;font-family:var(--fonte-texto)">${f.fontes} ${en ? 'sources' : 'fontes'}</span>
-                <div class="cartao-foto-texto"><h3>${esc(tituloDe(f))}</h3></div>
-              </button>`).join('')}
-          </div>
+          ${cabecaSecao(en ? 'Trending now' : 'Em alta agora')}
+          <ul class="linhas-noticias">${emAlta.slice(0, 4).map((f) => linhaDoFato(f)).join('')}</ul>
         </div>` : ''}
       <div class="segmentos" style="--qtd:3;--pos:${pos};margin-top:18px" role="group" aria-label="${en ? 'Organize by' : 'Organizar por'}">
         <span class="indicador"></span>
@@ -1059,6 +1058,12 @@ function caixinhas(temas) {
   return [...grupos.entries()];
 }
 
+/** Os seus números numa linha; o que está em zero não aparece. */
+const linhaDeNumeros = (lista) => {
+  const tem = lista.filter(([n]) => n > 0);
+  return tem.length ? `<p class="linha-numeros">${tem.map(([n, varios, um]) => `<span><strong>${n}</strong> ${n === 1 ? um : varios}</span>`).join('')}</p>` : '';
+};
+
 export function telaTemas(tema, indice, filaHtml = '', { progresso = 0, total = 0, seguidos = 0, lidas = 0 } = {}) {
   const en = emIngles();
   const temHoje = tema?.status === 'ok';
@@ -1096,11 +1101,7 @@ export function telaTemas(tema, indice, filaHtml = '', { progresso = 0, total = 
 
   // Seus números nos temas
   const numerosTema = `
-    <div class="numeros-pessoais">
-      <div><strong>${seguidos}</strong><span>${en ? 'days in a row' : 'dias seguidos'}</span></div>
-      <div><strong>${lidas}</strong><span>${en ? 'lessons finished' : 'aulas concluídas'}</span></div>
-      <div><strong>${(indice?.temas || []).length}</strong><span>${en ? 'topics in the archive' : 'temas no arquivo'}</span></div>
-    </div>`;
+    ${linhaDeNumeros([[seguidos, en ? 'days in a row' : 'dias seguidos', en ? 'day in a row' : 'dia seguido'], [lidas, en ? 'lessons finished' : 'aulas concluídas', en ? 'lesson finished' : 'aula concluída']])}`;
 
   // Cores dos cartões sem imagem (variam com o título, sempre as mesmas para cada tema)
   const cores = ['#13628A', '#5B4BC4', '#1FA594', '#C2557A', '#D98B3A', '#4F86C6'];
@@ -1108,20 +1109,15 @@ export function telaTemas(tema, indice, filaHtml = '', { progresso = 0, total = 
 
   return `
     <div class="tela tela-temas">
-      <header class="faixa-caderno faixa-temas" style="--cor:#5B4BC4">
-        <p class="faixa-chapeu">${t('Temas')}</p>
-        <div class="faixa-titulo">${iconeParte('livro', '#fff')}<h1>${t('Entender o mundo')}</h1></div>
-        <p class="faixa-sub">${en ? 'Not news: one subject a day, explained from the beginning to your daily life.' : 'Não é notícia: um assunto por dia, explicado do começo até o seu dia a dia.'}</p>
-        ${marAnimado()}
-      </header>
+      ${topoSimples(t('Temas'), en ? 'One subject a day, explained from the beginning' : 'Um assunto por dia, explicado do começo', '#8A7FD1')}
       ${capa}
       ${numerosTema}
       <section class="secao-jornal">
-        ${tituloSecao(en ? 'You choose' : 'Você escolhe', en ? 'Topic queue' : 'Fila de temas')}
+        ${cabecaSecao(en ? 'Topic queue' : 'Fila de temas')}
         ${filaHtml.replace(/<div class="secao">\s*<div class="secao-cabeca">[\s\S]*?<\/div>/, '<div>')}
       </section>
       <section class="secao-jornal">
-        ${tituloSecao(en ? 'Archive' : 'Arquivo', t('Temas anteriores'), `<span class="link-secao">${anteriores.length}</span>`)}
+        ${cabecaSecao(t('Temas anteriores'), `<span class="link-secao">${anteriores.length}</span>`)}
         ${anteriores.length
           ? caixinhas(anteriores).map(([c, lista]) => `
             <div class="caixinha" style="--cor:${caixaDe(c)[3]}">
@@ -1278,10 +1274,10 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
       <p class="subtitulo" data-seguidos>${seguidos > 1 ? (en ? `${seguidos} days in a row` : `${seguidos} dias seguidos`) : (en ? 'Come back tomorrow to start a streak' : 'Volte amanhã para começar uma sequência')}</p>
     </div>
     ${pontos.length ? `<p class="rotulo">${en ? 'Remember' : 'Para lembrar'}</p><ol class="pontos">${pontos.map((p) => `<li>${esc(p)}</li>`).join('')}</ol>` : ''}
-    ${tema.paraPensar ? `<div class="uma-frase"><p class="rotulo ouro">${t('Para pensar')}</p><p>${esc(tema.paraPensar)}</p></div>` : ''}
-    ${ligacoes.length ? `<p class="rotulo" style="margin-top:16px">${en ? 'Related topics' : 'Temas ligados'}</p>${ligacoes.map((l) => `
-      <a class="ligacao" href="#tema/${esc(l.data)}"><strong>${esc(l.ant.titulo)}</strong><small>${esc(l.porque)}</small></a>`).join('')}` : ''}
-    ${seloDaAula(tema.revisao)}
+    ${extra(t('Para pensar'), tema.paraPensar ? `<p>${esc(tema.paraPensar)}</p>` : '')}
+    ${extra(en ? 'Related topics' : 'Temas ligados', ligacoes.map((l) => `
+      <a class="ligacao" href="#tema/${esc(l.data)}"><strong>${esc(l.ant.titulo)}</strong><small>${esc(l.porque)}</small></a>`).join(''))}
+    ${extra(en ? 'How we checked' : 'Como conferimos', seloDaAula(tema.revisao))}
     ${gaveta(en ? `See the ${nFontes} sources` : `Ver as ${nFontes} fontes`, `<ul class="fontes-usadas">${(tema.fontes || []).map((f, i) => `
       <li><a class="fonte-usada" href="${esc(f.link)}" target="_blank" rel="noopener noreferrer"><span class="idx">${i + 1}</span><div><strong>${esc(f.fonte)}</strong><p>${esc(f.titulo)}</p></div><span class="icone i-externo" aria-hidden="true"></span></a></li>`).join('')}</ul>`)}
     <a class="botao largo" href="#tema/${esc(tema.dataReferencia)}/texto" style="margin-top:14px">${en ? 'Read it all as text' : 'Ler tudo como texto'}</a>`, 'fim');
@@ -1756,39 +1752,24 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
     corpo = `<p class="subtitulo" style="margin-bottom:12px">${en ? 'Each day keeps the Onda edition and what you followed.' : 'Cada dia guarda sozinho a edição do Onda e o que você acompanhou.'}</p>${historico}`;
   }
 
-  const atalho = (href, icone, cor, titulo, sub) => `
-    <a class="atalho-meu" href="${href}" style="--cor:${cor}">${iconeParte(icone, '#fff')}<span><strong>${titulo}</strong><small>${sub}</small></span></a>`;
+  const atalho = (href, titulo, sub) => `<a class="linha-link" href="${href}"><span><strong>${titulo}</strong><small>${sub}</small></span></a>`;
 
   return `
     <div class="tela tela-meu">
-      <header class="faixa-caderno" style="--cor:#C9A227">
-        <p class="faixa-chapeu">${en ? 'Your corner' : 'O seu canto'}</p>
-        <div class="faixa-titulo">${iconeParte('pessoa', '#fff')}<h1>${t('Meu Onda')}</h1></div>
-        <p class="faixa-sub">${en ? 'What you follow, save and learn, all in one place.' : 'O que você acompanha, guarda e aprende, num lugar só.'}</p>
-        ${marAnimado()}
-      </header>
-      <div class="numeros-pessoais cinco">
-        <div><strong>${hoje.length}<small>/${limite}</small></strong><span>${en ? 'following today' : 'acompanhando hoje'}</span></div>
-        <div><strong>${seguidos}</strong><span>${en ? 'days in a row' : 'dias seguidos'}</span></div>
-        <div><strong>${aulasSeguidas}</strong><span>${en ? 'lesson streak' : 'aulas seguidas'}</span></div>
-        <div><strong>${guardadas.length}</strong><span>${en ? 'saved' : 'guardadas'}</span></div>
-        <div><strong>${analises}</strong><span>${en ? 'analyses' : 'análises'}</span></div>
-      </div>
+      ${topoSimples(t('Meu Onda'), en ? 'What you follow, save and learn' : 'O que você acompanha, guarda e aprende', '#C9A227')}
+      ${linhaDeNumeros([[hoje.length, en ? 'followed today' : 'acompanhadas hoje', en ? 'followed today' : 'acompanhada hoje'], [seguidos, en ? 'days in a row' : 'dias seguidos', en ? 'day in a row' : 'dia seguido'], [aulasSeguidas, en ? 'lessons in a row' : 'aulas seguidas', en ? 'lesson in a row' : 'aula seguida'], [guardadas.length, en ? 'saved' : 'guardadas', en ? 'saved' : 'guardada'], [analises, en ? 'analyses' : 'análises', en ? 'analysis' : 'análise']])}
+      <nav class="atalhos-linha" aria-label="${en ? 'Shortcuts' : 'Atalhos'}">
+        ${atalho('#semana', en ? 'Your week' : 'Sua semana', en ? 'the last 7 days' : 'resumo dos últimos 7 dias')}
+        ${atalho('#temas', en ? 'Topic queue' : 'Fila de temas', en ? 'suggest what to learn' : 'sugira o que aprender')}
+        ${atalho('#edicoes', en ? 'Earlier editions' : 'Edições anteriores', en ? 'every day so far' : 'todos os dias até hoje')}
+        ${atalho('#config', t('Configurações'), en ? 'theme, language, alerts' : 'tema, idioma, avisos')}
+      </nav>
       <section class="secao-jornal">
-        ${tituloSecao(en ? 'Shortcuts' : 'Atalhos', en ? 'Go to' : 'Ir para')}
-        <div class="atalhos-meu">
-          ${atalho('#semana', 'calendario', '#5B4BC4', en ? 'Your week' : 'Sua semana', en ? 'summary of the last 7 days' : 'resumo dos últimos 7 dias')}
-          ${atalho('#temas', 'livro', '#1FA594', en ? 'Topic queue' : 'Fila de temas', en ? 'suggest what to learn' : 'sugira o que aprender')}
-          ${atalho('#edicoes', 'ampulheta', '#D98B3A', en ? 'Archive' : 'Edições anteriores', en ? 'every day so far' : 'todos os dias até hoje')}
-          ${atalho('#config', 'engrenagem', '#4F86C6', t('Configurações'), en ? 'theme, language, alerts' : 'tema, idioma, avisos')}
-        </div>
-      </section>
-      <section class="secao-jornal">
-        ${tituloSecao(en ? 'Sync' : 'Sincronizar', en ? 'Phone and iPad' : 'Celular e iPad')}
+        ${cabecaSecao(en ? 'Phone and iPad' : 'Celular e iPad')}
         ${conta}
       </section>
       <section class="secao-jornal">
-        ${tituloSecao(en ? 'Your list' : 'A sua lista', en ? 'Stories' : 'Notícias')}
+        ${cabecaSecao(en ? 'Your stories' : 'Suas notícias')}
         <div class="segmentos" style="--qtd:3;--pos:${abas.findIndex(([a]) => a === abaAtual)}" role="group">
           <span class="indicador"></span>
           ${abas.map(([a, nome]) => `<button type="button" data-aba-meu="${a}" aria-pressed="${a === abaAtual}">${nome}</button>`).join('')}
@@ -2417,8 +2398,8 @@ export function grupoMeuJornal(gostos = [], cidade = '') {
   const en = emIngles();
   return `
       <section class="grupo-config">
-        <h2>${en ? 'My paper' : 'Meu jornal'}</h2>
-        <p class="subtitulo">${en ? 'Pick what you like most: those sections come first on the front page. Nothing disappears.' : 'Escolha do que você mais gosta: esses cadernos vêm primeiro na primeira página. Nada some.'}</p>
+        <h2>${en ? 'My favorites' : 'Meus cadernos favoritos'}</h2>
+        <p class="subtitulo">${en ? 'Pick what you like most: those sections come first on Home. Nothing disappears.' : 'Escolha do que você mais gosta: esses cadernos vêm primeiro no Início. Nada some.'}</p>
         <div class="gostos">${AREAS_JORNAL.map((a) => `<button type="button" class="gosto" data-gosto="${a}" aria-pressed="${gostos.includes(a)}">${esc(nomeCaixa(a))}</button>`).join('')}</div>
         <label class="cidade-escolha"><span>${en ? 'Your city (for today’s weather)' : 'Sua cidade (para o tempo de hoje)'}</span>
           <select id="cidade-onda"><option value="">${en ? 'None' : 'Nenhuma'}</option>${CIDADES.map(([nome]) => `<option${nome === cidade ? ' selected' : ''}>${esc(nome)}</option>`).join('')}</select>

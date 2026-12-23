@@ -525,6 +525,7 @@ function botaoPara(id, comGuardar = true) {
 
 /** Redesenha os botões de uma notícia que estão na tela (depois de acompanhar ou guardar). */
 function redesenharBotoes(id, qual) {
+  const comFoco = document.activeElement?.dataset?.[qual] === id; // o botão é trocado: o foco do teclado volta para ele
   document.querySelectorAll(`[data-acompanhar="${CSS.escape(id)}"]`).forEach((b) => {
     const linha = b.closest('.acompanhar-linha');
     if (linha) {
@@ -533,7 +534,9 @@ function redesenharBotoes(id, qual) {
   });
   // O Guardar que fica sozinho na linha de ações do destaque
   document.querySelectorAll(`.acoes-linha > [data-guardar="${CSS.escape(id)}"]`).forEach((b) => { b.outerHTML = telas.botaoGuardar(id, meus.guardada(id)); });
-  document.querySelector(`[data-${qual}="${CSS.escape(id)}"]`)?.classList.add('pulsar');
+  const novo = document.querySelector(`[data-${qual}="${CSS.escape(id)}"]`);
+  novo?.classList.add('pulsar');
+  if (comFoco) novo?.focus({ preventScroll: true });
 }
 
 /** Guardar (ou tirar dos guardados) uma notícia. Sem limite por dia. */
@@ -1341,7 +1344,7 @@ document.addEventListener('click', (e) => {
     const seguindo = !meus.seguindo().includes(id);
     meus.seguir(id, seguindo); // vai para a nuvem: o robô avisa de capítulo novo
     alvo.outerHTML = telas.botaoSeguir(id, seguindo);
-    aviso(seguindo ? 'Seguindo: ela aparece primeiro na primeira página' : 'Você parou de seguir esta história');
+    aviso(seguindo ? 'Seguindo: ela aparece primeiro no Início' : 'Você parou de seguir esta história');
   }
   else if (alvo.hasAttribute('data-voltar')) {
     const { tela } = rotaAtual();

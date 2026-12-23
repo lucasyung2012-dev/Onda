@@ -5,17 +5,24 @@
 //   - sem marcas de fonte no meio do texto ("(fonte [2])", "[0]");
 //   - cada parte com tamanho máximo, cortada por frase inteira;
 //   - a mesma ideia não aparece em duas partes (60% das palavras iguais);
-//   - frases vazias ("reforça a importância...") saem;
+//   - o pedaço vazio da frase ("..., o que reforça a importância") sai, o fato fica;
 //   - frase que ficou em inglês sai;
 //   - o tipo do impacto combina com a nota ("direto" com nota 1 não existe);
 //   - "declaração" precisa ter alguém dizendo alguma coisa.
-// Frase com número novo ou com "nega" nunca é tirada: seria perder informação.
+// Na dúvida, o texto fica. Nunca sai frase com negação, condição, atribuição,
+// número ou nome novo, e nenhuma parte fica vazia (avaliação de 23/12: a trava
+// tinha apagado "a Rússia não atacou, segundo Moscou" como se fosse repetição).
 // =============================================================
 
 const LIMITES = { oQueAconteceu: 200, contexto: 95, porQueImporta: 85 }; // em palavras
-const ENCHIMENTO = /levanta (?:quest|d[uú]vid|preocupa)|evidencia a (?:escalada|import)|no cen[aá]rio internacional|refor[cç]a (?:o peso|a import[aâ]ncia)|vale (?:lembrar|ressaltar|destacar) que|[eé] importante (?:notar|ressaltar|destacar)|desdobramentos podem|marco importante/i;
+const VAZIO = '(?:levanta (?:quest|d[uú]vid|preocupa)|evidencia a (?:escalada|import)|refor[cç]a (?:o peso|a import[aâ]ncia|a relev[aâ]ncia)|(?:[eé] )?um marco (?:importante|hist[oó]rico)|no cen[aá]rio internacional)';
+const FIM_VAZIO = new RegExp(`,\\s+(?:o que|e isso|algo que|fato que|e)?\\s*${VAZIO}[^,.;]*(?=[.!?]?$)`, 'i');
+const COMECO_VAZIO = /^(?:vale|[eé] importante) (?:lembrar|ressaltar|destacar|notar) que\s+/i;
+const SO_VAZIO = new RegExp(`\\b${VAZIO}`, 'i');
+// Palavras que mudam o sentido: a frase que tem uma delas não sai por repetição nem por tamanho
+const PROTEGE = /\b(?:n[aã]o|nunca|jamais|nem|sem|s[oó]|somente|apenas|se|caso|exceto|mas|por[eé]m|segundo|de acordo|desment\w*|neg(?:a|ou|am|aram|ando)|rejeit\w*|refut\w*|descart\w*|recus\w*|contest\w*|alega\w*|suposto|suposta|teria|teriam)\b/i;
 const INGLES = /\b(?:the|and|with|from|that|which|have|has|were|was|their|this|would|after|said|says)\b/gi;
-const FALA = /\b(?:diss|diz|afirm|declar|neg|anunci|acus|defend|prome|amea|pedi|pede|critic|alert|inform|segundo|garant|confirm|admit|cham|respond|avis)/i;
+const FALA = /\b(?:diss|diz|afirm|declar|neg|anunci|acus|defend|prome|amea|pedi|pede|critic|alert|inform|segundo|garant|confirm|admit|cham|respond|avis|consider|descart|rejeit|exig|cobr|prop[oõô]|reconhec|classific|recus|contest|negoci|avali|revel|coment|pediu|quer )/i;
 const VAZIAS = new Set('para pelo pela pelos pelas como mais menos sobre entre uma umas uns dos das nos nas por que com sem seu sua seus suas ser foi são está estão após ainda também quando onde este esta esse essa isso não'.split(' '));
 
 export const semMarcas = (s) => String(s || '')
@@ -24,7 +31,7 @@ export const semMarcas = (s) => String(s || '')
   .replace(/[ \t]{2,}/g, ' ').trim();
 
 // Não corta em "3.500", "Dr. Fulano" nem "U.S. Navy"
-const frasesDe = (p) => (p.match(/[\s\S]*?(?:(?<!\b(?:Dr|Dra|Sr|Sra|St|Gen|Prof|[A-Z]))[.!?]["”’)]?(?=\s+["“]?[A-ZÀ-Ú0-9])|$)/g) || [p]).map((f) => f.trim()).filter(Boolean);
+const frasesDe = (p) => (p.match(/[\s\S]*?(?:(?<!\b(?:Dr|Dra|Sr|Sra|St|[Gg]en|[Pp]rof|[A-Z]))[.!?]["”’)]?(?=\s+["“]?[A-ZÀ-Ú0-9])|$)/g) || [p]).map((f) => f.trim()).filter(Boolean);
 const contar = (s) => String(s).split(/\s+/).filter(Boolean).length;
 const fortes = (s) => new Set(String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').match(/[a-z]{4,}/g)?.filter((p) => !VAZIAS.has(p)) || []);
 const numeros = (s) => String(s).match(/\d+(?:[.,]\d+)*/g) || [];
@@ -35,6 +42,21 @@ export function parecidas(a, b) {
   const menor = x.size <= y.size ? x : y; const maior = menor === x ? y : x;
   if (menor.size < 4) return false;
   return [...menor].filter((p) => maior.has(p)).length / menor.size >= 0.6;
+}
+
+/** Nomes próprios da frase (a primeira palavra só conta se for sigla). */
+const nomes = (f) => (f.replace(/^["“'‘]?/, '').match(/(?<=[\s(“"])[A-ZÀ-Ú][\wÀ-ú-]+|^[A-Z]{2,}\b/g) || []);
+/** Tudo que a frase diz já estava na outra? (mesmas palavras, números e nomes) */
+const soRepete = (f, outra) => parecidas(outra, f) && !PROTEGE.test(f) && numeros(f).every((n) => outra.includes(n)) && nomes(f).every((n) => outra.includes(n))
+  && [...fortes(f)].filter((p) => !fortes(outra).has(p)).length <= 2;
+
+/** Tira só o pedaço vazio da frase; devolve '' se não sobrar nada que informe. */
+function semEnchimento(f) {
+  let t = f.replace(COMECO_VAZIO, '');
+  if (t !== f) t = t.charAt(0).toUpperCase() + t.slice(1);
+  t = t.replace(FIM_VAZIO, '');
+  if (t !== f && !/[.!?]["”’)]?$/.test(t)) t += '.';
+  return SO_VAZIO.test(t) && !PROTEGE.test(t) && !numeros(t).length && !nomes(t).length && contar(t) <= 14 ? '' : t;
 }
 
 const emIngles = (f) => (f.match(INGLES) || []).length >= 3;
@@ -54,20 +76,29 @@ export function cuidarTexto(d) {
   for (const campo of ['oQueAconteceu', 'contexto', 'porQueImporta']) {
     if (typeof d[campo] !== 'string' || !d[campo]) continue;
     let restam = LIMITES[campo];
+    let usadas = 0;
     let cortou = false;
-    const paragrafos = d[campo].split(/\n+/).map((p) => frasesDe(p).filter((f) => {
-      if (emIngles(f)) { feitos.push(`${campo}: frase em inglês saiu`); return false; }
-      const nega = /\bneg(?:a|ou|am|aram|ando)\b/i.test(f);
-      const igual = jaDitas.find((x) => x.campo !== campo && parecidas(x.f, f) && numeros(f).every((n) => x.f.includes(n)));
-      if (igual && !nega) { feitos.push(`${campo}: repetia ${igual.campo}`); return false; }
-      if (ENCHIMENTO.test(f) && !nega && !numeros(f).length) { feitos.push(`${campo}: frase vazia saiu`); return false; }
-      if (cortou || (contar(f) > restam && restam < LIMITES[campo])) { cortou = true; if (!nega) return false; }
+    const notas = [];
+    const paragrafos = d[campo].split(/\n+/).map((p) => frasesDe(p).map((original, i, todas) => {
+      if (emIngles(original)) { notas.push(`${campo}: frase em inglês saiu`); return ''; }
+      const f = semEnchimento(original);
+      if (f !== original) notas.push(`${campo}: tirou enchimento`);
+      if (!f) return '';
+      const igual = jaDitas.find((x) => soRepete(f, x.f));
+      // "Isso beneficia..." precisa da frase de antes para fazer sentido
+      const seguinte = /^(?:isso|isto|ele|ela|eles|elas|ess[ea]s?|est[ea]s?|com isso|por isso|assim)\b/i.test(todas[i + 1] || '');
+      if (igual && !seguinte) { notas.push(`${campo}: repetia ${igual.campo}`); return ''; }
+      // A primeira frase entra sempre; depois do limite, só o que muda o sentido
+      if (usadas && (cortou || contar(f) > restam)) { cortou = true; if (!PROTEGE.test(f)) return ''; }
       restam -= contar(f);
-      return true;
-    }).join(' ')).filter(Boolean);
-    if (cortou) feitos.push(`${campo}: cortado em ${LIMITES[campo]} palavras`);
-    // A parte principal nunca fica vazia por causa das travas; as outras podem sumir
-    if (paragrafos.length || campo !== 'oQueAconteceu') d[campo] = paragrafos.join('\n\n');
+      usadas++;
+      return f;
+    }).filter(Boolean).join(' ')).filter(Boolean);
+    // Nenhuma parte fica vazia por causa das travas: na dúvida, fica o original
+    if (!paragrafos.length) { for (const f of frasesDe(d[campo])) jaDitas.push({ campo, f }); continue; }
+    if (cortou) notas.push(`${campo}: cortado em ${LIMITES[campo]} palavras`);
+    feitos.push(...notas);
+    d[campo] = paragrafos.join('\n\n');
     for (const p of paragrafos) for (const f of frasesDe(p)) jaDitas.push({ campo, f });
   }
 

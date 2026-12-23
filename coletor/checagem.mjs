@@ -113,6 +113,7 @@ const ORIGENS = [
   ['Axios', 'axios'], ['Politico', 'politico'], ['CNN', 'cnn'], ['BBC', 'bbc'], ['The Guardian', 'the guardian'], ['Haaretz', 'haaretz'],
   ['Der Spiegel', 'spiegel'], ['Le Monde', 'le monde'], ['El País', 'el pais'], ['Al Jazeera', 'al jazeera'], ['Folha', 'folha'],
   ['Estadão', 'estadao'], ['O Globo', 'o globo'], ['g1', 'g1'], ['UOL', 'uol'], ['Metrópoles', 'metropoles'], ['CNN Brasil', 'cnn brasil'],
+  ['NBC News', 'nbc(?: news)?'], ['ABC News', 'abc news'], ['CBS News', 'cbs(?: news)?'], ['Fox News', 'fox news'], ['Sky News', 'sky news'], ['CNBC', 'cnbc'], ['The Times', 'the times'], ['The Telegraph', 'the telegraph'], ['Nikkei', 'nikkei'], ['Anadolu', 'anadolu'], ['Tasnim', 'tasnim'], ['Fars', 'fars'], ['IRNA', 'irna'], ['RIA', 'ria novosti'], ['Channel 12', 'channel 12|canal 12'], ['Ynet', 'ynet'], ['Jerusalem Post', 'jerusalem post'], ['Times of Israel', 'times of israel'], ['ANSA', 'ansa'], ['DPA', 'dpa'], ['SCMP', 'south china morning post|scmp'], ['Yomiuri', 'yomiuri'], ['Valor', 'valor economico'], ['Veja', 'revista veja'],
 ];
 const ATRIBUI = '(?:according to|report by|reported by|cited by|citing|segundo|de acordo com|conforme|citando|diz|revela|segun|selon|told|disse(?:ram)? (?:a|ao)|contou (?:a|ao)|interview with|entrevista (?:a|ao))';
 const RELATA = '(?:reports?|reported|says|said|reveals?|diz|revela|relata|noticia|informa|report)';
@@ -142,7 +143,13 @@ const OUTRO_NOME = {
 const FALA = /^(.{2,60}?)\b(?:says|said|claims?|claimed|accuses|accused|alleges|warns|diz|dizem|afirma|afirmam|acusa|alega|alerta)\b/;
 const FALA_INV = /[,:] (?:says|said|diz|dizem|afirma|alega|according to|segundo) ([^,:]{3,50})$/;
 const FALA_FIM = /[,:] ([^,:]{2,50}?) (?:says|say|said|claims|diz|dizem|afirma|alega)\s*$/;
-const NEGACAO = /\b(den(?:y|ies|ied|ying)|denial|nega|negam|negou|negaram|negando|desment\w+|dementi\w*|niega|niegan|refut\w+)\b/;
+const NEGACAO = /\b(den(?:y|ies|ied|ying)|denial|nega|negam|negou|negaram|negando|desment\w+|dementi\w*|niega|niegan|refut\w+|reject(?:s|ed|ing)?|rejeit\w+|rechaz\w+|baseless|unfounded|infundad\w+|false claims?|sem provas|no evidence|descart(?:a|ou|am|aram))\b/;
+// No corpo da matéria: quem dá a informação é um governo, um exército ou a polícia
+const OFICIAL = '(?:military|army|ministry|minister|government|defen[cs]e forces|idf|officials?|authorities|police|spokes\\w+|kremlin|pentagon|exercito|ministerio|ministro|governo|autoridades|policia|porta-voz|forcas armadas)';
+const DIZ_OFICIAL = new RegExp(`\\b${OFICIAL}\\b[^.]{0,30}\\b(?:said|says|announced|claimed|reported|disse|afirmou|informou|anunciou)\\b|\\b(?:said|disse|afirmou|informou|anunciou|segundo|according to)\\b[^.]{0,20}\\b${OFICIAL}\\b`);
+/** Sinal de que alguém conta o fato (um título com "X diz" ou metade dos textos citando o governo): não fica verde. */
+const alguemConta = (materias) => materias.some((m) => { const t = semAcento(m.titulo); return /\b(announces?|announced|anuncia|anunciou|anunciam)\b/.test(t) || FALA.test(t) || FALA_FIM.test(t) || FALA_INV.test(t); })
+  || materias.filter((m) => DIZ_OFICIAL.test(semAcento(m.resumo))).length >= Math.max(1, materias.length / 2);
 
 /** Metade dos títulos traz a mesma pessoa ou governo como quem conta? */
 export function umLadoFala(materias) {
@@ -174,6 +181,7 @@ export function conferirOrigem(origem, materias) {
     // Negação com nome que não achamos nunca some: vira "um envolvido nega"
     nega: nega && consta(nega) ? nega : '',
     negado: !!nega,
+    negaOQue: nega ? limpo(origem?.negaOQue) : '', // o que exatamente é negado (nem sempre é o fato principal)
     respondeu: origem?.tipo === 'varios',
   };
 }
@@ -186,7 +194,7 @@ export function definirNivel({ materias, contestado = false, origem = null, soBr
   const paises = new Set(materias.map((m) => m.pais).filter((p) => p && !NAO_E_PAIS.test(p))).size;
   const unica = origemUnica(materias);
   const o = conferirOrigem(origem, materias);
-  const base = { veiculos, paises, quem: '', nega: o.nega, negado: o.negado };
+  const base = { veiculos, paises, quem: '', nega: o.nega, negado: o.negado, negaOQue: o.negaOQue };
   // Quantos repetem: quem apurou só sai da conta se estiver entre os que lemos
   const relato = (quem) => ({ ...base, nivel: 'relato', quem, outros: veiculos - (quem && [...nomes].some((n) => semAcento(n).includes(semAcento(quem).replace(/^(o|a|the) /, ''))) ? 1 : 0) });
   if (contestado) return { ...base, nivel: 'contestado' };
@@ -196,7 +204,7 @@ export function definirNivel({ materias, contestado = false, origem = null, soBr
   if (o.negado) return { ...base, nivel: 'opostas' };
   if (donos < 3 || (paises < 2 && !soBrasil)) return { ...base, nivel: 'pouca' };
   const alguemNega = materias.some((m) => NEGACAO.test(semAcento(`${m.titulo} ${m.resumo || ''}`)));
-  return { ...base, nivel: o.respondeu && !alguemNega ? 'varios' : 'publicaram' };
+  return { ...base, nivel: o.respondeu && !alguemNega && !alguemConta(materias) ? 'varios' : 'publicaram' };
 }
 
 /** Depois da análise, a origem que a IA achou entra na conta. */
@@ -208,13 +216,13 @@ export function refinarNivel(checagem, materias, origem, opcoes = {}) {
 export const CHECAGEM_FALHOU = (erro) => ({ regra: 2, nivel: 'sem', veiculos: 0, paises: 0, quem: '', nega: '', listaPaises: [], gdelt: null, checagens: [], erro });
 
 // O que pedir à IA (vai dentro do JSON da análise)
-export const PEDIDO_ORIGEM = `"origem": {"tipo": "<um_veiculo: um jornal apurou e os outros repetem ('segundo o Washington Post'); um_lado: só um envolvido diz (governo, exército, empresa); varios: jornais diferentes viram ou apuraram, ou o fato é público>", "quem": "<nome do veículo ou do envolvido, como nas matérias; vazio se varios>", "nega": "<nome do envolvido que NEGA o fato nas matérias; vazio se ninguém nega>"}`;
+export const PEDIDO_ORIGEM = `"origem": {"tipo": "<um_veiculo: um jornal apurou e os outros repetem ('segundo o Washington Post'); um_lado: só um envolvido diz (governo, exército, empresa); varios: jornais diferentes viram ou apuraram, ou o fato é público>", "quem": "<nome do veículo ou do envolvido, como nas matérias; vazio se varios>", "nega": "<nome do envolvido que NEGA o fato nas matérias; vazio se ninguém nega>", "negaOQue": "<o que EXATAMENTE essa parte nega, até 8 palavras, começando por verbo ou artigo (ex.: 'ter atacado o Kuwait'); vazio se ninguém nega>"}`;
 
 /** O título diz de quem é a informação quando ela tem um dono só (vale para todas as telas). */
 export function atribuirTitulo(titulo, checagem) {
   const limpo = titulo.replace(/[.\s]+$/, '');
   const { nivel, quem, nega } = checagem || {};
-  if (nivel === 'opostas') return nega && !/\bneg(a|am|ou)\b/i.test(limpo) ? `${limpo}; ${nega} nega` : titulo;
+  if (nivel === 'opostas') return nega && !checagem.negaOQue && !/\bneg(a|am|ou)\b/i.test(limpo) ? `${limpo}; ${nega} nega` : titulo;
   const temDono = /\b(segundo|diz(?! respeito)|dizem|afirma|aponta|relata|informa|revela|acusa|alega)\b/i.test(limpo);
   if (temDono || (nivel === 'lado' && !quem) || !['relato', 'lado'].includes(nivel)) return titulo;
   return `${limpo}, ${quem ? `diz ${quem}` : 'segundo a imprensa'}`;
