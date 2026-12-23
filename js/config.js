@@ -6,13 +6,14 @@
 //   letra:     'p' | 'm' | 'g' | 'gg'   (tamanho do texto)
 //   contraste: 'normal' | 'alto'
 //   movimento: 'normal' | 'reduzido'  (menos animações)
+//   som:       'ligado' | 'desligado'  (ondas e gotas)
 //
 // As configurações viram atributos na tag <html> (ex.: data-letra="g")
 // e o CSS (estilo.css) muda o visual a partir deles.
 // =============================================================
 
 const CHAVE = 'onda-config';
-export const PADRAO = { aparencia: 'auto', idioma: 'pt', letra: 'm', contraste: 'normal', movimento: 'normal' };
+export const PADRAO = { aparencia: 'auto', idioma: 'pt', letra: 'm', contraste: 'normal', movimento: 'normal', som: 'ligado' };
 
 export function ler() {
   try { return { ...PADRAO, ...JSON.parse(localStorage.getItem(CHAVE)) }; } catch { return { ...PADRAO }; }

@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { lerFeed } from './rss.mjs';
 import { classificar, NOMES_REGIOES, NOMES_TEMAS } from './classificar.mjs';
 import { agrupar } from './agrupar.mjs';
+import { completar, cortarNaFrase, fotosRepetidas, materiaDaFoto, materiaDoResumo, resumoServe } from './completar.mjs';
 
 // ---------- Configurações ----------
 const FUSO = 'America/Sao_Paulo'; // horário de Brasília: referência de "hoje"
@@ -127,6 +128,7 @@ const MATERIAS_POR_FATO_AREA = 6;
  */
 function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
   const porId = new Map(todasRecentes.map((n) => [n.id, n]));
+  const repetidas = fotosRepetidas(todosOsFatos, porId);
   const fatos = todosOsFatos.filter((f) => (f.area || 'geopolitica') === 'geopolitica');
   const recentes = todasRecentes.filter((n) => (n.area || 'geopolitica') === 'geopolitica');
   const destaque = escolherDestaque(fatos, porId);
@@ -144,7 +146,7 @@ function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
       fatos: daArea
         .sort((a, b) => b.fontes - a.fontes || b.maisRecente.localeCompare(a.maisRecente))
         .slice(0, FATOS_POR_AREA)
-        .map((f) => fatoParaApp(f, porId, MATERIAS_POR_FATO_AREA)),
+        .map((f) => fatoParaApp(f, porId, MATERIAS_POR_FATO_AREA, { repetidas, resumos: 3 })),
     };
   }
   // Manchetes de cada caderno para a primeira página (arquivo pequeno): as 3 mais
@@ -154,7 +156,7 @@ function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
   for (const area of ['geopolitica', ...AREAS]) {
     capas.cadernos[area] = todosOsFatos.filter((f) => (f.area || 'geopolitica') === area)
       .sort((a, b) => nota(b) - nota(a) || b.maisRecente.localeCompare(a.maisRecente))
-      .slice(0, 3).map((f) => fatoParaApp(f, porId, 4));
+      .slice(0, 3).map((f) => fatoParaApp(f, porId, 4, { repetidas, resumos: 3 }));
   }
   return { areas, capas, hoje: {
     geradoEm: agora.toISOString(),
@@ -167,19 +169,28 @@ function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
     destaque: destaque
       ? { id: destaque.id, motivo: `Coberto por ${destaque.fontes} fontes diferentes nas últimas ${JANELA_HOJE_HORAS} horas. Critério provisório: a partir da etapa 7, a escolha passa a ser feita por análise.` }
       : null,
-    fatos: fatos.map((f) => fatoParaApp(f, porId)),
+    fatos: fatos.map((f, i) => fatoParaApp(f, porId, Infinity, { repetidas, resumos: i < 80 ? 3 : 0 })), // resumos só nos mais vistos: o arquivo fica leve
   } };
 }
 
 /** O essencial de um fato para o app, com as matérias embutidas. */
-function fatoParaApp(f, porId, maxMaterias = Infinity) {
-      const materias = f.noticias.map((id) => porId.get(id)).filter(Boolean).slice(0, maxMaterias);
-      const principal = materias.find((m) => m.id === f.id) || materias[0];
-      const comImagem = materias.find((m) => m.imagem);
+function fatoParaApp(f, porId, maxMaterias = Infinity, { repetidas = new Set(), resumos = 0 } = {}) {
+      const todas = f.noticias.map((id) => porId.get(id)).filter(Boolean);
+      const principal = todas.find((m) => m.id === f.id) || todas[0];
+      // A matéria do título entra sempre, mesmo quando a lista é cortada
+      const materias = todas.slice(0, maxMaterias);
+      if (!materias.includes(principal)) materias.splice(-1, 1, principal);
+      const comImagem = materiaDaFoto(principal, todas, repetidas);
+      const comResumo = materiaDoResumo(principal, todas);
+      // O que outros veículos contam a mais: um trecho de cada, os em português primeiro
+      const outros = materias.filter((m) => m !== comResumo && resumoServe(m.resumo, `${principal.titulo} ${comResumo.resumo}`))
+        .sort((a, b) => (b.idioma === 'pt') - (a.idioma === 'pt')).filter((m, i, l) => l.findIndex((x) => x.fonte === m.fonte) === i).slice(0, resumos);
       return {
         id: f.id,
         titulo: f.titulo,
-        resumo: principal.resumo,
+        resumo: comResumo.resumo,
+        resumoDe: comResumo.fonteNome,
+        resumoIdioma: comResumo.idioma,
         imagem: comImagem ? comImagem.imagem : '',
         credito: comImagem ? comImagem.fonteNome : '',
         regioes: f.regioes,
@@ -199,6 +210,7 @@ function fatoParaApp(f, porId, maxMaterias = Infinity) {
           link: m.link,
           publicadoEm: m.publicadoEm,
           semData: m.semData,
+          ...(outros.includes(m) ? { resumo: cortarNaFrase(m.resumo, 220) } : {}),
         })),
       };
 }
@@ -334,9 +346,10 @@ async function principal() {
   const doisDias = indice.dias.slice(0, 2);
   const recentes = [];
   const vistos = new Set();
+  const guardados = {};
   for (const dia of doisDias) {
-    const { noticias } = await lerJson(`data/noticias/${dia}.json`, { noticias: [] });
-    for (const n of noticias) {
+    guardados[dia] = await lerJson(`data/noticias/${dia}.json`, { noticias: [] });
+    for (const n of guardados[dia].noticias) {
       if (n.publicadoEm >= limiteHoje && !vistos.has(n.id)) { recentes.push(n); vistos.add(n.id); }
     }
   }
@@ -349,6 +362,17 @@ async function principal() {
     for (const id of f.noticias) conta[areaDe.get(id)] = (conta[areaDe.get(id)] || 0) + 1;
     f.area = Object.entries(conta).sort((a, b) => b[1] - a[1])[0]?.[0] || 'geopolitica';
   }
+
+  // Resumo e foto que faltam nas notícias mais vistas de cada caderno (sem IA)
+  try {
+    const porArea = {};
+    for (const f of fatos) (porArea[f.area] ||= []).push(f);
+    const daVez = [];
+    for (let i = 0; i < FATOS_POR_AREA; i++) for (const lista of Object.values(porArea)) if (lista[i]) daVez.push(lista[i]);
+    const mudou = await completar(daVez, new Map(recentes.map((n) => [n.id, n])));
+    console.log(`Resumos e fotos completados: ${mudou}`);
+    if (mudou) for (const dia of doisDias) await gravarJson(`data/noticias/${dia}.json`, guardados[dia], { compacto: true });
+  } catch (erro) { console.log(`Resumos e fotos ficaram como estavam: ${erro.message}`); }
 
   await gravarJson('data/noticias/hoje.json', {
     geradoEm: agora.toISOString(),

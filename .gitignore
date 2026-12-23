@@ -33,3 +33,5 @@ data/app/audio/
 piper/
 vozes/
 data/app/destaque-caderno.json
+.voz/
+kokoro/

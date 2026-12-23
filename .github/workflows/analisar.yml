@@ -194,7 +194,8 @@ jobs:
           path: |
             piper
             vozes
-          key: piper-2023.11.14-2-faber-medium
+            kokoro
+          key: vozes-kokoro-v1.0-int8-piper-faber
 
       - name: Gravar o áudio do dia
         if: always() && steps.cofre.outcome == 'success' && (github.event.inputs.parte == '' || github.event.inputs.parte == 'tudo' || github.event.inputs.parte == 'refazer o destaque' || github.event.inputs.parte == 'só o tema do dia' || github.event.inputs.parte == 'só o áudio' || github.event.inputs.parte == 'só o destaque do caderno')
@@ -205,6 +206,16 @@ jobs:
           PIPER: piper/piper
           VOZ_PIPER: vozes/pt_BR-faber-medium.onnx
         run: |
+          # A voz principal é a do Kokoro (modelo livre). Se algo falhar aqui, vai o Piper.
+          base=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
+          mkdir -p kokoro
+          for f in kokoro-v1.0.int8.onnx voices-v1.0.bin; do
+            [ -s "kokoro/$f" ] || curl -fsSL --retry 3 -o "kokoro/$f" "$base/$f" || rm -f "kokoro/$f"
+          done
+          if [ -s kokoro/kokoro-v1.0.int8.onnx ] && [ -s kokoro/voices-v1.0.bin ] \
+            && python3 -m venv .voz && .voz/bin/pip -q install kokoro-onnx==0.6.1 soundfile; then
+            export KOKORO=kokoro PYTHON=.voz/bin/python
+          fi
           if [ ! -x piper/piper ]; then
             curl -sSL https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz | tar -xz
           fi

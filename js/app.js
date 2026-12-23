@@ -20,6 +20,7 @@ import { abrirCompartilhar } from './compartilhar.js';
 import { abrirPergunte, temChaveGroq, salvarChaveGroq, apagarChaveGroq } from './pergunte.js';
 import * as cofre from './cofre.js';
 import { dataCurta, semAcento } from './util.js';
+import { som, anel, passarOnda, respingo, contar, calarQuando } from './ondas.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
 import { t, emIngles, REGIOES_EN, TEMAS_EN } from './textos.js';
 
@@ -318,6 +319,7 @@ function desenhar({ animar = true } = {}) {
     const foco = rota.tela === 'indicadores' && rota.partes[1] && document.getElementById(`ind-${rota.partes[1]}`);
     if (foco) foco.scrollIntoView(); else window.scrollTo(0, 0);
   };
+  if (animar) { som('onda'); setTimeout(() => contar(conteudo), 60); }
   // "View Transitions": o navegador anima a troca entre a tela velha e a nova.
   if (animar && document.startViewTransition && !config.menosMovimento() && !document.hidden) {
     const transicao = document.startViewTransition(trocar);
@@ -760,7 +762,11 @@ function carregarPainel() {
   carregarIndicadores().then((dados) => {
     estado.indicadores = dados;
     const tela = rotaAtual().tela;
-    if (['hoje', 'indicadores', 'config', 'semana'].includes(tela)) desenhar({ animar: false });
+    if (['primeira', 'hoje', 'indicadores', 'config', 'semana'].includes(tela)) {
+      const altura = window.scrollY; // quem já estava lendo continua no mesmo lugar
+      desenhar({ animar: false });
+      window.scrollTo(0, altura);
+    }
   });
 }
 
@@ -816,6 +822,7 @@ function mostrarPonto(e) {
   dica.style.left = `${Math.min(r.width - 60, Math.max(60, fracao * r.width))}px`;
 }
 document.addEventListener('pointerdown', mostrarPonto);
+document.addEventListener('click', anel);
 document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.target.closest('.grafico-interativo')) mostrarPonto(e); });
 
 // ---------- Fila de temas sugeridos ----------
@@ -962,7 +969,10 @@ function vozDoIdioma() {
   const lingua = fala.lingua || (emIngles() ? 'en' : 'pt');
   const vozes = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lingua));
   // No português, prefere a voz do Brasil (e as "naturais"/"premium", que soam melhor)
-  const preferida = (lista) => lista.find((v) => /natural|premium|enhanced|google/i.test(v.name)) || lista[0];
+  // O iPhone também lista vozes de brincadeira (Eddy, Grandma, Rocko…), bem robóticas: ficam por último
+  const nota = (v) => (/natural|premium|enhanced|aprimorad|neural/i.test(`${v.name} ${v.voiceURI}`) ? 4 : 0) + (/google|luciana|francisca|samantha|siri/i.test(v.name) ? 2 : 0)
+    - (/eddy|flo\b|grandma|grandpa|reed|rocko|sandy|shelley|eloquence|compact/i.test(`${v.name} ${v.voiceURI}`) ? 3 : 0);
+  const preferida = (lista) => [...lista].sort((a, b) => nota(b) - nota(a))[0];
   return preferida(vozes.filter((v) => /br|us/i.test(v.lang))) || preferida(vozes) || null;
 }
 
@@ -972,7 +982,7 @@ function falarPedaco() {
   const voz = vozDoIdioma();
   if (voz) u.voice = voz;
   u.lang = voz?.lang || ((fala.lingua || (emIngles() ? 'en' : 'pt')) === 'en' ? 'en-US' : 'pt-BR');
-  u.rate = 1.02;
+  u.rate = 0.98;
   u.onend = () => { if (!fala.pausado && fala.pedacos.length) { fala.i++; falarPedaco(); } };
   speechSynthesis.speak(u);
 }
@@ -1026,6 +1036,7 @@ const VELOCIDADES = [1, 1.25, 1.5, 0.85];
 let velocidade = 1;
 let infoAudio = null; // data/app/audio/info.json (baixado ao tocar "Ouvir")
 let modoAudio = false;
+calarQuando(() => (modoAudio ? !audio.paused : fala.pedacos.length > 0 && !fala.pausado));
 const minutos = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 
 const audiosAbertos = new Map(); // arquivo+versão → endereço local do áudio destrancado
@@ -1126,14 +1137,24 @@ function lerLidas() {
 function irParaCartao(n, { rolar = true } = {}) {
   const aula = document.querySelector('.aula-cartoes');
   if (!aula) return;
+  const antes = Number(aula.dataset.atual ?? -1);
   const total = Number(aula.dataset.total);
   n = Math.max(0, Math.min(total - 1, n));
   aula.querySelectorAll('.cartao-aula').forEach((c) => c.classList.toggle('atual', Number(c.dataset.cartao) === n));
   aula.querySelectorAll('.progresso-aula i').forEach((b, i) => b.classList.toggle('feito', i <= n));
   aula.dataset.atual = n;
+  // A maré sobe conforme você avança, e a tela toda pega a cor do slide
+  aula.style.setProperty('--mare', String(n / Math.max(1, total - 1)));
+  document.documentElement.style.setProperty('--cor-slide', aula.querySelector('.cartao-aula.atual')?.style.getPropertyValue('--cor') || '#0A2C47');
   aula.classList.toggle('no-inicio', n === 0);
   aula.classList.toggle('no-fim', n === total - 1);
   try { localStorage.setItem(`onda-aula-${aula.dataset.aula}`, String(n)); } catch { /* sem memória: tudo bem */ }
+  if (antes >= 0 && antes !== n) {
+    aula.dataset.rumo = n > antes ? 'frente' : 'tras';
+    passarOnda(n > antes ? 1 : -1);
+    som(n === total - 1 ? 'mare' : 'onda');
+    if (n === total - 1) setTimeout(() => respingo(aula.querySelector('.concluida-selo'), 26), 350);
+  }
   if (n === total - 1) marcarLida(aula);
   if (rolar) window.scrollTo({ top: 0, behavior: config.menosMovimento() ? 'auto' : 'smooth' });
 }
@@ -1242,6 +1263,7 @@ document.addEventListener('click', (e) => {
   } else if (alvo.dataset.config) {
     // Configurações: grava, aplica e redesenha a tela
     config.salvar({ [alvo.dataset.config]: alvo.dataset.valor });
+    if (alvo.dataset.config === 'som') som('onda'); // ouve na hora o que ligou
     if (alvo.dataset.config === 'idioma') {
       aplicarIdiomaNosDados();
       traduzirFixos();
@@ -1281,11 +1303,14 @@ document.addEventListener('click', (e) => {
     irParaCartao(Number(document.querySelector('.aula-cartoes')?.dataset.atual || 0) + Number(alvo.dataset.aulaIr));
   } else if ('virar' in alvo.dataset) {
     // Palavra-chave: vira a peça para mostrar o significado
-    alvo.classList.toggle('virada');
+    alvo.setAttribute('aria-expanded', String(alvo.classList.toggle('virada')));
+    som('gota');
   } else if (alvo.dataset.marco) {
     // Linha do tempo: mostra o acontecimento do ano tocado
-    const cartao = alvo.closest('.cartao-aula');
-    cartao.querySelectorAll('.ano').forEach((b) => b.classList.toggle('ativo', b === alvo));
+    som('gota');
+    const cartao = alvo.closest('.paineis');
+    cartao.querySelectorAll('.ano').forEach((b) => { b.classList.toggle('ativo', b === alvo); b.setAttribute('aria-pressed', String(b === alvo)); });
+    alvo.scrollIntoView({ block: 'nearest', inline: 'center', behavior: config.menosMovimento() ? 'auto' : 'smooth' });
     cartao.querySelectorAll('.marco-painel').forEach((p) => { p.hidden = p.dataset.painel !== alvo.dataset.marco; });
   } else if (alvo.dataset.vm) {
     // Verdade ou mito: marca a escolha e mostra a resposta
@@ -1308,9 +1333,10 @@ document.addEventListener('click', (e) => {
     quiz.classList.add('respondida');
     const correta = alvo.dataset.correta;
     quiz.querySelectorAll('.quiz-opcao').forEach((b) => { if (b.dataset.resposta === correta) b.classList.add('certa'); });
-    if (alvo.dataset.resposta !== correta) alvo.classList.add('errada');
+    if (alvo.dataset.resposta !== correta) { alvo.classList.add('errada'); som('errado'); } else { som('certo'); respingo(alvo); }
     quiz.querySelector('.quiz-explicacao').hidden = false;
   } else if (alvo.dataset.lado) {
+    som('gota');
     // Um lado por vez: o botão mostra o cartão dele
     const caixa = alvo.closest('.parte');
     caixa.querySelectorAll('[data-lado]').forEach((b) => b.setAttribute('aria-pressed', String(b === alvo)));

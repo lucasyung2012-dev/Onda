@@ -13,16 +13,18 @@ const limparHtml = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, '
 export async function abrirMateria(link) {
   try {
     const r = await fetch(link, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OndaRadar/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
-    if (!r.ok) return { foto: '', texto: '' };
+    if (!r.ok) return { foto: '', texto: '', descricao: '' };
     const html = (await r.text()).slice(0, 600000);
     const tag = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i);
     const url = tag && (tag[0].match(/content=["']([^"']+)/i) || [])[1];
+    const d = html.match(/<meta[^>]+(?:property|name)=["'](?:og:description|twitter:description|description)["'][^>]*>/i);
+    const descricao = d ? limparHtml((d[0].match(/content="([^"]*)"/i) || d[0].match(/content='([^']*)'/i) || [])[1] || '') : '';
     const limpo = html.replace(/<(script|style|noscript|aside|nav|footer|header|form|figure)\b[\s\S]*?<\/\1>/gi, ' ');
     const corpo = (limpo.match(/<article\b[\s\S]*?<\/article>/i) || [limpo])[0];
     const paragrafos = [...corpo.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => limparHtml(m[1]))
       .filter((p) => p.length >= 80 && !/cookies|newsletter|assine|inscreva-se|todos os direitos|publicidade/i.test(p));
-    return { foto: url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '', texto: [...new Set(paragrafos)].join(' ').slice(0, 1400) };
-  } catch { return { foto: '', texto: '' }; }
+    return { foto: url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '', texto: [...new Set(paragrafos)].join(' ').slice(0, 1400), descricao };
+  } catch { return { foto: '', texto: '', descricao: '' }; }
 }
 
 /** O resumo do feed e depois o texto (o resumo às vezes diz quem apurou, e o texto não). */

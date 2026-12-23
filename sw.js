@@ -12,7 +12,7 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v71';
+const VERSAO = 'onda-v72';
 
 const ARQUIVOS_DO_APP = [
   './',
@@ -34,6 +34,7 @@ const ARQUIVOS_DO_APP = [
   'js/compartilhar.js',
   'js/globo.js',
   'js/pergunte.js',
+  'js/ondas.js',
   'js/cofre.js',
   'manifest.webmanifest',
   'assets/logo/onda.svg',
