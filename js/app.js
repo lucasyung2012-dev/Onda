@@ -225,7 +225,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: setTimeout(() => { preencherTempo(); iniciarGlobo(); }, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), historiasPrevia: historiasEmAndamento().map((h) => (emIngles() && h.nomeEn) || h.nome).join(' · '), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso(), passos: passosDoDia() });
+    default: setTimeout(() => { preencherTempo(); iniciarGlobo(); }, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso(), passos: passosDoDia() });
   }
 }
 
@@ -510,7 +510,9 @@ function progressoDesafio() {
   const acertos = dias.reduce((s, d) => s + (local.dias[d].acertos || 0), 0);
   const perfeitos = dias.filter((d) => local.dias[d].perfeito).length;
   const apostasCertas = (estado.desafio?.apostas || []).filter((a) => a.resultado && a.resultado !== 'incerto' && local.apostas[a.id] === a.resultado).length;
-  return { data, hoje: local.dias[data] || null, dias: dias.length, sequencia, melhorSequencia, acertos, perfeitos, apostasCertas, apostas: local.apostas, nivel: telas.nivelDesafio(acertos) };
+  const semana = [];
+  for (let d = data, i = 0; i < 7; i++, d = diaAntes(d)) semana.unshift({ data: d, jogou: Boolean(local.dias[d]?.respostas?.length), acertos: local.dias[d]?.acertos || 0, perfeito: Boolean(local.dias[d]?.perfeito) });
+  return { data, semana, hoje: local.dias[data] || null, dias: dias.length, sequencia, melhorSequencia, acertos, perfeitos, apostasCertas, apostas: local.apostas, nivel: telas.nivelDesafio(acertos) };
 }
 
 function responderDesafio(i) {
@@ -525,7 +527,8 @@ function responderDesafio(i) {
   if (hoje.respostas.length === d.perguntas.length && hoje.acertos === d.perguntas.length) hoje.perfeito = true;
   meus.gravarDesafioDia(data, hoje);
   estado.desafioVer = n; // mostra a explicação da pergunta que acabou de responder
-  conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
+  if (rotaAtual().tela === 'desafio') conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
+  else location.hash = '#desafio'; // respondeu no Início: continua na tela do desafio, já com a explicação
   som(i === d.perguntas[n].certa ? 'carimbo' : 'amassa');
 }
 
@@ -567,9 +570,10 @@ function itensChegaEmVoce() {
   const geo = estado.analise?.status === 'ok' ? estado.analise.destaque : null;
   const dc = estado.destaqueCaderno?.status === 'ok' ? estado.destaqueCaderno : null;
   const tm = estado.tema?.status === 'ok' ? estado.tema : null;
-  if (geo?.chegaEmVoce?.tipo === 'direto') itens.push({ rotulo: en ? 'Geopolitics' : 'Geopolítica', titulo: geo.titulo, texto: geo.chegaEmVoce.texto, href: '#analise' });
-  if (dc?.chegaEmVoce?.tipo === 'direto') itens.push({ rotulo: dc.nomeCaderno, titulo: dc.titulo, texto: dc.chegaEmVoce.texto, href: '#destaque' });
-  if (tm?.chegaEmVoce?.tipo === 'direto') itens.push({ rotulo: en ? 'Topic of the day' : 'Tema do dia', titulo: tm.titulo, texto: tm.chegaEmVoce.texto, href: `#tema/${tm.dataReferencia}` });
+  const chega = (x) => ['direto', 'indireto', 'risco'].includes(x?.chegaEmVoce?.tipo) && x.chegaEmVoce.texto;
+  if (chega(geo)) itens.push({ rotulo: en ? 'Geopolitics' : 'Geopolítica', titulo: geo.titulo, texto: geo.chegaEmVoce.texto, indireto: geo.chegaEmVoce.tipo !== 'direto', href: '#analise' });
+  if (chega(dc)) itens.push({ rotulo: dc.nomeCaderno, titulo: dc.titulo, texto: dc.chegaEmVoce.texto, indireto: dc.chegaEmVoce.tipo !== 'direto', href: '#destaque' });
+  if (chega(tm)) itens.push({ rotulo: en ? 'Topic of the day' : 'Tema do dia', titulo: tm.titulo, texto: tm.chegaEmVoce.texto, indireto: tm.chegaEmVoce.tipo !== 'direto', href: `#tema/${tm.dataReferencia}` });
   return itens;
 }
 
@@ -580,10 +584,10 @@ function preencherTempo() {
   const cidade = caixa.dataset.cidade;
   const c = telas.CIDADES.find(([nome]) => nome === cidade);
   if (!c) return;
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=America%2FSao_Paulo&forecast_days=1`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=2&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability`;
   fetch(url).then((r) => r.json())
-    .then((r) => { const txt = telas.textoTempo(cidade, r); const alvo = document.getElementById('tempo-cidade'); if (txt && alvo) alvo.lastElementChild.textContent = txt; })
-    .catch(() => { const alvo = document.getElementById('tempo-cidade'); if (alvo) alvo.remove(); });
+    .then((r) => { const html = telas.painelTempo(cidade, r); const alvo = document.getElementById('tempo-cidade'); if (!html) throw new Error('sem tempo'); if (alvo) alvo.innerHTML = html; })
+    .catch(() => { const alvo = document.querySelector('#tempo-cidade .dia-carregando'); if (alvo) alvo.textContent = emIngles() ? `${cidade}: no weather right now.` : `${cidade}: não deu para ver o tempo agora.`; });
 }
 
 const hojeData = () => estado.dados.dataReferencia;
@@ -1293,7 +1297,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-quiz-prox], [data-lado], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-pag], [data-termo], [data-album], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-globo-passeio], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-quiz-prox], [data-lado], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-pag], [data-termo], [data-album], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1460,6 +1464,7 @@ document.addEventListener('click', (e) => {
     gravarLocal(GOSTOS, ligado ? [...lista, alvo.dataset.gosto] : lista.filter((x) => x !== alvo.dataset.gosto));
     alvo.setAttribute('aria-pressed', ligado);
   }
+  else if (alvo.hasAttribute('data-globo-passeio')) estado.globo?.passear();
   else if (alvo.dataset.globoDia !== undefined) { const p = estado.globoPontos?.[Number(alvo.dataset.globoDia)]; if (p) estado.globo?.escolher(p); }
   else if (alvo.dataset.desafioOp !== undefined) responderDesafio(Number(alvo.dataset.desafioOp));
   else if (alvo.hasAttribute('data-desafio-proxima')) {
@@ -1574,6 +1579,8 @@ document.addEventListener('submit', async (e) => {
 document.addEventListener('change', (e) => {
   if (e.target.id !== 'cidade-onda') return;
   gravarLocal(CIDADE, e.target.value);
+  const painel = conteudo.querySelector('.parte-chega'); // escolheu no Início: mostra o tempo ali mesmo
+  if (painel) { painel.outerHTML = telas.secaoChegaEmVoce(itensChegaEmVoce(), e.target.value); preencherTempo(); }
   aviso(e.target.value ? `Cidade: ${e.target.value}` : 'Sem cidade');
 });
 

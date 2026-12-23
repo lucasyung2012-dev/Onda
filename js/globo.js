@@ -55,14 +55,20 @@ export async function montarGlobo(svgEl, pontos, aoEscolher) {
   svg.append('circle').attr('fill', 'url(#globo-oceano)').attr('cx', centro[0]).attr('cy', centro[1]).attr('r', raio);
   const grade = svg.append('path').datum(d3.geoGraticule10()).attr('class', 'globo-grade');
   const paises = svg.append('g').selectAll('path').data(topojson.feature(mundo, mundo.objects.countries).features).join('path').attr('class', 'globo-pais');
+  // A rota da semana: um traço de luz do destaque mais antigo ao mais novo
+  const naOrdem = [...pontos].sort((a, b) => a.data.localeCompare(b.data));
+  const rota = svg.append('path').datum({ type: 'LineString', coordinates: naOrdem.map((p) => [p.lon, p.lat]) }).attr('class', 'globo-rota');
   const grupos = svg.append('g').selectAll('g').data(pontos).join('g').attr('class', (p) => `globo-ponto${p.hoje ? ' hoje' : ''}`).attr('role', 'button').attr('tabindex', 0)
     .on('click', (e, p) => escolher(p)).on('keydown', (e, p) => { if (e.key === 'Enter') escolher(p); });
   grupos.append('circle').attr('class', 'globo-onda').attr('r', 7);
   grupos.append('circle').attr('class', 'globo-marca').attr('r', 6.5);
 
+  grupos.append('text').attr('class', 'globo-nome').attr('y', -14).attr('text-anchor', 'middle').text((p) => String(p.lugar || '').split(',')[0]);
+
   function desenhar() {
     grade.attr('d', caminho);
     paises.attr('d', caminho);
+    rota.attr('d', caminho);
     const meio = proj.invert(centro);
     grupos.attr('transform', (p) => { const xy = proj([p.lon, p.lat]); return `translate(${xy[0]},${xy[1]})`; })
       .style('display', (p) => (d3.geoDistance([p.lon, p.lat], meio) < Math.PI / 2 ? null : 'none'));
@@ -85,7 +91,7 @@ export async function montarGlobo(svgEl, pontos, aoEscolher) {
     const dx = e.clientX - dedo.x; const dy = e.clientY - dedo.y;
     if (!dedo.moveu) {
       if (Math.hypot(dx, dy) < 5) return;
-      dedo.moveu = true; girando = false; clearTimeout(pausa); viagem?.stop();
+      dedo.moveu = true; girando = false; clearTimeout(passo); clearTimeout(pausa); viagem?.stop();
       svgEl.setPointerCapture(e.pointerId);
     }
     dedo.x = e.clientX; dedo.y = e.clientY;
@@ -94,8 +100,17 @@ export async function montarGlobo(svgEl, pontos, aoEscolher) {
   };
   svgEl.onpointerup = svgEl.onpointercancel = () => { if (dedo?.moveu) voltarAGirar(3000); dedo = null; };
 
-  function escolher(p) {
-    girando = false;
+  /** Vai de ponto em ponto, do dia mais antigo até hoje. Mexer no globo ou escolher um dia para o passeio. */
+  let passo = null;
+  function passear() {
+    let i = 0;
+    const ir = () => { escolher(naOrdem[i], true); i++; passo = i < naOrdem.length ? setTimeout(ir, 3200) : null; };
+    clearTimeout(passo); ir();
+  }
+
+  function escolher(p, noPasseio = false) {
+    if (!noPasseio) clearTimeout(passo);
+    girando = false; clearTimeout(pausa);
     const interp = d3.interpolate(proj.rotate(), [-p.lon, -p.lat * 0.8]);
     viagem?.stop();
     const tempo = devagar ? 1 : 900;
@@ -105,5 +120,5 @@ export async function montarGlobo(svgEl, pontos, aoEscolher) {
     voltarAGirar(7000);
   }
   desenhar();
-  return Object.assign(controle, { escolher, parar: () => { relogio.stop(); viagem?.stop(); clearTimeout(pausa); } });
+  return Object.assign(controle, { escolher, passear, parar: () => { relogio.stop(); clearTimeout(passo); viagem?.stop(); clearTimeout(pausa); } });
 }

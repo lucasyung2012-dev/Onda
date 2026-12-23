@@ -238,3 +238,85 @@ article.noticia-papel { cursor: default; }
   .caderno-grade .linhas-noticias { columns: 2; column-gap: 34px; }
   .caderno-grade .linhas-noticias > li { break-inside: avoid; }
 }
+
+/* ---------- v90: Chega em você, Desafio e Histórias, cada um com a sua cara ---------- */
+/* Chega em você: painel digital do dia */
+.painel-dia { display: grid; gap: 18px; align-content: start; padding: 28px 20px 30px; }
+.painel-dia p { margin: 0; }
+.dia-agora { display: flex; align-items: center; gap: 16px; }
+.ceu { flex: none; width: 84px; height: 84px; color: #6FF3E4; filter: drop-shadow(0 0 7px rgba(111, 243, 228, 0.6)); } .ceu.sol { color: #FFD166; filter: drop-shadow(0 0 9px rgba(255, 209, 102, 0.7)); }
+.dia-agora p { display: grid; font-size: 16px; line-height: 1.35; color: #DDFBF6; }
+.dia-agora strong { font: 760 58px/0.95 var(--cartaz); color: #fff; font-variant-numeric: tabular-nums; }
+.dia-dica { margin-top: 14px !important; padding: 11px 14px; background: #FFC93C; color: #15222E; font: 720 17px/1.3 var(--cartaz); font-stretch: 92%; rotate: -0.6deg; }
+.dia-horas { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 5px; margin: 18px 0 0; padding: 0; list-style: none; text-align: center; font-size: 13px; color: #DDFBF6; font-variant-numeric: tabular-nums; }
+.dia-horas li { display: grid; gap: 4px; justify-items: center; }
+.dia-horas i { position: relative; display: block; width: 100%; height: 74px; background: rgba(111, 243, 228, 0.1); }
+.dia-horas i::after { content: ""; position: absolute; inset: auto 0 0; height: var(--c); background: #2FA7A0; } .dia-horas i.molha::after { background: #6FF3E4; box-shadow: 0 0 10px rgba(111, 243, 228, 0.7); }
+.dia-horas b { font-size: 12px; font-weight: 700; color: #6FF3E4; } .dia-horas small { font-size: 13px; color: #B9DAD9; }
+.dia-legenda { margin-top: 8px !important; font-size: 13px; color: #B9DAD9; }
+.dia-noticias { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid rgba(111, 243, 228, 0.35); }
+.dia-noticias h3 { margin: 0; font-size: 19px; color: #fff; } .dia-noticias p { font-size: 16px; color: #DDFBF6; }
+.dia-noticias a { display: grid; gap: 3px; padding: 11px 13px; background: #FAF8F2; color: #15222E; text-decoration: none; }
+.dia-noticias small { font-size: 13.5px; font-weight: 700; color: #0B5563; } .dia-noticias strong { font-size: 16.5px; line-height: 1.35; } .dia-noticias span { font-size: 14px; line-height: 1.35; color: #3E4C57; }
+.dia-sem-cidade { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+.dia-sem-cidade strong { display: block; font: 800 24px/1.1 var(--cartaz); color: #fff; }
+.dia-sem-cidade select { grid-column: 1 / -1; min-height: 50px; padding: 0 12px; border: 2px solid #6FF3E4; border-radius: 4px; background: #04141F; color: #fff; font: 600 17px var(--fonte-texto); }
+
+/* Desafio: joga ali mesmo */
+.jogo { --f: #FFC93C; position: relative; display: grid; gap: 12px; align-content: start; padding: 20px 18px; background: var(--f); color: #15222E; } .jogo.cor-1 { --f: #7CC6E8; } .jogo.cor-2 { --f: #F2A0B1; }
+.jogo p { margin: 0; color: #15222E; } .jogo-qual { max-width: calc(100% - 100px); font-size: 16px; font-weight: 700; }
+.jogo > .desafio-figura { width: 84px; height: 84px; }
+.jogo h3 { margin: 0; padding-right: 88px; min-height: 58px; font: 800 26px/1.08 var(--cartaz); font-stretch: 82%; color: #15222E; text-wrap: balance; }
+.desafio-op { display: flex; align-items: center; gap: 12px; }
+.desafio-op b { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: #15222E; color: #fff; font: 800 16px/1 var(--cartaz); }
+.desafio-op.certa b { background: #12703A; } .desafio-op.errada b { background: #B9341F; }
+.jogo .desafio-op { min-height: 54px; padding: 12px 14px; font-size: 16.5px; }
+.jogo-placar { display: flex; align-items: center; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 2px dashed #15222E; }
+.jogo-placar .recorte { flex: none; width: 44px; height: 44px; } .jogo-placar .apagado { filter: grayscale(1); opacity: 0.65; }
+.jogo-placar p { flex: none; width: 62px; font-size: 13.5px; line-height: 1.15; } .jogo-placar strong { display: block; font: 860 30px/0.95 var(--cartaz); }
+.desafio-semana { flex: 1; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: 0; padding: 0; list-style: none; text-align: center; font-size: 12.5px; }
+.desafio-semana li { display: grid; gap: 3px; justify-items: center; } .desafio-semana i { display: grid; place-items: center; width: 27px; height: 27px; border: 2px solid currentColor; border-radius: 50%; font: 800 14px/1 var(--cartaz); }
+.jogo .desafio-semana .jogou i { background: #fff; } .jogo .desafio-semana .cheio i { background: #12703A; color: #fff; border-color: #12703A; } .desafio-semana .hoje { font-weight: 800; }
+.desafio-placar .desafio-semana { grid-column: 1 / -1; color: #DDFBF6; } .desafio-placar .desafio-semana .jogou i { background: rgba(111, 243, 228, 0.25); } .desafio-placar .desafio-semana .cheio i { background: #6FF3E4; color: #04141F; }
+.jogo-fim { display: flex; align-items: center; gap: 14px; } .jogo-fim .recorte { width: 104px; height: 104px; rotate: -6deg; } .jogo-fim p { font-size: 17px; font-weight: 650; } .jogo-fim strong { display: block; font: 880 62px/0.9 var(--cartaz); }
+a.desafio-proxima { display: grid; place-items: center; text-decoration: none; }
+.desafio-corpo { display: grid; gap: 18px; min-width: 0; }
+
+/* Histórias: capítulos presos num fio vermelho */
+.fios { display: grid; gap: 30px; padding-top: 8px; }
+.fio { min-width: 0; }
+.fio-capa { position: relative; display: grid; align-content: end; min-height: 190px; padding: 14px; overflow: hidden; border: 7px solid #fff; background: #8A3F6B; color: #fff; text-decoration: none; rotate: -0.7deg; box-shadow: 0 4px 9px rgba(0, 0, 0, 0.35); } .fio:nth-child(even) .fio-capa { rotate: 0.6deg; }
+.fio-capa img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; } .fio-capa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 20%, rgba(5, 14, 22, 0.9) 82%); }
+.fio-capa > :not(img) { z-index: 1; } .fio-capa h3 { margin: 0; font: 820 26px/1.06 var(--cartaz); font-stretch: 80%; color: #fff; }
+.fio-num { position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: 6px; padding: 5px 11px 4px; background: #B9341F; color: #fff; font: 700 14px/1.2 var(--cartaz); } .fio-num strong { font: 880 26px/1 var(--cartaz); }
+.fio-novo { position: absolute; right: 8px; top: 8px; padding: 3px 9px; background: #FFC93C; color: #15222E; font-size: 13.5px; font-weight: 800; } .fio-novo.segue { background: #fff; }
+.fio ol { position: relative; display: grid; margin: 0 0 0 16px; padding: 14px 0 0; list-style: none; }
+.fio ol::before { content: ""; position: absolute; left: 0; top: -4px; bottom: 26px; border-left: 3px solid #D9402B; }
+.fio li { position: relative; padding: 0 0 4px 24px; }
+.fio li::before { content: ""; position: absolute; left: -5.5px; top: 14px; width: 14px; height: 14px; border-radius: 50%; background: #D9402B; box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.5), 0 2px 3px rgba(0, 0, 0, 0.4); }
+.fio .ultimo::before { left: -9px; width: 21px; height: 21px; background: #FFC93C; }
+.fio li a { display: grid; gap: 2px; min-height: 44px; padding: 9px 0; color: var(--texto); text-decoration: none; align-content: center; }
+.fio li small { font-size: 14px; color: var(--texto-2); } .fio li strong { font-size: 16px; font-weight: 600; line-height: 1.3; } .fio .ultimo strong { font: 760 20px/1.2 var(--cartaz); font-stretch: 88%; } .fio li span { font-size: 15px; line-height: 1.4; color: var(--texto-2); }
+.fio .fio-antes a { color: var(--texto-2); font-size: 15px; } .fio .fio-antes::before { background: var(--fundo); border: 3px solid #D9402B; width: 8px; height: 8px; box-shadow: none; }
+
+/* Globo: a rota da semana e o passeio */
+.globo-rota { fill: none; stroke: #FFD166; stroke-width: 1.6; stroke-dasharray: 5 5; opacity: 0.8; }
+.globo-nome { display: none; fill: #fff; font: 750 14px var(--fonte-texto); paint-order: stroke; stroke: #04141F; stroke-width: 4px; } .globo-ponto.escolhido .globo-nome { display: block; }
+.globo-passeio { justify-self: center; min-height: 46px; padding: 0 20px; border: 0; border-radius: 4px; background: #FFC93C; color: #15222E; font: 780 17px/1 var(--cartaz); cursor: pointer; }
+.inicio-grade .parte-chega { order: 6; } .inicio-grade .parte-desafio { order: 6; }
+@media (min-width: 768px) {
+  .linha-toda.dupla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 34px; }
+  .dupla > :only-child { grid-column: 1 / -1; }
+  .parte-chega, .parte-desafio { display: flex; flex-direction: column; } .painel-dia, .jogo { flex: 1; }
+  .fios { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 34px; } .fio-capa { min-height: 230px; }
+  .tela-desafio .desafio-pergunta h2 { padding-right: 130px; }
+}
+@media (min-width: 1000px) {
+  .tela-desafio { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 28px; align-items: start; grid-template-rows: auto auto auto 1fr; }
+  .tela-desafio > * { grid-column: 1 / -1; } .tela-desafio > .voltar-texto { justify-self: start; }
+  .tela-desafio > .desafio-corpo { grid-area: 3 / 1 / 5 / 2; } .tela-desafio > .desafio-placar { grid-area: 3 / 2; } .tela-desafio > .desafio-aposta { grid-area: 4 / 2; }
+}
+:root[data-letra="gg"] .jogo-placar { flex-wrap: wrap; } :root[data-letra="gg"] .desafio-semana { flex-basis: 100%; }
+@media (max-width: 350px) { .jogo-placar { flex-wrap: wrap; } .desafio-semana { flex-basis: 100%; } .dia-horas li:nth-child(n + 7) { display: none; } .dia-horas { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
+@media (min-width: 768px) and (max-width: 999px) { .jogo-placar { flex-wrap: wrap; } .jogo .desafio-semana { flex-basis: 100%; } }
+.painel-dia:has(.dia-sem-cidade) { align-content: space-evenly; }

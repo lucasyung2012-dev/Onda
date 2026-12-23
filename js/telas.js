@@ -685,7 +685,7 @@ const cabecaSecao = (titulo, link = '') => `<div class="cabeca-simples"><h2>${ti
  *   → Tema do dia → Cadernos → o resto (números, histórias, desafio, globo)
  *   em linhas que abrem com um toque.
  */
-export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, aviso = '', historiasHtml = '', historiasPrevia = '', desafioHtml = '', globo = [], gostos = [], chegaHtml = '', passos = [] } = {}) {
+export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCaderno = null, tema = null, indicadores = null, temas = null, aviso = '', historiasHtml = '', desafioHtml = '', globo = [], gostos = [], chegaHtml = '', passos = [] } = {}) {
   const en = emIngles();
   const cadernos = capas?.cadernos || {};
   const geo = analise?.status === 'ok' ? analise.destaque : null;
@@ -746,15 +746,6 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
     <section class="parte-inicio parte-numeros">${cabecaSecao(en ? 'The world in numbers' : 'O mundo em números', `<a class="link-secao" href="#indicadores">${en ? 'See all' : 'Ver todos'}</a>`)}
       <div class="mares janela" style="${rasgado(8, 10)}">${nums.map((i) => `<a class="mare-cartao ${classeVariacao(i.comparacao)}" href="#indicadores/${esc(i.id)}"><span>${esc(t(i.nome))}</span><strong>${valorFormatado(i, i.ultimo.valor)}</strong>${selo(i.comparacao)}${miniGrafico(i)}</a>`).join('')}</div>
     </section>` : '';
-  // Cartões de papel: fechados, dois por linha; o que abre ocupa a linha inteira
-  const papel = (titulo, previa, corpo, figura, cor, claro = false) => (corpo ? `
-    <details class="papel-mais${claro ? ' claro' : ''}" style="--cor:${cor}"><summary>${recorte(figura)}<strong>${titulo}</strong>${previa ? `<small>${esc(previa)}</small>` : ''}</summary><div class="linha-abre-corpo">${corpo}</div></details>` : '');
-  const mais = [
-    papel(en ? 'It reaches you' : 'Chega em você', en ? 'weather and what touches your day' : 'o tempo e o que toca o seu dia', chegaHtml, 'sun', '#FFC93C', true),
-    papel(en ? 'Stories that continue' : 'Histórias que continuam', historiasPrevia, historiasHtml, 'scroll', '#8A3F6B'),
-    papel(en ? 'Challenge of the day' : 'Desafio do dia', en ? 'test what you learned' : 'teste o que você aprendeu', desafioHtml, 'puzzle-piece', '#1B7A4B'),
-  ].join('');
-
   return `
     <div class="tela inicio">
       ${topo}
@@ -762,7 +753,8 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
         <div class="coluna"><div>${destaque}${geopolitica}${trilhaDoDia(passos)}</div>${temaHtml}${secaoGlobo(globo)}</div>
         <div class="coluna">${hojeHtml}${numerosHtml}</div>
         <div class="linha-toda">${cadernosHtml}</div>
-        <div class="linha-toda">${mais ? `<section class="parte-inicio">${cabecaSecao(en ? 'More' : 'Mais')}<div class="papeis-mais">${mais}</div></section>` : ''}</div>
+        <div class="linha-toda dupla">${chegaHtml}${desafioHtml}</div>
+        <div class="linha-toda">${historiasHtml}</div>
       </div>
       <p class="rodape-assinatura">Onda · ${en ? 'free, no ads' : 'grátis e sem anúncios'}</p>
     </div>`;
@@ -2425,7 +2417,7 @@ export function grupoMeuJornal(gostos = [], cidade = '') {
         <p class="subtitulo">${en ? 'Pick what you like most: those sections come first on Home. Nothing disappears.' : 'Escolha do que você mais gosta: esses cadernos vêm primeiro no Início. Nada some.'}</p>
         <div class="gostos">${AREAS_JORNAL.map((a) => `<button type="button" class="gosto" data-gosto="${a}" aria-pressed="${gostos.includes(a)}">${esc(nomeCaixa(a))}</button>`).join('')}</div>
         <label class="cidade-escolha"><span>${en ? 'Your city (for today’s weather)' : 'Sua cidade (para o tempo de hoje)'}</span>
-          <select id="cidade-onda"><option value="">${en ? 'None' : 'Nenhuma'}</option>${CIDADES.map(([nome]) => `<option${nome === cidade ? ' selected' : ''}>${esc(nome)}</option>`).join('')}</select>
+          ${seletorCidade(cidade)}
         </label>
       </section>`;
 }
@@ -2433,29 +2425,50 @@ export function grupoMeuJornal(gostos = [], cidade = '') {
 /** "Chega em você": o que tem efeito DIRETO no dia a dia (destaque, caderno, tema). */
 export function secaoChegaEmVoce(itens, cidade) {
   const en = emIngles();
-  if (!itens.length && !cidade) return '';
   return `
-    <section class="secao-jornal">
-      ${tituloSecao(en ? 'For you' : 'Para você', en ? 'It reaches you' : 'Chega em você')}
-      ${cidade ? `<div class="tempo-cidade" id="tempo-cidade" data-cidade="${esc(cidade)}"><span class="tempo-icone" aria-hidden="true"></span><span>${esc(cidade)}: ${en ? 'loading the weather…' : 'carregando o tempo…'}</span></div>` : ''}
-      ${itens.map((i) => `
-        <a class="chega-item" href="${esc(i.href)}">
-          <small>${esc(i.rotulo)}</small>
-          <strong>${esc(i.titulo)}</strong>
-          <p>${esc(i.texto)}</p>
-        </a>`).join('')}
+    <section class="parte-inicio parte-chega">${cabecaSecao(en ? 'It reaches you' : 'Chega em você', cidade ? `<a class="link-secao" href="#config">${en ? 'Change city' : 'Trocar cidade'}</a>` : '')}
+      <div class="janela painel-dia" style="${rasgado(7, 10)}">
+        ${cidade ? `<div id="tempo-cidade" data-cidade="${esc(cidade)}"><p class="dia-carregando">${esc(cidade)}: ${en ? 'loading the weather…' : 'carregando o tempo…'}</p></div>`
+          : `<div class="dia-sem-cidade">${iconeCeu(2)}<p><strong>${en ? 'Will it rain today?' : 'Vai chover hoje?'}</strong>${en ? 'Pick your city to see the day hour by hour.' : 'Escolha a sua cidade para ver o dia hora a hora.'}</p>${seletorCidade('')}</div>`}
+        <div class="dia-noticias"><h3>${en ? 'From today’s news' : 'Das notícias de hoje'}</h3>
+          ${itens.length ? itens.map((i) => `<a href="${esc(i.href)}"><small>${esc(i.rotulo)}${i.indireto ? (en ? ' · later on' : ' · mais para a frente') : ''}</small><strong>${esc(i.texto)}</strong><span>${esc(i.titulo)}</span></a>`).join('')
+            : `<p>${en ? 'None of today’s stories changes your routine.' : 'Nenhum dos destaques de hoje muda a sua rotina.'}</p>`}</div>
+      </div>
     </section>`;
 }
 
-/** O tempo de hoje (texto curto) a partir da resposta do Open-Meteo. */
-export function textoTempo(cidade, r) {
+const seletorCidade = (cidade) => `<select id="cidade-onda" aria-label="${emIngles() ? 'Your city' : 'A sua cidade'}"><option value="">${emIngles() ? 'Pick a city' : 'Escolher cidade'}</option>${CIDADES.map(([nome]) => `<option${nome === cidade ? ' selected' : ''}>${esc(nome)}</option>`).join('')}</select>`;
+
+/** O céu em traço de luz (códigos do Open-Meteo). */
+function iconeCeu(cod) {
+  const nuvem = '<path d="M20 44h27a11 11 0 0 0 1-22 16 16 0 0 0-30-3 12.5 12.5 0 0 0 2 25z"/>';
+  const gotas = '<path class="gota" d="M23 50l-3 8M34 50l-3 8M45 50l-3 8"/>';
+  const sol = '<circle cx="32" cy="32" r="11"/><path d="M32 8v7M32 49v7M8 32h7M49 32h7M15 15l5 5M44 44l5 5M15 49l5-5M44 20l5-5"/>';
+  const d = cod >= 95 ? `${nuvem}<path class="raio" d="M34 46l-7 9h8l-5 8"/>` : cod >= 51 ? nuvem + gotas : cod >= 45 ? '<path d="M10 22h44M16 32h40M8 42h44"/>' : cod >= 2 ? nuvem : sol;
+  return `<svg class="ceu${cod < 2 ? ' sol' : ''}" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+}
+
+/** O painel do tempo: agora, a dica do dia e as próximas horas (resposta do Open-Meteo). */
+export function painelTempo(cidade, r) {
   const en = emIngles();
   const d = r?.daily;
-  if (!d) return '';
-  const cod = d.weather_code?.[0];
-  const ceu = cod >= 95 ? (en ? 'thunderstorms' : 'tempestade') : cod >= 61 ? (en ? 'rain' : 'chuva') : cod >= 51 ? (en ? 'drizzle' : 'garoa') : cod >= 45 ? (en ? 'fog' : 'neblina') : cod >= 2 ? (en ? 'cloudy' : 'nublado') : (en ? 'sunny' : 'sol');
-  const chuva = d.precipitation_probability_max?.[0];
-  return `${cidade}: ${Math.round(d.temperature_2m_min[0])}° ${en ? 'to' : 'a'} ${Math.round(d.temperature_2m_max[0])}°, ${ceu}${chuva != null ? ` · ${en ? 'rain chance' : 'chance de chuva'} ${chuva}%` : ''}`;
+  if (!d?.temperature_2m_max) return '';
+  const cod = r.current?.weather_code ?? d.weather_code?.[0] ?? 0;
+  const ceu = cod >= 95 ? (en ? 'Thunderstorms' : 'Tempestade') : cod >= 61 ? (en ? 'Rain' : 'Chuva') : cod >= 51 ? (en ? 'Drizzle' : 'Garoa') : cod >= 45 ? (en ? 'Fog' : 'Neblina') : cod >= 2 ? (en ? 'Cloudy' : 'Nublado') : (en ? 'Clear sky' : 'Céu limpo');
+  const min = Math.round(d.temperature_2m_min[0]); const max = Math.round(d.temperature_2m_max[0]);
+  const agora = Math.round(r.current?.temperature_2m ?? max);
+  const h = r.hourly;
+  const inicio = Math.max(0, (h?.time || []).findIndex((x) => x.slice(0, 13) >= String(r.current?.time || '').slice(0, 13)));
+  const horas = (h?.time || []).slice(inicio, inicio + 16).map((x, i) => ({ hora: Number(x.slice(11, 13)), t: Math.round(h.temperature_2m[inicio + i]), chuva: h.precipitation_probability?.[inicio + i] ?? 0 }));
+  const pior = horas.filter((_, i) => i % 2 === 0).reduce((a, b) => (b.chuva > (a?.chuva ?? -1) ? b : a), null);
+  const dica = pior?.chuva >= 50 ? (en ? `Take an umbrella: rain is most likely around ${pior.hora}:00 (${pior.chuva}%).` : `Leve guarda-chuva: a chuva é mais provável por volta das ${pior.hora}h (${pior.chuva}%).`)
+    : max >= 32 ? (en ? 'Hot day: drink water and avoid the midday sun.' : 'Dia quente: beba água e evite o sol do meio-dia.')
+    : min <= 14 ? (en ? 'Take a coat: it gets cold.' : 'Leve um casaco: vai fazer frio.')
+    : (en ? 'Quiet weather: no strong sign of rain.' : 'Tempo tranquilo: sem sinal forte de chuva.');
+  return `
+    <div class="dia-agora">${iconeCeu(cod)}<p><strong>${agora}°</strong><span>${esc(cidade)}</span><span>${ceu} · ${min}° ${en ? 'to' : 'a'} ${max}°</span></p></div>
+    <p class="dia-dica">${dica}</p>
+    ${horas.length > 3 ? `<ol class="dia-horas" aria-label="${en ? 'Next hours: chance of rain and temperature' : 'Próximas horas: chance de chuva e temperatura'}">${horas.filter((_, i) => i % 2 === 0).map((x) => `<li><span>${x.t}°</span><i style="--c:${Math.max(3, x.chuva)}%" class="${x.chuva >= 50 ? 'molha' : ''}"></i><b>${x.chuva}%</b><small>${x.hora}h</small></li>`).join('')}</ol><p class="dia-legenda">${en ? 'Bars: chance of rain' : 'Barras: chance de chuva'} · Open-Meteo</p>` : ''}`;
 }
 
 // ---------- GLOBO VIVO (js/globo.js) ----------
@@ -2473,7 +2486,8 @@ function corpoGlobo(pontos, escolhido = null) {
   const en = emIngles();
   return `<div class="globo-caixa"><svg id="globo" viewBox="0 0 360 360" role="img" aria-label="${en ? 'Globe with this week’s stories' : 'Globo com os destaques da semana'}"><text x="180" y="185" text-anchor="middle" class="globo-carregando">${en ? 'Loading the planet…' : 'Carregando o planeta…'}</text></svg></div>
       <div class="globo-dias">${pontos.map((p, i) => `<button type="button" data-globo-dia="${i}">${p.data.split('-').reverse().slice(0, 2).join('/')}</button>`).join('')}</div>
-      <div id="globo-cartao">${cartaoGlobo(escolhido)}</div>`;
+      ${pontos.length > 1 ? `<button type="button" class="globo-passeio" data-globo-passeio>${en ? 'Tour the week' : 'Passear pela semana'}</button>` : ''}
+      <div id="globo-cartao" aria-live="polite">${cartaoGlobo(escolhido)}</div>`;
 }
 
 /** Início: o globo já na tela, para girar ali mesmo. */
@@ -2538,24 +2552,41 @@ const CONQUISTAS = [
 ];
 
 /** O cartão do desafio na primeira página. */
+/** A ordem das opções na tela. A IA põe quase sempre a certa em primeiro: embaralha, sempre igual no mesmo dia. */
+function ordemOpcoes(data, n, total) {
+  let x = [...`${data}-${n}`].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 233280, 7 + n * 1013);
+  const lista = Array.from({ length: total }, (_, i) => i);
+  for (let i = total - 1; i > 0; i--) { x = (x * 9301 + 49297) % 233280; const k = Math.floor((x / 233280) * (i + 1)); [lista[i], lista[k]] = [lista[k], lista[i]]; }
+  return lista;
+}
+
+/** Os botões das opções de uma pergunta (data-desafio-op guarda a posição original). */
+function opcoesDesafio(desafio, q, n, resposta) {
+  const respondida = resposta !== undefined;
+  return ordemOpcoes(desafio.dataReferencia, n, q.opcoes.length).map((i, k) => {
+    const classe = respondida ? (i === q.certa ? ' certa' : i === resposta ? ' errada' : '') : '';
+    return `<button type="button" class="desafio-op${classe}" style="${rasgado(k + 3 + n * 4, 5)}" ${respondida ? 'disabled' : `data-desafio-op="${i}"`}><b aria-hidden="true">${'ABCD'[k] || ''}</b><span>${esc(q.opcoes[i])}</span></button>`;
+  }).join('');
+}
+
+/** Os últimos 7 dias do desafio: quantas acertou em cada um. */
+const semanaDesafio = (p) => `<ol class="desafio-semana">${(p.semana || []).map((d) => { const nome = new Date(`${d.data}T12:00:00Z`).toLocaleDateString(emIngles() ? 'en-US' : 'pt-BR', { weekday: 'long', timeZone: 'UTC' }); return `<li class="${d.jogou ? (d.perfeito ? 'cheio' : 'jogou') : ''}${d.data === p.data ? ' hoje' : ''}"><i aria-hidden="true">${d.jogou ? d.acertos : ''}</i><span aria-hidden="true">${nome.slice(0, 3)}</span><span class="so-leitor">${nome}: ${d.jogou ? (emIngles() ? `${d.acertos} right` : `${d.acertos} certas`) : (emIngles() ? 'not played' : 'não jogou')}</span></li>`; }).join('')}</ol>`;
+
 export function secaoDesafio(desafio, p) {
   if (!desafio?.perguntas?.length || desafio.dataReferencia !== p.data) return '';
   const en = emIngles();
-  const hoje = p.hoje;
   const total = desafio.perguntas.length;
-  const feito = hoje && hoje.respostas.length >= total;
-  const sequencia = p.sequencia ? (en ? `${p.sequencia}-day streak` : `${p.sequencia} ${p.sequencia > 1 ? 'dias seguidos' : 'dia seguido'}`) : (en ? 'Start your streak' : 'Comece a sua sequência');
+  const resp = p.hoje?.respostas || [];
+  const n = resp.length;
+  const feito = n >= total;
+  const q = feito ? null : { ...desafio.perguntas[n], ...((en && desafio.perguntas[n].en) || {}) };
+  const placar = `<div class="jogo-placar">${recorte('fire', p.sequencia ? '' : 'apagado')}<p><strong>${p.sequencia}</strong>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</p>${semanaDesafio(p)}</div>`;
+  const corpo = feito
+    ? `<div class="jogo-fim">${recorte(p.hoje.acertos === total ? 'trophy' : 'party-popper')}<p><strong>${p.hoje.acertos}/${total}</strong>${p.hoje.acertos === total ? (en ? 'Perfect! See you tomorrow.' : 'Perfeito! Até amanhã.') : (en ? 'Done for today. More tomorrow.' : 'Feito por hoje. Amanhã tem mais.')}</p></div><a class="desafio-proxima" href="#desafio">${en ? 'Review the answers' : 'Rever as respostas'}</a>`
+    : `${recorte(desenhosDe(`${q.pergunta} ${q.opcoes.join(' ')}`)[0], 'desafio-figura')}<p class="jogo-qual">${en ? `Question ${n + 1} of ${total}` : `Pergunta ${n + 1} de ${total}`}</p><h3>${esc(q.pergunta)}</h3><div class="desafio-opcoes">${opcoesDesafio(desafio, q, n)}</div>`;
   return `
-    <section class="secao-jornal">
-      ${tituloSecao(en ? 'Play' : 'Jogue', en ? 'Challenge of the day' : 'Desafio do dia')}
-      <a class="desafio-capa" href="#desafio">
-        <span class="desafio-capa-icone">${recorte(feito ? 'trophy' : 'video-game')}</span>
-        <span class="desafio-capa-texto">
-          <strong>${feito ? (en ? `You got ${hoje.acertos}/${total} today` : `Você fez ${hoje.acertos}/${total} hoje`) : (en ? `${total} questions about today` : `${total} perguntas sobre o dia de hoje`)}</strong>
-          <small>${sequencia} · ${en ? 'level' : 'nível'} ${p.nivel.numero} ${esc(p.nivel.nome)}</small>
-        </span>
-        <span class="desafio-capa-botao">${feito ? (en ? 'See' : 'Ver') : (en ? 'Play' : 'Jogar')}</span>
-      </a>
+    <section class="parte-inicio parte-desafio">${cabecaSecao(en ? 'Challenge of the day' : 'Desafio do dia', `<a class="link-secao" href="#desafio">${en ? 'Bets and achievements' : 'Apostas e conquistas'}</a>`)}
+      <div class="jogo cor-${n % 3}">${corpo}${placar}</div>
     </section>`;
 }
 
@@ -2577,10 +2608,7 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
   if (atual < qs.length) {
     const q = qs[atual];
     const respondida = resp.length > atual;
-    const opcoes = q.opcoes.map((o, i) => {
-      const classe = respondida ? (i === q.certa ? ' certa' : i === resp[atual] ? ' errada' : '') : '';
-      return `<button type="button" class="desafio-op${classe}" style="${rasgado(i + 3 + atual * 4, 5)}" ${respondida ? 'disabled' : `data-desafio-op="${i}"`}>${esc(o)}</button>`;
-    }).join('');
+    const opcoes = opcoesDesafio(desafio, q, atual, respondida ? resp[atual] : undefined);
     const proxima = atual + 1 < qs.length ? (en ? 'Next' : 'Próxima') : (en ? 'See result' : 'Ver resultado');
     corpo = `
       <div class="desafio-pergunta cor-${atual % 3}">
@@ -2630,12 +2658,13 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
         <div class="placar-dias${p.sequencia ? '' : ' zero'}">${recorte('fire')}<p><strong>${p.sequencia}</strong>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</p></div>
         <div class="placar-nivel">${recorte('ship')}<p><strong>${esc(p.nivel.nome)}</strong>${p.nivel.proximo ? (en ? `${p.nivel.faltam} right to ${esc(p.nivel.proximo)}` : `${p.nivel.faltam === 1 ? 'Falta 1 acerto' : `Faltam ${p.nivel.faltam} acertos`} para ${esc(p.nivel.proximo)}`) : (en ? 'Top level' : 'Nível máximo')}</p>
           <div class="mar-nivel" aria-hidden="true"><i style="width:${Math.max(4, Math.round(p.nivel.parte * 100))}%"></i></div></div>
+        ${semanaDesafio(p)}
       </div>
-      ${corpo}
+      <div class="desafio-corpo">${corpo}</div>
       ${apostaHtml}
       <h2 class="desafio-sub">${en ? 'Achievements' : 'Conquistas'}</h2>
       <ul class="desafio-conquistas">${conquistas}</ul>
-      <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'Questions written by AI from today’s Onda texts; the robot checks that each right answer is in the text. Your progress stays on this device.' : 'Perguntas escritas por IA a partir dos textos de hoje do Onda; o robô confere se a resposta certa está no texto. O seu progresso fica neste aparelho.'}</p>
+      <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'Questions written by AI from today’s Onda texts; the robot checks that each right answer is in the text. Your progress syncs through Google Drive, if connected.' : 'Perguntas escritas por IA a partir dos textos de hoje do Onda; o robô confere se a resposta certa está no texto. O seu progresso vai junto no Google Drive, se estiver conectado.'}</p>
     </section>`;
 }
 
@@ -2695,7 +2724,9 @@ export function cartaoDoCaderno(dc) {
 
 const dataDiaMes = (d) => d.split('-').reverse().slice(0, 2).join('/');
 // No inglês, usa o texto traduzido quando existe (o robô traduz o nome, o título e a ligação)
-const nomeH = (h) => (emIngles() && h.nomeEn) || h.nome;
+// O robô às vezes batiza a história em inglês: em português, vale o título do primeiro capítulo
+const pareceIngles = (x) => /\b(?:the|of|new|and|forms|over|after|with|says)\b/i.test(x) && !/\b(?:de|da|do|e|em|que|para|com|no|na)\b/i.test(x);
+const nomeH = (h) => (emIngles() ? h.nomeEn || h.nome : pareceIngles(h.nome) ? h.capitulos.find((c) => !pareceIngles(c.titulo))?.titulo || h.nome : h.nome);
 const tituloC = (c) => (emIngles() && c.tituloEn) || c.titulo;
 const fraseC = (c) => (emIngles() && c.fraseEn) || c.frase;
 const porqueC = (c) => (emIngles() && c.porqueEn) || c.porque;
@@ -2724,22 +2755,22 @@ export function secaoHistorias(lista) {
   if (!lista?.length) return '';
   const en = emIngles();
   return `
-    <section class="secao-jornal">
-      ${tituloSecao(en ? 'Keep following' : 'Continue acompanhando', en ? 'Stories in progress' : 'Histórias em andamento')}
-      <div class="historias-trilho">${lista.map((h) => {
+    <section class="parte-inicio parte-historias">${cabecaSecao(en ? 'Stories that continue' : 'Histórias que continuam')}
+      <div class="fios">${lista.map((h) => {
         const ultimo = h.capitulos.at(-1);
         const novos = contaNovos(h, h.desde);
+        const foto = [...h.capitulos].reverse().find((c) => c.imagem);
+        const mostra = h.capitulos.slice(-3);
+        const antes = h.capitulos.length - mostra.length;
         return `
-        <a class="historia-cartao" href="#historia/${esc(h.id)}">
-          <div class="historia-foto">${ultimo.imagem ? `<img src="${esc(ultimo.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
-            ${novos ? `<span class="historia-novos">${novos} ${en ? (novos > 1 ? 'new' : 'new') : (novos > 1 ? 'novos' : 'novo')}</span>` : ''}
-            ${h.seguindo ? `<span class="historia-seguindo">${en ? 'Following' : 'Seguindo'}</span>` : ''}</div>
-          <div class="historia-texto">
-            <small>${h.capitulos.length} ${en ? 'chapters' : 'capítulos'} · ${en ? 'last' : 'último'} ${dataDiaMes(ultimo.data)}</small>
-            <strong>${esc(nomeH(h))}</strong>
-            <p>${esc(tituloC(ultimo))}</p>
-          </div>
-        </a>`;
+        <article class="fio">
+          <a class="fio-capa" href="#historia/${esc(h.id)}">${foto ? `<img src="${esc(foto.imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
+            <span class="fio-num"><strong>${h.capitulos.length}</strong>${en ? 'chapters' : 'capítulos'}</span>
+            ${novos ? `<span class="fio-novo">${novos} ${en ? 'new' : novos > 1 ? 'novos' : 'novo'}</span>` : h.seguindo ? `<span class="fio-novo segue">${en ? 'Following' : 'Seguindo'}</span>` : ''}
+            <h3>${esc(nomeH(h))}</h3></a>
+          <ol>${antes > 0 ? `<li class="fio-antes"><a href="#historia/${esc(h.id)}">${en ? `${antes} earlier, since ${dataDiaMes(h.capitulos[0].data)}` : `Mais ${antes} antes, desde ${dataDiaMes(h.capitulos[0].data)}`}</a></li>` : ''}
+            ${mostra.map((c) => `<li class="${c === ultimo ? 'ultimo' : ''}"><a href="#edicao/${esc(c.data)}"><small>${dataDiaMes(c.data)}${c === ultimo ? (en ? ' · latest' : ' · o mais recente') : ''}</small><strong>${esc(tituloC(c))}</strong>${c === ultimo && porqueC(c) && (en || !pareceIngles(porqueC(c))) ? `<span>${esc(porqueC(c))}</span>` : ''}</a></li>`).join('')}</ol>
+        </article>`;
       }).join('')}</div>
     </section>`;
 }
@@ -2772,7 +2803,7 @@ export function telaHistoria(h, { desde = null, seguindo = false } = {}) {
             <span class="historia-cap-data">${dataDiaMes(c.data)} · ${en ? 'ch.' : 'cap.'} ${n}${novo ? `<i>${en ? 'new' : 'novo'}</i>` : ''}</span>
             <strong>${esc(tituloC(c))}</strong>
             ${fraseC(c) ? `<p>${esc(fraseC(c))}</p>` : ''}
-            ${porqueC(c) ? `<small class="historia-liga"><span aria-hidden="true">↳</span> ${esc(porqueC(c))}</small>` : ''}
+            ${porqueC(c) && (en || !pareceIngles(porqueC(c))) ? `<small class="historia-liga"><span aria-hidden="true">↳</span> ${esc(porqueC(c))}</small>` : ''}
           </a>
         </li>`;
       }).join('')}</ol>
