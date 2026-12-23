@@ -418,6 +418,13 @@ async function principal() {
   const hojeData = dataBrasilia(agora);
   if (!temIA()) { console.log('Sem chave de IA: tema do dia não executado.'); return; }
 
+  // Uma aula por dia: sem isto, uma segunda rodada troca a aula e gasta outro tema da fila (23/12/2026)
+  const jaTem = await lerJson(`data/temas/${hojeData}.json`, null);
+  if (jaTem?.titulo && process.env.REFAZER_TEMA !== 'sim') {
+    console.log(`A aula de ${hojeData} já saiu: "${jaTem.titulo}". Nada a fazer (para refazer, use "só o tema do dia").`);
+    return;
+  }
+
   const indice = await lerJson('data/app/temas.json', { temas: [] });
   const anteriores = indice.temas.filter((t) => t.data !== hojeData);
   const hoje = await lerJson('data/noticias/hoje.json', { fatos: [], noticias: [] });

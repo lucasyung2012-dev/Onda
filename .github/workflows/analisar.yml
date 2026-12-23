@@ -138,6 +138,8 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
           GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
           DROPBOX_REFRESH_TOKEN: ${{ secrets.DROPBOX_REFRESH_TOKEN }}
+          # Só o pedido "só o tema do dia" troca uma aula que já saiu
+          REFAZER_TEMA: ${{ github.event.inputs.parte == 'só o tema do dia' && 'sim' || 'nao' }}
         run: |
           if [ "${{ github.event.inputs.parte }}" != "só o tema do dia" ]; then sleep 65; fi
           node coletor/tema.mjs
