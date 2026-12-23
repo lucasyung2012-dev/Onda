@@ -12,7 +12,7 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v80';
+const VERSAO = 'onda-v81';
 
 const ARQUIVOS_DO_APP = [
   './',
@@ -39,7 +39,7 @@ const ARQUIVOS_DO_APP = [
   'js/ondas.js',
   'js/aula.js',
   'js/desenhos.js',
-  'assets/fontes/archivo.woff2',
+  'assets/fontes/archivo.woff2', 'assets/fontes/newsreader.woff2', 'assets/fontes/newsreader-italico.woff2',
   'js/cofre.js',
   'manifest.webmanifest',
   'assets/logo/onda.svg',

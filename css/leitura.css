@@ -75,3 +75,88 @@
 @media (max-width: 767px) { .pagina-destaque.meio :is(.leitura-lado, .continuar) { display: none; } }
 @media (max-width: 360px) { .pagina-destaque .trinta dl > div { grid-template-columns: 66px minmax(0, 1fr); } .pags button { padding-left: 4px; padding-right: 4px; } }
 @media (min-width: 768px) { .pagina-destaque .fileira.falas > * { flex: 1 1 200px; } }
+
+/* =============================================================
+   Cada folha é uma página diferente do jornal.
+   ============================================================= */
+.pagina-destaque { --titulo-serio: 780 25px/1.1 var(--imprensa); }
+.pagina-destaque .capa-leitura h1 { font: 760 clamp(31px, 8.6vw, 54px)/1.02 var(--imprensa); letter-spacing: -0.022em; }
+.pagina-destaque .capa-leitura .heroi-linha-fina { font-size: 18px; line-height: 1.38; }
+.pagina-destaque .trinta dd { font-size: 17px; }
+.pagina-destaque .parte .texto-lido p, .pagina-destaque .pag .parte > p:not(.efeito) { font-size: 18px; line-height: 1.48; }
+.pagina-destaque .parte .texto-lido .lide, .pagina-destaque .parte .texto-lido.abre > p:first-child { font: 640 21px/1.3 var(--imprensa); letter-spacing: -0.008em; }
+/* Marca-texto nos números: o olho acha o dado no meio do texto */
+.pagina-destaque .texto-lido b { padding: 0 3px; font-weight: 700; color: inherit; background: linear-gradient(transparent 12%, var(--marca, #FFE27A) 12% 90%, transparent 90%); }
+:root[data-tema="escuro"] .pagina-destaque .texto-lido b { color: #15222E; }
+.pag { margin: 0 calc(-1 * var(--margem)); padding: 4px var(--margem) 24px; }
+
+/* 1. O fato: a primeira página, em papel de jornal */
+.pag-noticia .parte > h2 { font: var(--titulo-serio) !important; font-size: 28px !important; letter-spacing: -0.02em; }
+
+/* 2. O porquê: pergunta e resposta, folha de caderno amarela */
+.pag-explica { --texto: #21170A; --texto-2: #5A452A; --fio: #21170A; --borda-forte: rgba(33, 23, 10, 0.28); --marca: #FFB84D; color: var(--texto); background: #FFF0C9; }
+.pagina-destaque .pag-explica .parte { padding-top: 22px; }
+.pagina-destaque .pag-explica .parte + .parte { border-top: 0; }
+.pagina-destaque .pag-explica .parte > h2 { display: inline-block; margin: 0 0 14px calc(-1 * var(--margem)); padding: 9px 26px 9px var(--margem); font: 860 clamp(30px, 9vw, 44px)/0.96 var(--cartaz); font-stretch: 72%; color: #FFF0C9; background: #A34A00; clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%); }
+.pagina-destaque .pag-explica .texto-lido:not(.abre) .lide { padding: 0; border: 0; }
+:root[data-tema="escuro"] .pag-explica .texto-lido b { color: inherit; }
+.pagina-destaque .pag-explica .nao-sabemos { margin: 26px 0 4px; padding: 16px 16px 16px 74px; position: relative; rotate: 0.5deg; background: #fff; }
+.pag-explica .nao-sabemos::before { content: '?'; position: absolute; left: 14px; top: 4px; font: 880 74px/1 var(--cartaz); font-stretch: 72%; color: #D4502A; }
+.pagina-destaque .nao-sabemos p { font: 400 17px/1.4 var(--imprensa); } .pagina-destaque .nao-sabemos strong { font: 780 18px/1.2 var(--cartaz); font-stretch: 84%; }
+.pagina-destaque .vem-agora .de-olho li { padding: 0 0 16px 30px; border: 0; border-left: 3px solid #A34A00; margin-left: 9px; font-size: 18px; }
+.pagina-destaque .vem-agora .de-olho li::before { left: -11px; top: 1px; width: 13px; height: 13px; border: 3px solid #A34A00; background: #FFF0C9; }
+.pagina-destaque .vem-agora .de-olho li:last-child { border-color: transparent; padding-bottom: 0; }
+
+/* 3. Os lados: página de opinião, com placar e vozes grandes */
+.placar-lados { display: flex; gap: 3px; margin-top: 4px; }
+.placar-lados span { display: grid; place-items: center; min-width: 34px; height: 46px; font: 840 24px/1 var(--cartaz); color: #15222E; background: var(--l); }
+.placar-lados .lado-0 { --l: #7CC6E8; } .placar-lados .lado-1 { --l: #F6C445; } .placar-lados .lado-2 { --l: #F08FA3; } .placar-lados .lado-3 { --l: #7FCB97; }
+.pagina-destaque .placar-legenda { margin: 5px 0 14px !important; font: 400 14px/1.3 var(--fonte-texto) !important; color: var(--texto-2) !important; }
+.pagina-destaque .lado > summary { background: var(--c, #9BD3EC); } .lado-0 > summary { --c: #A5D8EF; } .lado-1 > summary { --c: #F9D573; } .lado-2 > summary { --c: #F5ACBB; } .lado-3 > summary { --c: #A2DAB3; }
+.pagina-destaque .vozes .fileira { display: grid; gap: 0; margin: 0; padding: 0; overflow: visible; }
+.pagina-destaque .vozes .balao { width: auto; gap: 8px; padding: 16px 0 16px 44px; position: relative; border: 0; border-top: 1px solid var(--borda-forte); }
+.pagina-destaque .vozes .balao:first-child { border-top: 0; padding-top: 6px; }
+.vozes .balao::before { content: '“'; position: absolute; left: -2px; top: 10px; font: 700 78px/0.9 var(--imprensa); color: #8A68D8; } .vozes .balao:first-child::before { top: 0; }
+.pagina-destaque .vozes .balao blockquote { font: italic 500 24px/1.22 var(--imprensa); letter-spacing: -0.012em; }
+
+/* 4. Radar: a tela digital da geopolítica */
+.pag-radar { --texto: #EAFBF9; --texto-2: #A9CFCF; --fio: rgba(111, 243, 228, 0.5); --borda-forte: rgba(111, 243, 228, 0.28); --marca: transparent; color: var(--texto); padding-top: 0;
+  background: var(--vidro) linear-gradient(rgba(111, 243, 228, 0.08) 1px, transparent 1px) 0 0 / 26px 26px; }
+.pag-radar .holograma { margin-top: 0; margin-bottom: 0; padding-top: 22px; padding-bottom: 20px; clip-path: none !important; background: none; }
+.pagina-destaque .pag-radar .parte > h2 { font: 780 21px/1.15 var(--cartaz); font-stretch: 112%; color: var(--luz); }
+.pagina-destaque .pag-radar .parte, .pagina-destaque .pag-radar .parte + .parte { margin-top: 14px; border-top: 1px solid var(--fio); }
+.pagina-destaque .pag-radar .parte > .efeito { font: 720 24px/1.2 var(--imprensa); color: var(--ambar); }
+.pagina-destaque .pag-radar .texto-lido b { color: var(--luz); }
+.pag-radar .sinais .de-olho li { position: relative; padding-left: 34px; color: var(--texto); }
+.pag-radar .sinais .de-olho li::before { left: 6px; top: 14px; width: 9px; height: 9px; background: var(--luz); box-shadow: 0 0 0 5px rgba(111, 243, 228, 0.22), 0 0 14px var(--luz); }
+.pag-radar .caminho-visual { --cor: var(--luz); }
+
+/* Mostradores: a nota e o motivo juntos */
+.mostradores { display: grid; gap: 14px; margin: 0; }
+.mostradores > div { display: grid; grid-template-columns: 74px minmax(0, 1fr); column-gap: 14px; align-items: center; --m: var(--luz); }
+.mostradores > .alto { --m: #FF8A65; } .mostradores > .medio { --m: var(--ambar); }
+.mostradores dt { grid-column: 2; align-self: end; font: 760 18px/1.2 var(--cartaz); }
+.mostradores dd { display: contents; }
+.mostrador { position: relative; grid-column: 1; grid-row: 1 / 3; width: 74px; height: 74px; }
+.mostrador svg { width: 100%; height: 100%; } .mostrador path { fill: none; stroke: currentColor; stroke-width: 6; opacity: 0.2; } .mostrador .cheio { stroke: var(--m); opacity: 1; }
+.pag-radar .mostrador .cheio { filter: drop-shadow(0 0 4px var(--m)); }
+.mostrador strong { position: absolute; inset: 0; display: grid; place-items: center; font: 820 27px/1 var(--cartaz); }
+.mostradores dd > span:last-child:not(.mostrador) { grid-column: 2; align-self: start; font: 400 16px/1.36 var(--imprensa); color: var(--texto-2); }
+
+/* Caderno do dia: a folha final tem a cor do caderno, e a capa vira cartaz com foto colada */
+.pag-pratica { --texto: #15222E; --texto-2: #33424F; --fio: #15222E; --borda-forte: rgba(21, 34, 46, 0.3); --luz: #15222E; color: var(--texto); background: color-mix(in srgb, var(--caderno) 30%, #FFFDF6); }
+.pagina-destaque .pag-pratica .parte > .efeito { font: 760 30px/1.08 var(--imprensa); letter-spacing: -0.02em; color: var(--texto); }
+.pag-pratica .mostradores > div { --m: color-mix(in srgb, var(--caderno) 80%, #15222E); }
+.do-caderno .capa-leitura { min-height: 0; background: color-mix(in srgb, var(--caderno) 56%, #0B1A26); }
+.do-caderno .capa-leitura::after { display: none; }
+.do-caderno .capa-leitura { grid-template-rows: auto auto; padding-top: 66px; }
+.do-caderno .capa-leitura-foto { position: relative; inset: auto; z-index: 0; justify-self: center; width: calc(100% - 2 * var(--margem) - 12px); height: auto; aspect-ratio: 16 / 10; border: 8px solid #fff; border-bottom-width: 22px; rotate: -1.4deg; box-shadow: 0 5px 10px rgba(5, 12, 20, 0.4); }
+.do-caderno .capa-leitura-texto { padding-top: 20px !important; }
+.do-caderno .capa-leitura .farol-sem-foto { position: absolute; }
+
+@media (min-width: 768px) {
+  .pag { margin: 0; padding-left: 22px; padding-right: 22px; } .pag-noticia { padding-left: 0; padding-right: 0; }
+  .pagina-destaque .pag-explica .parte > h2 { margin-left: -22px; padding-left: 22px; }
+  .pag-radar .holograma { margin-left: 0; margin-right: 0; }
+  .do-caderno .capa-leitura-foto { width: min(620px, 80%); }
+}

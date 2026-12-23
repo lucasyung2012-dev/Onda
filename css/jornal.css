@@ -4,7 +4,9 @@
    O que está VIVO (mapa, números, placar) é digital: o papel rasga
    e a tela aparece por baixo (.janela). Os recortes são da aula.
    ============================================================= */
-:root { --imprensa: ui-serif, 'New York', Georgia, 'Times New Roman', serif; --luz: #6FF3E4; --ambar: #FFD166; --vidro: #04141F; --fio: var(--texto); --papel-jornal: #FAF8F2; }
+@font-face { font-family: 'Newsreader'; src: url('../assets/fontes/newsreader.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+@font-face { font-family: 'Newsreader'; font-style: italic; src: url('../assets/fontes/newsreader-italico.woff2') format('woff2'); font-weight: 200 800; font-display: swap; }
+:root { --imprensa: 'Newsreader', ui-serif, 'New York', Georgia, 'Times New Roman', serif; --luz: #6FF3E4; --ambar: #FFD166; --vidro: #04141F; --fio: var(--texto); --papel-jornal: #FAF8F2; }
 
 /* ---------- A janela digital ---------- */
 .janela { position: relative; color: #DDFBF6; background-color: var(--vidro);
