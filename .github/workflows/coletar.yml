@@ -40,6 +40,8 @@ jobs:
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}   # a mais nova, e não a de quando entrou na fila
 
       - name: Preparar o Node 24
         uses: actions/setup-node@v5
@@ -104,7 +106,10 @@ jobs:
           hoje=$(TZ=America/Sao_Paulo date +%F)
           hora=$(TZ=America/Sao_Paulo date +%H)
           if [ "$hora" -lt 6 ]; then echo "Antes das 6h: o destaque ainda está a caminho."; exit 0; fi
-          if [ -f "data/analises/$hoje.json" ]; then echo "O destaque de $hoje já saiu."; exit 0; fi
+          # Pergunta à main de AGORA: a cópia desta máquina pode ser de antes da edição (23/12: refez o dia à toa).
+          # Só segue com um "não existe" claro (404); se o GitHub falhar, não chama.
+          resposta=$(gh api "repos/$GITHUB_REPOSITORY/contents/data/analises/$hoje.json?ref=main" --silent 2>&1) && { echo "O destaque de $hoje já saiu."; exit 0; }
+          case "$resposta" in *"HTTP 404"*) ;; *) echo "Não deu para conferir: $resposta"; exit 0 ;; esac
           abertas=$(gh run list --workflow analisar.yml --limit 10 --json status --jq '[.[] | select(.status != "completed")] | length')
           if [ "$abertas" != "0" ]; then echo "Já há $abertas rodada(s) do destaque na fila."; exit 0; fi
           gh workflow run analisar.yml --ref main -f parte=tudo

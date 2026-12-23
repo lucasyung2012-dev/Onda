@@ -197,6 +197,13 @@ jobs:
             kokoro
           key: vozes-kokoro-v1.0-int8-piper-faber
 
+      # A voz nova (Kokoro) ainda não instala no Python 3.14, que vem na máquina do GitHub
+      - uses: actions/setup-python@v6
+        if: always() && steps.cofre.outcome == 'success' && (github.event.inputs.parte == '' || github.event.inputs.parte == 'tudo' || github.event.inputs.parte == 'refazer o destaque' || github.event.inputs.parte == 'só o tema do dia' || github.event.inputs.parte == 'só o áudio' || github.event.inputs.parte == 'só o destaque do caderno')
+        continue-on-error: true
+        with:
+          python-version: '3.12'
+
       - name: Gravar o áudio do dia
         if: always() && steps.cofre.outcome == 'success' && (github.event.inputs.parte == '' || github.event.inputs.parte == 'tudo' || github.event.inputs.parte == 'refazer o destaque' || github.event.inputs.parte == 'só o tema do dia' || github.event.inputs.parte == 'só o áudio' || github.event.inputs.parte == 'só o destaque do caderno')
         continue-on-error: true
@@ -213,7 +220,7 @@ jobs:
             [ -s "kokoro/$f" ] || curl -fsSL --retry 3 -o "kokoro/$f" "$base/$f" || rm -f "kokoro/$f"
           done
           if [ -s kokoro/kokoro-v1.0.int8.onnx ] && [ -s kokoro/voices-v1.0.bin ] \
-            && python3 -m venv .voz && .voz/bin/pip -q install kokoro-onnx==0.6.1 soundfile; then
+            && python -m venv .voz && .voz/bin/pip -q install kokoro-onnx==0.6.1 soundfile; then
             export KOKORO=kokoro PYTHON=.voz/bin/python
           fi
           if [ ! -x piper/piper ]; then
