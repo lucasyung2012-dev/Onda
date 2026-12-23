@@ -9,7 +9,7 @@ import { esc, tempoRelativo, dataHora, hora, dataPorExtenso, dataCurta, numero, 
 import { t, emIngles } from './textos.js';
 import * as nuvem from './nuvem.js';
 import { perguntarLigado } from './pergunte.js';
-import { recorte } from './desenhos.js';
+import { recorte, desenhosDe, rasgado } from './desenhos.js';
 
 // ---------- Nomes bonitos ----------
 
@@ -103,33 +103,33 @@ const RECORTES = {
 const iconeParte = (nome, cor) => (RECORTES[nome] ? `<span class="icone-parte figura" style="--cor:${cor}" aria-hidden="true">${recorte(RECORTES[nome])}</span>`
   : `<span class="icone-parte" style="--cor:${cor}" aria-hidden="true"><svg viewBox="0 0 24 24">${ICONES[nome] || ICONES.noticia}</svg></span>`);
 
-// ---------- Holograma: o lugar do fato em três escalas ----------
-// O robô manda os traços prontos (mundo, país, região); aqui só desenhamos
-// e animamos: mundo → país → região, em loop. Tocar numa escala para o loop.
+// ---------- O mapa do lugar, em três distâncias ----------
+// O robô manda os traços prontos (mundo, país, região); aqui viram um globo de
+// papel. Tocar no mapa chega mais perto; os botões vão direto (app.js, data-holo).
 export function holograma(h) {
   if (!h?.escalas?.length) return '';
   const en = emIngles();
   const NOMES = { mundo: en ? 'World' : 'Mundo', pais: en ? 'Country' : 'País', regiao: en ? 'Region' : 'Região' };
   const L = h.tamanho || 240;
-  const camadas = h.escalas.map((e, i) => {
-    const [contorno, grade] = (e.extra || '').split('|');
+  // Longe do mar e das fronteiras, a região seria só uma mancha de cor: fica de fora
+  const escalas = h.escalas.filter((e) => e.nome !== 'regiao' || e.fronteiras || (e.terra || '').length > 60);
+  const camadas = escalas.map((e, i) => {
+    const [, grade] = (e.extra || '').split('|');
+    const [x, y] = e.ponto;
     return `
-      <svg class="holo-camada" style="--n:${i}" viewBox="0 0 ${L} ${L}" aria-hidden="true">
-        ${contorno ? `<path class="holo-esfera" d="${contorno}"/>` : ''}
-        ${grade ? `<path class="holo-grade" d="${grade}"/>` : ''}
-        <path class="holo-terra" d="${e.terra}"/>
-        ${e.fronteiras ? `<path class="holo-fronteira" d="${e.fronteiras}"/>` : ''}
-        ${e.destaque ? `<path class="holo-pais" d="${e.destaque}"/>` : ''}
-        <g class="holo-ponto" transform="translate(${e.ponto[0]} ${e.ponto[1]})">
-          <circle class="holo-onda" r="6"/><circle class="holo-onda d2" r="6"/><circle r="3.2"/>
-        </g>
+      <svg class="mapa-camada${i ? '' : ' ativa'}" data-n="${i}" style="transform-origin:${(x / L) * 100}% ${(y / L) * 100}%" viewBox="${e.nome === 'mundo' ? `8 8 ${L - 16} ${L - 16}` : `0 0 ${L} ${L}`}" aria-hidden="true">
+        ${grade ? `<path class="mapa-grade" d="${grade}"/>` : ''}
+        <path class="mapa-terra" d="${e.terra}"/>
+        ${e.fronteiras ? `<path class="mapa-fronteira" d="${e.fronteiras}"/>` : ''}
+        ${e.destaque ? `<path class="mapa-pais" d="${e.destaque}"/>` : ''}
+        <g transform="translate(${x} ${y})"><ellipse class="mapa-sombra" rx="${L / 40}" ry="${L / 90}"/><g class="mapa-alfinete" transform="scale(${L / 240})"><path d="M0 0C-4-9-11-14-11-22a11 11 0 0 1 22 0C11-14 4-9 0 0z"/><circle cy="-22" r="4.2"/></g></g>
       </svg>`;
   }).join('');
   return `
-    <div class="holograma" data-escalas="${h.escalas.length}" style="--qtd:${h.escalas.length}" role="img" aria-label="${esc(`${en ? 'Map' : 'Mapa'}: ${h.lugar}`)}">
-      <div class="holo-tela">${camadas}<div class="holo-linhas"></div></div>
-      <div class="holo-rotulos">${h.escalas.map((e, i) => `<button type="button" data-holo="${i}" style="--n:${i}">${NOMES[e.nome] || e.nome}</button>`).join('')}</div>
-      <p class="holo-lugar">${iconeParte('mapa', 'var(--acento)')}${esc(h.lugar)}</p>
+    <div class="holograma" role="group" aria-label="${esc(`${en ? 'Map' : 'Mapa'}: ${h.lugar}`)}">
+      <button type="button" class="mapa-globo" data-holo="mais" aria-label="${en ? 'Move closer on the map' : 'Chegar mais perto no mapa'}">${camadas}</button>
+      <p class="mapa-lugar">${esc(h.lugar)}</p>
+      <div class="mapa-passos">${escalas.map((e, i) => `<button type="button" data-holo="${i}" aria-pressed="${!i}">${NOMES[e.nome] || e.nome}</button>`).join('')}</div>
     </div>`;
 }
 
@@ -892,13 +892,18 @@ export function telaAnalise(analise, dados, opcoes = {}) {
 
   // Como cada lado vê
   const cl = d.comoCadaLadoVe;
+  const figurasUsadas = [];
   const lados = cl?.lados?.length ? `
-    <div class="lados-abas" role="group" aria-label="${en ? 'Choose a side' : 'Escolha um lado'}">${cl.lados.map((l, i) => `<button type="button" data-lado="${i}" aria-pressed="${i === 0}">${esc(l.lado)}</button>`).join('')}</div>
-      <div class="lados" aria-live="polite">${cl.lados.map((l, i) => `
-        <article ${i ? 'hidden' : ''}><h3>${esc(l.lado)}</h3><p>${esc(l.comoConta)}</p>
-          ${l.destaca ? `<p><small>${en ? 'Emphasizes' : 'O que destaca'}</small>${esc(l.destaca)}</p>` : ''}
-          <p class="lado-fontes">${l.fontes.map((f) => `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.fonte)}${f.estatal ? ` (${en ? 'state' : 'estatal'})` : ''}</a>`).join('')}</p>
-        </article>`).join('')}</div>
+    <div class="lados">${cl.lados.map((l, i) => {
+      const [figura] = desenhosDe(`${l.lado} ${l.comoConta}`, 1, { evitar: figurasUsadas });
+      figurasUsadas.push(figura);
+      return `
+      <details name="lados" class="lado lado-${i % 4}"${i ? '' : ' open'}>
+        <summary>${recorte(figura)}<span><strong>${esc(l.lado)}</strong><small>${plural(new Set(l.fontes.map((f) => f.fonte)).size, en ? 'outlet' : 'veículo', en ? 'outlets' : 'veículos')}</small></span></summary>
+        <div class="lado-corpo"><p>${esc(l.comoConta)}</p>
+          ${l.destaca ? `<p class="lado-destaca"><small>${en ? 'Emphasizes' : 'O que destaca'}</small>${esc(l.destaca)}</p>` : ''}
+          <p class="lado-fontes"><small>${en ? 'Who tells it this way' : 'Quem conta assim'}</small>${l.fontes.map((f) => `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.fonte)}${f.estatal ? ` (${en ? 'state' : 'estatal'})` : ''}</a>`).join('')}</p></div>
+      </details>`; }).join('')}</div>
       <div class="acordo">
         ${cl.ondeConcordam ? `<div class="sim">${iconeParte('check', 'var(--bom)')}<p><strong>${en ? 'Where they agree' : 'Onde concordam'}</strong>${esc(cl.ondeConcordam)}</p></div>` : ''}
         ${cl.ondeDivergem ? `<div class="nao">${iconeParte('balanca', 'var(--atencao)')}<p><strong>${en ? 'Where they split' : 'Onde discordam'}</strong>${esc(cl.ondeDivergem)}</p></div>` : ''}
@@ -2417,18 +2422,11 @@ export function nivelDesafio(acertos) {
   NIVEIS_DESAFIO.forEach(([min], k) => { if (acertos >= min) i = k; });
   const [, pt, en] = NIVEIS_DESAFIO[i];
   const prox = NIVEIS_DESAFIO[i + 1];
-  return { numero: i + 1, nome: emIngles() ? en : pt, faltam: prox ? prox[0] - acertos : 0 };
+  return { numero: i + 1, nome: emIngles() ? en : pt, faltam: prox ? prox[0] - acertos : 0, proximo: prox ? (emIngles() ? prox[2] : prox[1]) : '', parte: prox ? (acertos - NIVEIS_DESAFIO[i][0]) / (prox[0] - NIVEIS_DESAFIO[i][0]) : 1 };
 }
 
-// Conquistas desenhadas em pixel (8×8), sem emoji
-const PIXEL = {
-  primeiro: '<rect x="3" y="1" width="2" height="5" fill="#45D0C4"/><rect x="2" y="2" width="1" height="1" fill="#45D0C4"/><rect x="2" y="6" width="4" height="1" fill="#45D0C4"/>',
-  tres: '<rect x="3" y="0" width="2" height="1" fill="#F2A65A"/><rect x="2" y="1" width="4" height="2" fill="#F2A65A"/><rect x="1" y="3" width="6" height="3" fill="#F0827A"/><rect x="3" y="4" width="2" height="2" fill="#FFD166"/><rect x="2" y="6" width="4" height="1" fill="#F0827A"/>',
-  sete: '<rect x="2" y="0" width="4" height="1" fill="#FFD166"/><rect x="1" y="1" width="6" height="3" fill="#F2A65A"/><rect x="0" y="3" width="8" height="3" fill="#F0827A"/><rect x="2" y="3" width="4" height="3" fill="#FFD166"/><rect x="1" y="6" width="6" height="2" fill="#F0827A"/>',
-  perfeito: '<rect x="3" y="0" width="2" height="2" fill="#FFD166"/><rect x="0" y="2" width="8" height="2" fill="#FFD166"/><rect x="1" y="4" width="6" height="1" fill="#FFD166"/><rect x="1" y="5" width="2" height="3" fill="#FFD166"/><rect x="5" y="5" width="2" height="3" fill="#FFD166"/>',
-  trinta: '<rect x="1" y="1" width="6" height="6" fill="#1d4d6e"/><rect x="2" y="2" width="2" height="2" fill="#7BD389"/><rect x="4" y="4" width="2" height="2" fill="#7BD389"/><rect x="0" y="3" width="1" height="2" fill="#45D0C4"/><rect x="7" y="3" width="1" height="2" fill="#45D0C4"/>',
-  profeta: '<rect x="2" y="0" width="4" height="1" fill="#B49CF2"/><rect x="1" y="1" width="6" height="4" fill="#B49CF2"/><rect x="3" y="2" width="2" height="2" fill="#fff"/><rect x="2" y="5" width="4" height="1" fill="#8A7FD1"/><rect x="1" y="6" width="6" height="2" fill="#8A7FD1"/>',
-};
+// Cada conquista é uma figurinha recortada
+const FIGURA_CONQUISTA = { primeiro: 'ship', tres: 'fire', sete: 'calendar', perfeito: 'star', trinta: 'trophy', profeta: 'eyes' };
 const CONQUISTAS = [
   ['primeiro', 'Primeiro desafio', 'First challenge', (p) => p.dias >= 1],
   ['tres', '3 dias seguidos', '3-day streak', (p) => p.melhorSequencia >= 3],
@@ -2437,7 +2435,6 @@ const CONQUISTAS = [
   ['trinta', '30 acertos', '30 right', (p) => p.acertos >= 30],
   ['profeta', 'Profeta (3 apostas)', 'Prophet (3 bets)', (p) => p.apostasCertas >= 3],
 ];
-const pixel = (id) => `<svg viewBox="0 0 8 8" shape-rendering="crispEdges" aria-hidden="true">${PIXEL[id]}</svg>`;
 
 /** O cartão do desafio na primeira página. */
 export function secaoDesafio(desafio, p) {
@@ -2451,7 +2448,7 @@ export function secaoDesafio(desafio, p) {
     <section class="secao-jornal">
       ${tituloSecao(en ? 'Play' : 'Jogue', en ? 'Challenge of the day' : 'Desafio do dia')}
       <a class="desafio-capa" href="#desafio">
-        <span class="desafio-capa-icone">${pixel(feito ? 'perfeito' : 'tres')}</span>
+        <span class="desafio-capa-icone">${recorte(feito ? 'trophy' : 'video-game')}</span>
         <span class="desafio-capa-texto">
           <strong>${feito ? (en ? `You got ${hoje.acertos}/${total} today` : `Você fez ${hoje.acertos}/${total} hoje`) : (en ? `${total} questions about today` : `${total} perguntas sobre o dia de hoje`)}</strong>
           <small>${sequencia} · ${en ? 'level' : 'nível'} ${p.nivel.numero} ${esc(p.nivel.nome)}</small>
@@ -2474,30 +2471,32 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
   const qs = desafio.perguntas.map((q) => (en ? { ...q, ...(q.en || {}), caderno: CADERNO_EN[q.caderno] || q.caderno } : q));
   const resp = p.hoje?.respostas || [];
   const atual = verExplicacao ?? resp.length; // a pergunta na tela
-  const barras = qs.map((q, i) => `<i class="${i < resp.length ? (resp[i] === q.certa ? 'feito' : 'errou') : ''}"></i>`).join('');
+  const passos = qs.map((q, i) => { const r = i < resp.length ? (resp[i] === q.certa ? 'certo' : 'errou') : i === atual ? 'agora' : ''; return `<li class="${r}"${i === atual ? ' aria-current="step"' : ''}>${r === 'certo' ? '✓' : r === 'errou' ? '✕' : i + 1}<span class="so-leitor">${r === 'certo' ? (en ? ' right' : ' certa') : r === 'errou' ? (en ? ' wrong' : ' errada') : ''}</span></li>`; }).join('');
   let corpo = '';
   if (atual < qs.length) {
     const q = qs[atual];
     const respondida = resp.length > atual;
     const opcoes = q.opcoes.map((o, i) => {
       const classe = respondida ? (i === q.certa ? ' certa' : i === resp[atual] ? ' errada' : '') : '';
-      return `<button type="button" class="desafio-op${classe}" ${respondida ? 'disabled' : `data-desafio-op="${i}"`}>${esc(o)}</button>`;
+      return `<button type="button" class="desafio-op${classe}" style="${rasgado(i + 3 + atual * 4, 5)}" ${respondida ? 'disabled' : `data-desafio-op="${i}"`}>${esc(o)}</button>`;
     }).join('');
     const proxima = atual + 1 < qs.length ? (en ? 'Next' : 'Próxima') : (en ? 'See result' : 'Ver resultado');
     corpo = `
-      <div class="desafio-pergunta">
-        <small>${atual + 1} ${en ? 'of' : 'de'} ${qs.length} · ${esc(q.caderno)}</small>
+      <div class="desafio-pergunta cor-${atual % 3}">
+        <ol class="desafio-passos">${passos}</ol>
+        ${recorte(desenhosDe(`${q.pergunta} ${q.opcoes.join(' ')}`)[0], 'desafio-figura')}
+        <p class="desafio-caderno">${esc(q.caderno)}</p>
         <h2>${esc(q.pergunta)}</h2>
         <div class="desafio-opcoes">${opcoes}</div>
         ${respondida ? `
-          <div class="desafio-explica"><strong>${resp[atual] === q.certa ? (en ? 'Right!' : 'Acertou!') : (en ? 'Almost.' : 'Quase.')}</strong> ${esc(q.explicacao)} <a href="${esc(q.link)}">${en ? 'Read it' : 'Ler'} →</a></div>
-          <button type="button" class="botao desafio-proxima" data-desafio-proxima>${proxima}</button>` : ''}
+          <div class="desafio-explica" role="status"><strong class="${resp[atual] === q.certa ? 'sim' : 'nao'}">${resp[atual] === q.certa ? (en ? 'Right!' : 'Acertou!') : (en ? 'Almost' : 'Quase')}</strong><p>${esc(q.explicacao)}</p><a href="${esc(q.link)}">${en ? 'Read the story' : 'Ler a matéria'}</a></div>
+          <button type="button" class="desafio-proxima" data-desafio-proxima>${proxima}</button>` : ''}
       </div>`;
   } else {
     const a = p.hoje.acertos;
     const frase = a === qs.length ? (en ? 'Perfect! See you tomorrow.' : 'Perfeito! Até amanhã.') : a ? (en ? 'Nice! Your streak goes on.' : 'Boa! A sequência continua.') : (en ? 'Tomorrow there is more. Your streak goes on.' : 'Amanhã tem mais. A sequência continua.');
     corpo = `
-      <div class="desafio-fim"><strong>${a}/${qs.length}</strong><p>${frase}</p></div>
+      <div class="desafio-fim">${recorte(a === qs.length ? 'trophy' : 'party-popper')}<div><strong>${a}/${qs.length}</strong><p>${frase}</p></div></div>
       <div class="desafio-revisao">${qs.map((q, i) => `
         <div class="desafio-rev ${resp[i] === q.certa ? 'ok' : 'erro'}"><small>${esc(q.caderno)}</small><strong>${esc(q.pergunta)}</strong><p>${esc(q.opcoes[q.certa])}. ${esc(q.explicacao)}</p></div>`).join('')}</div>`;
   }
@@ -2508,33 +2507,33 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
   const meu = (id) => p.apostas[id];
   const dm = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
   const htmlAberta = aberta ? `
-        <small>${en ? 'Bet of the week' : 'Aposta da semana'} · ${en ? 'checked on' : 'confere em'} ${dm(aberta.prazo)}</small>
-        <strong>${esc((en && aberta.perguntaEn) || aberta.pergunta)}</strong>
-        <div class="desafio-aposta-botoes">${['sim', 'nao'].map((v) => `<button type="button" data-aposta="${esc(aberta.id)}|${v}" aria-pressed="${meu(aberta.id) === v}">${v === 'sim' ? (en ? 'Yes' : 'Sim') : (en ? 'No' : 'Não')}</button>`).join('')}</div>
-        <p>${en ? 'On the deadline, the robot checks the news and tells you if you got it.' : 'No prazo, o robô confere nas notícias e te diz se você acertou.'}</p>` : '';
+        <div class="bilhete">
+          <div class="bilhete-topo">${recorte('hourglass-not-done')}<p><strong>${en ? 'Bet of the week' : 'Aposta da semana'}</strong>${en ? 'Checked on' : 'Confere em'} ${dm(aberta.prazo)}</p></div>
+          <h2>${esc((en && aberta.perguntaEn) || aberta.pergunta)}</h2>
+          <div class="desafio-aposta-botoes">${['sim', 'nao'].map((v) => `<button type="button" data-aposta="${esc(aberta.id)}|${v}" aria-pressed="${meu(aberta.id) === v}">${v === 'sim' ? (en ? 'Yes' : 'Sim') : (en ? 'No' : 'Não')}</button>`).join('')}</div>
+          <p>${en ? 'On the deadline, the robot checks the news and tells you if you got it.' : 'No prazo, o robô confere nas notícias e te diz se você acertou.'}</p>
+        </div>` : '';
   const htmlConferidas = conferidas.map((x) => {
     const voto = meu(x.id);
     const r = x.resultado === 'incerto' ? (en ? 'Could not confirm' : 'Não deu para confirmar') : x.resultado === 'sim' ? (en ? 'It happened' : 'Aconteceu') : (en ? 'It did not happen' : 'Não aconteceu');
     const selo = !voto || x.resultado === 'incerto' ? '' : voto === x.resultado ? `<b class="ok">${en ? 'you got it' : 'você acertou'}</b>` : `<b class="erro">${en ? 'you missed' : 'você errou'}</b>`;
     return `<div class="desafio-aposta-velha"><strong>${esc((en && x.perguntaEn) || x.pergunta)}</strong><span>${r} ${selo}</span>${x.porque ? `<small>${esc(x.porque)}</small>` : ''}</div>`;
   }).join('');
-  const apostaHtml = aberta || conferidas.length ? `<div class="desafio-aposta">${htmlAberta}${htmlConferidas}</div>` : '';
-  const conquistas = CONQUISTAS.map(([id, pt, ingl, ok]) => `<div class="conquista${ok(p) ? '' : ' bloqueada'}">${pixel(id)}<span>${en ? ingl : pt}</span></div>`).join('');
-  const faltam = p.nivel.faltam ? ` · ${en ? `${p.nivel.faltam} to go` : `faltam ${p.nivel.faltam}`}` : '';
+  const apostaHtml = aberta || conferidas.length ? `<div class="desafio-aposta">${htmlAberta}${htmlConferidas ? `<details class="apostas-velhas"><summary>${en ? 'Past bets' : 'Apostas que já fecharam'}</summary>${htmlConferidas}</details>` : ''}</div>` : '';
+  const conquistas = CONQUISTAS.map(([id, pt, ingl, ok]) => `<li class="${ok(p) ? '' : 'falta'}">${recorte(FIGURA_CONQUISTA[id])}<span>${en ? ingl : pt}${ok(p) ? '' : `<span class="so-leitor"> (${en ? 'not yet' : 'ainda não'})</span>`}</span></li>`).join('');
   return `
     <section class="tela tela-desafio">
       ${voltar}
       <h1 class="titulo-tela">${titulo}</h1>
       <div class="desafio-placar">
-        <div><strong class="chama">${p.sequencia}</strong><span>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</span></div>
-        <div><strong>${en ? 'Lv.' : 'Nív.'} ${p.nivel.numero}</strong><span>${esc(p.nivel.nome)}${faltam}</span></div>
-        <div><strong>${p.hoje?.acertos || 0}/${qs.length}</strong><span>${en ? 'today' : 'hoje'}</span></div>
+        <div class="placar-dias${p.sequencia ? '' : ' zero'}">${recorte('fire')}<p><strong>${p.sequencia}</strong>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</p></div>
+        <div class="placar-nivel">${recorte('ship')}<p><strong>${esc(p.nivel.nome)}</strong>${p.nivel.proximo ? (en ? `${p.nivel.faltam} right to ${esc(p.nivel.proximo)}` : `${p.nivel.faltam === 1 ? 'Falta 1 acerto' : `Faltam ${p.nivel.faltam} acertos`} para ${esc(p.nivel.proximo)}`) : (en ? 'Top level' : 'Nível máximo')}</p>
+          <div class="mar-nivel" aria-hidden="true"><i style="width:${Math.max(4, Math.round(p.nivel.parte * 100))}%"></i></div></div>
       </div>
-      <div class="desafio-barras">${barras}</div>
       ${corpo}
       ${apostaHtml}
       <h2 class="desafio-sub">${en ? 'Achievements' : 'Conquistas'}</h2>
-      <div class="desafio-conquistas">${conquistas}</div>
+      <ul class="desafio-conquistas">${conquistas}</ul>
       <p class="aviso-ia"><span class="icone i-ia" aria-hidden="true"></span>${en ? 'Questions written by AI from today’s Onda texts; the robot checks that each right answer is in the text. Your progress stays on this device.' : 'Perguntas escritas por IA a partir dos textos de hoje do Onda; o robô confere se a resposta certa está no texto. O seu progresso fica neste aparelho.'}</p>
     </section>`;
 }

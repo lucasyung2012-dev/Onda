@@ -1339,72 +1339,7 @@ img { max-width: 100%; display: block; }
 .voce-sabia li { padding: 12px 14px 12px 40px; position: relative; border-radius: var(--raio-p); background: color-mix(in srgb, var(--cor) 12%, transparent); font-size: 15.5px; line-height: 1.5; }
 .voce-sabia li::before { content: '!'; position: absolute; left: 14px; top: 12px; width: 18px; height: 18px; border-radius: 50%; background: var(--cor); color: #1a1200; font-weight: 800; font-size: 12px; display: grid; place-items: center; }
 
-/* ---------- Holograma ---------- */
-.holograma { margin-top: 14px; }
-.holo-tela {
-  position: relative; width: 100%; max-width: 320px; aspect-ratio: 1; margin: 0 auto; overflow: hidden;
-  border-radius: 18px; border: 1px solid rgba(69, 208, 196, 0.35);
-  background: radial-gradient(circle at 50% 45%, #0b3346 0%, #04131f 70%);
-  box-shadow: inset 0 0 40px rgba(69, 208, 196, 0.18), 0 0 24px rgba(69, 208, 196, 0.12);
-}
-.holo-camada {
-  position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
-  filter: drop-shadow(0 0 3px rgba(69, 208, 196, 0.7));
-  animation: holo-ciclo calc(var(--qtd, 3) * 3s) infinite; animation-delay: calc(var(--n) * 3s);
-}
-.holo-camada path { vector-effect: non-scaling-stroke; }
-.holo-esfera { fill: rgba(69, 208, 196, 0.06); stroke: rgba(69, 208, 196, 0.55); stroke-width: 1; }
-.holo-grade { fill: none; stroke: rgba(69, 208, 196, 0.16); stroke-width: 0.6; }
-.holo-terra { fill: rgba(69, 208, 196, 0.12); stroke: #45D0C4; stroke-width: 0.9; }
-.holo-fronteira { fill: none; stroke: rgba(69, 208, 196, 0.55); stroke-width: 0.5; }
-.holo-pais { fill: rgba(255, 209, 102, 0.30); stroke: #FFD166; stroke-width: 1.3; }
-.holo-ponto circle { fill: #FF6B6B; }
-.holo-onda { fill: none !important; transform-box: fill-box; stroke: #FF6B6B; stroke-width: 1.5; transform-origin: center; animation: holo-pulso 1.8s ease-out infinite; }
-.holo-onda.d2 { animation-delay: 0.9s; }
-.holo-linhas {
-  position: absolute; inset: 0; pointer-events: none;
-  background: repeating-linear-gradient(transparent 0 3px, rgba(69, 208, 196, 0.07) 3px 4px);
-}
-.holo-linhas::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 30%;
-  background: linear-gradient(transparent, rgba(69, 208, 196, 0.10), transparent);
-  animation: holo-varredura 4s linear infinite;
-}
-.holo-rotulos { display: flex; justify-content: center; gap: 6px; margin-top: 10px; }
-.holo-rotulos button {
-  border: 1px solid var(--borda); background: var(--superficie-2); color: var(--texto-2); cursor: pointer;
-  padding: 5px 14px; border-radius: 999px; font-size: 13px; font-weight: 600;
-  animation: holo-rotulo calc(var(--qtd, 3) * 3s) infinite; animation-delay: calc(var(--n) * 3s);
-}
-.holo-lugar { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; font-size: 14px; font-weight: 600; color: var(--texto-2); }
-.holo-lugar .icone-parte { width: 26px; height: 26px; border-radius: 8px; }
-.holo-lugar .icone-parte svg { width: 16px; height: 16px; }
 
-/* Tocou numa escala: o loop para e fica só ela */
-.holograma.manual .holo-camada, .holograma.manual .holo-rotulos button { animation: none; }
-.holograma.manual .holo-camada { opacity: 0; transition: opacity 0.4s ease, transform 0.4s ease; transform: scale(0.94); }
-.holograma.manual .holo-camada.ativa { opacity: 1; transform: none; }
-.holograma.manual .holo-rotulos button.ativa { background: var(--acento-fundo); color: var(--acento); border-color: var(--acento); }
-
-@keyframes holo-ciclo {
-  0% { opacity: 0; transform: scale(0.85); }
-  5% { opacity: 1; transform: scale(1); }
-  29% { opacity: 1; transform: scale(1.03); }
-  34% { opacity: 0; transform: scale(1.25); }
-  100% { opacity: 0; transform: scale(1.25); }
-}
-@keyframes holo-rotulo {
-  0%, 31% { background: var(--acento-fundo); color: var(--acento); border-color: var(--acento); }
-  34%, 100% { background: var(--superficie-2); color: var(--texto-2); border-color: var(--borda); }
-}
-@keyframes holo-pulso { from { transform: scale(0.6); opacity: 1; } to { transform: scale(3.2); opacity: 0; } }
-@keyframes holo-varredura { from { top: -30%; } to { top: 100%; } }
-
-/* Quem prefere menos movimento: mostra o mundo parado (toque troca a escala) */
-@media (prefers-reduced-motion: reduce) {
-  .holo-camada, .holo-rotulos button, .holo-onda, .holo-linhas::after { animation: none; }
-  .holograma:not(.manual) .holo-camada:first-child { opacity: 1; }
-}
 
 /* =============================================================
    Selo de checagem: carimbo redondo com borda recortada e texto
@@ -2456,57 +2391,6 @@ button.heroi-capa { width: 100%; border: 0; padding: 0; text-align: left; font: 
 .desafio-capa-texto small { font-size: 12.5px; color: var(--texto-2); }
 .desafio-capa-botao { padding: 9px 16px; border-radius: 999px; background: var(--acento); color: var(--acento-texto); font-weight: 700; font-size: 14px; }
 .tela-desafio { display: grid; gap: 14px; align-content: start; }
-.desafio-placar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.desafio-placar div { padding: 12px 6px; border-radius: 18px; background: var(--superficie); border: 1px solid var(--borda); text-align: center; }
-.desafio-placar strong { display: block; font-family: var(--fonte-titulo); font-size: 24px; line-height: 1.15; }
-.desafio-placar span { font-size: 12px; font-weight: 700; color: var(--texto-3); }
-.desafio-placar .chama { color: var(--alerta); }
-.desafio-barras { display: flex; gap: 6px; }
-.desafio-barras i { flex: 1; height: 7px; border-radius: 4px; background: var(--superficie-3); }
-.desafio-barras i.feito { background: var(--sucesso); }
-.desafio-barras i.errou { background: var(--perigo); }
-.desafio-pergunta { display: grid; gap: 12px; padding: 16px; border-radius: 22px; background: var(--superficie); border: 1px solid var(--borda); }
-.desafio-pergunta small { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: none; color: var(--texto-3); }
-.desafio-pergunta h2 { font-family: var(--fonte-texto); font-size: 18px; font-weight: 650; line-height: 1.35; }
-.desafio-opcoes { display: grid; gap: 8px; }
-.desafio-op { text-align: left; padding: 13px 14px; border-radius: 14px; border: 2px solid var(--borda); background: var(--superficie-2); color: var(--texto); font-size: 15px; font-weight: 600; transition: transform 0.1s; }
-.desafio-op:active { transform: scale(0.98); }
-.desafio-op.certa { border-color: var(--sucesso); background: color-mix(in srgb, var(--sucesso) 16%, transparent); }
-.desafio-op.errada { border-color: var(--perigo); background: color-mix(in srgb, var(--perigo) 14%, transparent); }
-.desafio-op:disabled { cursor: default; }
-.desafio-explica { padding: 12px 14px; border-radius: 14px; background: var(--superficie-2); font-size: 14.5px; line-height: 1.5; color: var(--texto-2); }
-.desafio-explica strong { color: var(--texto); }
-.desafio-explica a { color: var(--acento); font-weight: 700; white-space: nowrap; }
-.desafio-proxima { justify-self: stretch; background: var(--acento); color: var(--acento-texto); border-color: transparent; font-weight: 700; }
-.desafio-fim { display: grid; justify-items: center; gap: 4px; padding: 20px; border-radius: 22px; background: var(--superficie); border: 1px solid var(--borda); text-align: center; }
-.desafio-fim strong { font-family: var(--fonte-titulo); font-size: 44px; line-height: 1; }
-.desafio-fim p { color: var(--texto-2); }
-.desafio-revisao { display: grid; gap: 8px; }
-.desafio-rev { display: grid; gap: 3px; padding: 12px 14px; border-radius: 16px; background: var(--superficie); border-left: 4px solid var(--sucesso); }
-.desafio-rev.erro { border-left-color: var(--perigo); }
-.desafio-rev small { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: none; color: var(--texto-3); }
-.desafio-rev strong { font-size: 14.5px; line-height: 1.3; }
-.desafio-rev p { font-size: 13.5px; color: var(--texto-2); }
-.desafio-aposta { display: grid; gap: 10px; padding: 16px; border-radius: 22px; background: linear-gradient(135deg, var(--ouro-fundo), var(--superficie)); border: 1px solid var(--ouro-fundo); }
-.desafio-aposta > small { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: none; color: var(--ouro); }
-.desafio-aposta > strong { font-size: 16px; line-height: 1.35; }
-.desafio-aposta > p { font-size: 13px; color: var(--texto-3); }
-.desafio-aposta-botoes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.desafio-aposta-botoes button { padding: 11px; border-radius: 14px; border: 2px solid var(--borda); background: var(--superficie-2); color: var(--texto); font-weight: 700; font-size: 15px; }
-.desafio-aposta-botoes button[aria-pressed="true"] { border-color: var(--ouro); background: var(--ouro-fundo); }
-.desafio-aposta-velha { display: grid; gap: 3px; padding-top: 10px; border-top: 1px solid var(--borda); }
-.desafio-aposta-velha strong { font-size: 14px; line-height: 1.3; }
-.desafio-aposta-velha span { font-size: 13px; color: var(--texto-2); }
-.desafio-aposta-velha b { margin-left: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; }
-.desafio-aposta-velha b.ok { background: color-mix(in srgb, var(--sucesso) 20%, transparent); color: var(--sucesso); }
-.desafio-aposta-velha b.erro { background: color-mix(in srgb, var(--perigo) 18%, transparent); color: var(--perigo); }
-.desafio-aposta-velha small { font-size: 12px; color: var(--texto-3); }
-.desafio-sub { font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: none; color: var(--texto-3); margin-top: 4px; }
-.desafio-conquistas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-@media (min-width: 700px) { .desafio-conquistas { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
-.desafio-conquistas .conquista { display: grid; justify-items: center; gap: 6px; padding: 12px 6px; border-radius: 16px; background: var(--superficie); border: 1px solid var(--borda); font-size: 12px; font-weight: 700; color: var(--texto-2); text-align: center; line-height: 1.2; }
-.desafio-conquistas .conquista svg { width: 38px; height: 38px; image-rendering: pixelated; }
-.desafio-conquistas .conquista.bloqueada { opacity: 0.38; filter: grayscale(1); }
 
 /* =============================================================
    Globo vivo (29/11): o planeta com os destaques da semana.
@@ -2718,12 +2602,7 @@ body.com-cadeado .topo, body.com-cadeado .abas-onda, body.com-cadeado .tocador {
 .linha-abre-corpo .rotulo { font-size: 13px; color: var(--texto-2); }
 
 .caminho { display: grid; gap: 12px; padding-left: 22px; }
-.caminho small, .lados small, .fato-versao small, .fala small { display: block; font-size: 13px; font-weight: 600; color: var(--texto-2); }
-.lados { display: grid; gap: 22px; }
-.lados article { display: grid; gap: 8px; }
-.lados h3 { font-size: 17px; line-height: 1.3; }
-.lado-fontes { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.lado-fontes a { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; color: var(--acento); }
+.caminho small, .fato-versao small, .fala small { display: block; font-size: 13px; font-weight: 600; color: var(--texto-2); }
 .fala blockquote { margin: 0; font-family: var(--fonte-titulo); font-size: 18px; line-height: 1.4; }
 .fala figcaption { margin-top: 4px; font-size: 14px; color: var(--texto-2); }
 .fala { margin: 0; }
@@ -2845,7 +2724,7 @@ button.heroi-capa { width: 100%; padding: 0; border: 0; font: inherit; text-alig
 .marca-fora.ok { color: var(--bom); }
 .selo-numeros strong { color: var(--texto) !important; }
 :is(.dia .n, .quando, .debate .tipo, .tipo) { color: var(--texto-2) !important; }
-.botao-icone, .marca, .menu-partes a, .botao.ouvir, .globo-dias button, .gosto, .holo-rotulos button, .opcoes button, .dobra > summary, .ator-chip > summary, .selo-paises a, details > summary { min-height: 44px; }
+.botao-icone, .marca, .menu-partes a, .botao.ouvir, .globo-dias button, .gosto, .opcoes button, .dobra > summary, .ator-chip > summary, .selo-paises a, details > summary { min-height: 44px; }
 .botao-icone { width: 44px; height: 44px; }
 .menu-partes a, .selo-paises a, .marca, .fonte-usada { display: inline-flex; align-items: center; }
 .dobra > summary { display: flex; align-items: center; }
@@ -2973,14 +2852,6 @@ button.heroi-capa { width: 100%; padding: 0; border: 0; font: inherit; text-alig
 .medidor > summary strong { font-family: var(--fonte-titulo); font-size: 20px; text-align: right; }
 .medidor > p { padding: 0 0 12px; font-size: 15px; line-height: 1.45; color: var(--texto-2); }
 
-.lados-abas { display: flex; flex-wrap: wrap; gap: 8px; }
-.lados-abas button { flex: none; min-height: 44px; padding: 0 16px; border: 1px solid var(--borda-forte); border-radius: 999px; background: transparent; color: var(--texto); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.lados-abas button[aria-pressed="true"] { border-color: transparent; background: var(--cor); color: #10131a; }
-:root[data-tema="claro"] .lados-abas button[aria-pressed="true"] { color: #fff; }
-.pagina-destaque .lados { margin-top: 12px; }
-.pagina-destaque .lados article { padding: 18px; border-radius: 18px; background: color-mix(in srgb, var(--cor) 10%, var(--superficie)); font-size: 16px; line-height: 1.55; }
-.lados article[hidden] { display: none; }
-.lados article:not([hidden]) { animation: surgir-lado 0.25s ease; }
 @keyframes surgir-lado { from { opacity: 0; transform: translateX(12px); } }
 .acordo { display: grid; gap: 14px; margin-top: 18px; }
 .acordo > div { display: flex; gap: 12px; }
@@ -3020,10 +2891,8 @@ button.heroi-capa { width: 100%; padding: 0; border: 0; font: inherit; text-alig
   .fileira.falas > * { flex-basis: 260px; }
   .continuar-lista { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 }
-@media (prefers-reduced-motion: reduce) { .lados article:not([hidden]) { animation: none; } }
 .sub-parte small { margin-left: 8px; font-size: 13px; font-weight: 400; }
 .acordo + .subtitulo { margin-top: 16px; }
-.lados-abas button { flex: 0 1 auto; max-width: 100%; padding: 8px 14px; border-radius: 22px; line-height: 1.3; text-align: left; }
 @media (max-width: 360px) { :root[data-letra="gg"] .trilha a { font-size: 10.5px; letter-spacing: -0.03em; } }
 html, body { overflow-x: clip; }
 
@@ -3177,7 +3046,6 @@ html, body { overflow-x: clip; }
 .topo-caderno:not(.topo-simples) > .troca-caderno { position: relative; z-index: 5; }
 .topo-caderno:not(.topo-simples) .volta-primeira { color: #fff; }
 .topo-caderno:not(.topo-simples) .volta-primeira .icone { background: #fff; }
-.lado-fontes { font-size: 13.5px; }
 
 /* ---------- Água em movimento ---------- */
 .anel-agua { position: fixed; z-index: 90; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; border: 2px solid #7FE3DA; pointer-events: none; animation: anel-agua 0.7s ease-out both; }

@@ -161,3 +161,15 @@ export function desenhosDe(texto, quantos = 1, { caderno = '', evitar = [] } = {
 
 /** O desenho como recorte de papel (com a borda branca da tesoura). */
 export const recorte = (nome, classe = '', estilo = '') => `<img class="recorte ${classe}" src="assets/desenhos/${nome}.svg" alt="" style="${estilo}" decoding="async">`;
+
+/** Borda de papel rasgado (sempre igual para a mesma semente). */
+export function rasgado(semente = 1, altura = 7) {
+  let n = semente * 9301 + 49297;
+  const sorte = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
+  const cima = []; const baixo = [];
+  for (let x = 0; x <= 100; x += 4) {
+    cima.push(`${x}% ${(sorte() * altura).toFixed(1)}px`);
+    baixo.unshift(`${x}% calc(100% - ${(sorte() * altura).toFixed(1)}px)`);
+  }
+  return `clip-path:polygon(${[...cima, ...baixo].join(',')})`;
+}

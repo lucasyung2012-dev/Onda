@@ -12,7 +12,7 @@
 
 import { esc, dataCurta } from './util.js';
 import { t, emIngles } from './textos.js';
-import { desenhosDe, recorte } from './desenhos.js';
+import { desenhosDe, recorte, rasgado } from './desenhos.js';
 import { som } from './ondas.js';
 import { menosMovimento } from './config.js';
 import {
@@ -23,16 +23,6 @@ import {
 // ---------- Papel ----------
 
 /** Contorno de papel rasgado em cima e embaixo (sempre o mesmo para a mesma semente). */
-function rasgado(semente = 1, altura = 7) {
-  let n = semente * 9301 + 49297;
-  const sorte = () => ((n = (n * 9301 + 49297) % 233280) / 233280);
-  const cima = []; const baixo = [];
-  for (let x = 0; x <= 100; x += 4) {
-    cima.push(`${x}% ${(sorte() * altura).toFixed(1)}px`);
-    baixo.unshift(`${x}% calc(100% - ${(sorte() * altura).toFixed(1)}px)`);
-  }
-  return `clip-path:polygon(${[...cima, ...baixo].join(',')})`;
-}
 const foto = (url, classe = '', semente = 3) => (url ? `<div class="foto-jornal ${classe}"><div style="${rasgado(semente, 9)}"><img src="${esc(url)}" alt="" referrerpolicy="no-referrer" onerror="this.closest('.foto-jornal').remove()"></div></div>` : '');
 const paragrafos = (texto) => (texto || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(semMarcas(p))}</p>`).join('');
 const extra = (titulo, corpo) => (corpo?.trim() ? gaveta(titulo, corpo) : '');
@@ -151,6 +141,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
   const pergunta = (q, qi, conta = '') => `
     <div class="quiz" data-quiz="${qi}">
       ${conta ? `<p class="quiz-conta">${conta}</p>` : ''}
+      ${recorte(des(`${q.pergunta} ${q.opcoes.join(' ')}`, qi === 'p' ? 1 : qi + 1).at(-1), 'quiz-figura')}
       <p class="quiz-pergunta">${esc(q.pergunta)}</p>
       <div class="tiras">${q.opcoes.map((o, oi) => `<button type="button" class="quiz-opcao tira" style="${rasgado(oi + 2 + String(qi).length, 5)};--i:${oi}" data-resposta="${oi}" data-correta="${q.correta}">${esc(o)}</button>`).join('')}</div>
       <p class="quiz-explicacao" hidden>${esc(q.explicacao || '')}</p>
@@ -158,7 +149,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
     </div>`;
 
   // 1. Palpite
-  if (tema.palpite) slide('palpite', en ? 'Take a guess' : 'Dê um palpite', 'cai', `${h(en ? 'Take a guess' : 'Dê um palpite')}${recorte(des(tema.palpite.pergunta)[0], 'canto')}${pergunta(tema.palpite, 'p')}`);
+  if (tema.palpite) slide('palpite', en ? 'Take a guess' : 'Dê um palpite', 'cai', `${h(en ? 'Take a guess' : 'Dê um palpite')}${pergunta(tema.palpite, 'p')}`);
 
   // 2. O básico: a frase inteira na folha, com as palavras-chave marcadas
   const termos = (tema.glossario || []).map((g) => g.termo);

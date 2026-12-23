@@ -95,7 +95,7 @@ body:has(.aula-cartoes) main { padding-bottom: 0; }
 .capa-credito a { display: inline-flex; align-items: center; min-height: 44px; color: #fff; }
 
 /* ---------- Perguntas: tiras de papel e carimbo ---------- */
-.recorte.canto { width: 120px; height: 120px; justify-self: end; margin: -26px 0 -26px; rotate: 9deg; }
+
 .aula-cartoes .quiz { position: relative; display: grid; gap: 14px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .aula-cartoes .quiz-pergunta { font: 750 clamp(21px, 6vw, 27px)/1.18 var(--cartaz); font-stretch: 90%; }
 .cartao-aula .quiz-conta { font-size: 15px; font-weight: 600; }
@@ -317,3 +317,11 @@ body:has(.aula-cartoes) main { padding-bottom: 0; }
 .s-visoes .fala { background: var(--forte); } .s-visoes .fala::after { background: var(--forte); }
 .s-voce .chegada { background: var(--forte); }
 .s-basico .etiquetas-papel li { box-shadow: 0 3px 0 var(--forte); }
+
+/* Perguntas: o desenho enche a tela; depois da resposta ele encolhe e dá lugar à explicação */
+.quiz-figura { width: min(46vw, 25dvh); height: min(46vw, 25dvh); justify-self: center; rotate: 6deg; transition: width 0.25s, height 0.25s; }
+.quiz.respondida .quiz-figura { width: 84px; height: 84px; }
+:is(.s-teste, .s-palpite).atual { grid-template-rows: auto 1fr; }
+:is(.s-teste, .s-palpite) .quiz { align-content: space-between; }
+:is(.s-teste, .s-palpite) .quiz.respondida { align-content: start; }
+@media (max-height: 720px) { .quiz-figura { width: 92px; height: 92px; } }

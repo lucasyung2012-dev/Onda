@@ -506,6 +506,7 @@ function responderDesafio(i) {
   meus.gravarDesafioDia(data, hoje);
   estado.desafioVer = n; // mostra a explicação da pergunta que acabou de responder
   conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
+  som(i === d.perguntas[n].certa ? 'carimbo' : 'amassa');
 }
 
 // ---------- Globo vivo (js/globo.js) ----------
@@ -1337,27 +1338,25 @@ document.addEventListener('click', (e) => {
     if (alvo.dataset.resposta !== correta) alvo.classList.add('errada');
     if (quiz.closest('.aula-cartoes')) carimbar(quiz, alvo.dataset.resposta === correta);
     quiz.querySelector('.quiz-explicacao').hidden = false;
-  } else if (alvo.dataset.lado) {
-    // Um lado por vez: o botão mostra o cartão dele
-    const caixa = alvo.closest('.parte');
-    caixa.querySelectorAll('[data-lado]').forEach((b) => b.setAttribute('aria-pressed', String(b === alvo)));
-    caixa.querySelectorAll('.lados article').forEach((a, i) => { a.hidden = i !== Number(alvo.dataset.lado); });
-    alvo.scrollIntoView({ block: 'nearest', inline: 'center', behavior: config.menosMovimento() ? 'auto' : 'smooth' });
   } else if (alvo.hasAttribute('data-quiz-prox')) {
     // A próxima pergunta entra no lugar desta
     const quiz = alvo.closest('.quiz');
     quiz.classList.add('passada');
     quiz.nextElementSibling?.querySelector('.quiz-opcao')?.focus({ preventScroll: true });
-    quiz.closest('.cartao-aula')?.scrollIntoView({ block: 'start' });
+    window.scrollTo(0, 0); som('pagina');
   } else if (alvo.dataset.mes) { estado.cal.mes = alvo.dataset.mes; atualizarHistorico(); }
   else if (alvo.dataset.dia) { estado.cal.dia = alvo.dataset.dia; estado.cal.mes = alvo.dataset.dia.slice(0, 7); atualizarHistorico(); }
   else if (alvo.dataset.acompanhar) alternarAcompanhar(alvo);
   else if (alvo.dataset.guardar) alternarGuardar(alvo);
   else if (alvo.dataset.holo) {
-    // Holograma: tocar numa escala para o loop e mostra só ela
+    // Mapa: os botões vão direto; tocar no globo chega mais perto (e, no fim, volta ao mundo)
     const h = alvo.closest('.holograma');
-    h.classList.add('manual');
-    h.querySelectorAll('.holo-camada, [data-holo]').forEach((el) => el.classList.toggle('ativa', el.style.getPropertyValue('--n') === alvo.dataset.holo));
+    const camadas = [...h.querySelectorAll('.mapa-camada')];
+    const antes = camadas.findIndex((c) => c.classList.contains('ativa'));
+    const n = alvo.dataset.holo === 'mais' ? (antes + 1) % camadas.length : Number(alvo.dataset.holo);
+    camadas.forEach((c, i) => { c.classList.toggle('ativa', i === n); c.classList.toggle('passou', i < n); });
+    h.querySelectorAll('.mapa-passos button').forEach((b, i) => b.setAttribute('aria-pressed', String(i === n)));
+    if (n !== antes) som('pagina');
   }
   else if (alvo.dataset.tirarGuardada) { meus.tirarDasGuardadas(alvo.dataset.tirarGuardada); conteudo.innerHTML = htmlMeu(); }
   else if (alvo.dataset.nuvem === 'google') entrarNoGoogle();
@@ -1402,7 +1401,8 @@ document.addEventListener('click', (e) => {
   else if (alvo.hasAttribute('data-desafio-proxima')) {
     estado.desafioVer = null;
     conteudo.innerHTML = telas.telaDesafio(estado.desafio, progressoDesafio());
-    document.querySelector('.desafio-barras')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    som('pagina');
+    document.querySelector('.desafio-pergunta, .desafio-fim')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (alvo.dataset.aposta) {
     const [id, voto] = alvo.dataset.aposta.split('|');
     meus.votar(id, voto);
