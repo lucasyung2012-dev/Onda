@@ -14,7 +14,7 @@
 // =============================================================
 
 import { perguntarIA } from './ia.mjs';
-import { partesDoComplemento, LISTAS_DO_COMPLEMENTO } from './complemento.mjs';
+import { itensParaConfirmar, PEDIDO_CONFIRMAR, conferirComplemento } from './complemento.mjs';
 
 const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado'];
 
@@ -64,7 +64,7 @@ function aplicar(obj, problemas, listas) {
       const novo = depois ? (antes && atual.includes(sem(antes)) ? atual.replace(sem(antes), sem(depois)) : sem(depois)) : '';
       if (p.tipo === 'implausivel' && campo === 'afirmacoes') {
         item.tipo = 'nao_confirmado'; // tem fonte mas parece estranho: fica, marcado
-      } else if (!novo && ['deixaDeFora', 'destaca', 'entao'].includes(subcampo)) {
+      } else if (!novo && ['deixaDeFora', 'destaca'].includes(subcampo)) {
         item[subcampo] = ''; // campo opcional: pode ficar vazio
       } else if (!novo && subcampo) {
         continue; // tirar um campo só deixaria o item pela metade: não mexe
@@ -188,16 +188,17 @@ async function comLados(alvo, revisao) {
   }
 }
 
-async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true }) {
+async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true, materias = null }) {
   const texto = partes.map(([onde, valor]) => `[${onde}] ${valor}`).join('\n');
   const { resposta } = await perguntarIA({
     sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',
-    usuario: PEDIDO(fontes, texto, suspeitos, extra),
-    maxTokens: 4500, // com 3000 a resposta às vezes não cabia (25 e 27/11)
+    usuario: PEDIDO(fontes, texto, suspeitos, extra) + (materias ? PEDIDO_CONFIRMAR(itensParaConfirmar(alvo)) : ''),
+    maxTokens: materias && itensParaConfirmar(alvo).length ? 5500 : 4500, // com 3000 a resposta às vezes não cabia (25 e 27/11)
     validar: (r) => { if (!Array.isArray(r.problemas)) throw new Error('revisão sem "problemas"'); },
   });
   const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes);
   const feitos = aplicar(alvo, problemas, listas);
+  if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias });
   const pendentes = numerosPendentes(alvo, feitos);
   return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), ...(pendentes.length ? { pendentes } : {}), em: new Date().toISOString() };
 }
@@ -222,8 +223,8 @@ export function trechoPara(resumo, texto, { comeco = 350, extra = 500 } = {}) {
 }
 
 export async function revisarDestaque(analise, usadas) {
-  const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto), ...partesDoComplemento(analise).map(([, v]) => v)].join(' ');
-  const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
+  const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto), ...itensParaConfirmar(analise).map(([, v]) => v)].join(' ');
+  const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : ''}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
   const partes = [
     ['titulo', analise.titulo],
     ['oQueAconteceu', analise.oQueAconteceu],
@@ -235,14 +236,13 @@ export async function revisarDestaque(analise, usadas) {
     ...analise.afirmacoes.map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(analise.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
     ['contexto', analise.contexto],
-    ...partesDoComplemento(analise),
     ...partesDosLados(analise.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const todoTexto = partes.map(([, v]) => v).join(' ');
   const suspeitos = numerosSuspeitos(todoTexto, fontes);
   // As listas guardam o texto em campos diferentes
-  const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse', lados: 'comoConta', ...LISTAS_DO_COMPLEMENTO };
-  return comLados(analise, () => revisar({ fontes, partes, suspeitos, alvo: analise, listas }));
+  const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse', lados: 'comoConta' };
+  return comLados(analise, () => revisar({ fontes, partes, suspeitos, alvo: analise, listas, materias: usadas }));
 }
 
 // ---------- Destaque do caderno ----------
@@ -254,7 +254,7 @@ export async function revisarDestaque(analise, usadas) {
  * está nas matérias sai. Depois a IA revisa o resto.
  */
 export async function revisarCaderno(edicao, materias) {
-  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}): ${m.titulo}. ${(m.resumo || '').slice(0, 1400)}`).join('\n');
+  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : ''}): ${m.titulo}. ${(m.resumo || '').slice(0, 1400)}`).join('\n');
   const veiculos = [...new Set(materias.map((m) => String(m.fonteNome || '').split(' · ')[0]))].filter(Boolean);
   const feitos = [];
   edicao.pontos = (edicao.pontos || []).filter((p) => {
@@ -280,7 +280,6 @@ export async function revisarCaderno(edicao, materias) {
     ...(edicao.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
     ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
-    ...partesDoComplemento(edicao),
     ...partesDosLados(edicao.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
@@ -289,7 +288,7 @@ export async function revisarCaderno(edicao, materias) {
   //  - "sem fonte" só tira trecho que traz número que não está nas matérias;
   //  - "segundo X" só quando UM veículo conta o fato.
   const r = await comLados(edicao, () => revisar({
-    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta', ...LISTAS_DO_COMPLEMENTO },
+    fontes, partes, suspeitos, materias, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta' },
     manter: (p) => p.tipo !== 'sem_fonte' || numerosSuspeitos(p.trecho, fontes).length > 0,
     extra: `- As FONTES acima são o COMEÇO ou o resumo das matérias: o texto completo diz mais. Não marque "sem_fonte" só porque um detalhe não aparece no resumo.
 - Este fato foi contado por ${veiculos.length} veículo(s): ${veiculos.join(', ')}. ${veiculos.length > 1 ? 'Como mais de um veículo conta, NÃO exija "segundo X" para o fato principal.' : 'Só um veículo conta: o fato principal precisa de "segundo X".'}

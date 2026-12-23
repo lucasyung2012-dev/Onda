@@ -30,7 +30,7 @@ import { buscarOutrasLinhas } from './linhas.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
 import { lerMaterias } from './abrir.mjs';
 import { cuidarTexto } from './cuidar.mjs';
-import { complementar, fecharComplemento } from './complemento.mjs';
+import { complementar, conferirComplemento } from './complemento.mjs';
 import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -269,11 +269,12 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     fontesUsadas: lidas.map((m, i) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(i >= materias.length ? { antes: true } : {}) })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
+  const comAntes = lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m));
   // Complemento (opcional): as perguntas deste caderno, termos, datas e sinais
   if (completa) {
     try {
       await esperar(PAUSA);
-      const entrou = await complementar(edicao, { materias: lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m)), area, hoje, sistema: REGRAS, modeloGroq: MODELO_MAIOR });
+      const entrou = await complementar(edicao, { materias: comAntes, area, hoje, sistema: REGRAS, modeloGroq: MODELO_MAIOR });
       console.log(`  Complemento: ${entrou.join(', ') || 'nada passou nas travas'}`);
     } catch (erro) { console.log(`  Complemento ficou de fora: ${erro.message}`); }
   }
@@ -291,14 +292,14 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
   // 5. Quem escreve não é quem revisa: confere números, atribuição e futuro inventado
   // contra as matérias. Se a revisão falhar, o destaque sai assim mesmo.
   try {
-    edicao.revisao = await revisarCaderno(edicao, [...lidas, ...outras]);
+    edicao.revisao = await revisarCaderno(edicao, [...comAntes, ...outras]);
     console.log(`  Revisão: ${edicao.revisao.conferidas} conferidas, ${edicao.revisao.corrigidas} corrigidas`);
     for (const i of edicao.revisao.itens) console.log(`    [${i.tipo}] ${i.antes} -> ${i.depois}`);
   } catch (erro) {
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
+    conferirComplemento(edicao, []); // sem revisor, nada do complemento sai
   }
   for (const x of cuidarTexto(edicao, lidas)) console.log(`  Texto: ${x}`);
-  fecharComplemento(edicao);
   // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
   const soBrasil = doFato.every((m) => m.pais === 'Brasil');
   const checagem = await checarFato({ materias: doFato, palavras: escolha.palavras, soBrasil }, await carregarChecadores().catch(() => []))

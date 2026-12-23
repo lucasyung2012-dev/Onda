@@ -48,7 +48,7 @@ export function primeiraFrase(texto, max = 170) {
   const paragrafo = (texto || '').split(/\n+/)[0].replace(/\s*\((fontes?|source)[^)]*\)/gi, '').replace(/\s*\[\d+\]/g, '').trim();
   const achou = paragrafo.match(/^.+?[.!?](\s|$)/);
   let frase = (achou ? achou[0] : paragrafo).trim();
-  if (frase.length > max) frase = `${frase.slice(0, max).replace(/\s+\S*$/, '')}…`;
+  if (max && frase.length > max) frase = `${frase.slice(0, max).replace(/\s+\S*$/, '')}…`;
   return frase;
 }
 
@@ -925,10 +925,10 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const linha30 = (rotulo, x, cor) => (x ? `<div style="--cor:${cor}"><dt>${rotulo}</dt><dd>${esc(x)}</dd></div>` : '');
   const resumo = (rapidos) => `
     <section class="trinta"><h2>${en ? 'In 30 seconds' : 'Em 30 segundos'}</h2><dl>
-      ${linha30(en ? 'What' : 'O quê', r30.oQue || primeiraFrase(d.oQueAconteceu), COR_PARTE.fato)}
-      ${linha30(en ? 'Why' : 'Por quê', r30.porQue || primeiraFrase(d.porQueImporta), COR_PARTE.importa)}
-      ${linha30(en ? 'You' : 'Você', efeito || r30.voce || primeiraFrase(chega.texto), COR_PARTE.voce)}
-    ${rapidos.map(([rotulo, valor]) => linha30(rotulo, valor, 'var(--texto-2)')).join('')}</dl></section>`;
+      ${linha30(en ? 'What' : 'O quê', r30.oQue || primeiraFrase(d.oQueAconteceu, 0), COR_PARTE.fato)}
+      ${linha30(en ? 'Why' : 'Por quê', r30.porQue || primeiraFrase(d.porQueImporta, 0), COR_PARTE.importa)}
+      ${linha30(en ? 'You' : 'Você', efeito || r30.voce || primeiraFrase(chega.texto, 0), COR_PARTE.voce)}
+    </dl>${rapidos.length ? `<dl class="rapidos">${rapidos.map(([rotulo, valor]) => linha30(rotulo, valor, 'var(--texto-2)')).join('')}</dl>` : ''}</section>`;
 
   // Por que importa, com o que ainda não se sabe
   const porque = d.porQueImporta ? `<div class="texto-lido">${comLide(d.porQueImporta, 'porQueImporta')}</div>` : '';
@@ -1062,7 +1062,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       ${resumo(rapidos)}
       <div class="leitura-grade"><article class="corpo-destaque">
         ${folhas.length > 1 ? `<nav class="pags" aria-label="${en ? 'Pages of this story' : 'Folhas desta notícia'}">${folhas.map((f, i) => `<button type="button" data-pag="${i}" aria-pressed="${!i}" style="--cor:${f.cor}">${f.nome}</button>`).join('')}</nav>` : ''}
-        ${folhas.map((f, i) => `<div class="pag pag-${f.tipo}"${i ? ' hidden' : ''} style="--cor:${f.cor}">${f.corpo}${folhas[i + 1] ? `<button type="button" class="pag-proxima" data-pag="${i + 1}" style="--cor:${folhas[i + 1].cor}"><small>${en ? 'Next page' : 'Próxima folha'}</small><strong>${folhas[i + 1].nome}</strong></button>` : ''}</div>`).join('')}
+        ${folhas.map((f, i) => `<div class="pag pag-${f.tipo}"${i ? ' hidden' : ''} style="--cor:${f.cor}">${f.corpo}${folhas[i + 1] ? `<button type="button" class="pag-proxima" data-pag="${i + 1}" style="--cor:${folhas[i + 1].cor}"><small>${en ? 'Next page' : 'Próxima folha'}</small><strong>${folhas[i + 1].nome}</strong></button><button type="button" class="ir-fontes" data-pag="${folhas.length - 1}" data-fontes>${t('Fontes')}: ${contagemFontes(fontes)}</button>` : ''}</div>`).join('')}
       </article>
       <div class="leitura-lado">${parte(en ? 'Where it came from' : 'De onde veio', origem, COR_PARTE.fato, 'origem')}</div></div>
       ${continuarHtml}

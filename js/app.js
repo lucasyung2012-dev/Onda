@@ -1378,6 +1378,10 @@ document.addEventListener('click', (e) => {
     const nav = conteudo.querySelector('.pags');
     const topo = nav.parentElement.getBoundingClientRect().top + window.scrollY - document.querySelector('.topo').getBoundingClientRect().bottom;
     if (window.scrollY > topo || alvo.classList.contains('pag-proxima')) window.scrollTo(0, topo);
+    if ('fontes' in alvo.dataset) {
+      const origem = conteudo.querySelector('.origem');
+      origem.tabIndex = -1; origem.focus({ preventScroll: true }); origem.scrollIntoView({ block: 'center' });
+    }
     if (alvo.classList.contains('pag-proxima')) nav.querySelector('[aria-pressed="true"]').focus({ preventScroll: true });
     reverFim?.();
   }

@@ -30,7 +30,7 @@ import { revisarDestaque, numerosSuspeitos } from './revisor.mjs';
 import { lerMaterias } from './abrir.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
-import { complementar, fecharComplemento } from './complemento.mjs';
+import { complementar, conferirComplemento } from './complemento.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
@@ -348,14 +348,14 @@ async function principal() {
     console.log(`  Revisão: ${revisao.conferidas} conferidas, ${revisao.corrigidas} corrigidas`);
   } catch (erro) {
     console.log(`  Revisão ficou de fora: ${erro.message}`);
+    conferirComplemento(analise, []); // sem revisor, nada do complemento sai
     diagnostico.revisao = erro.message.slice(0, 300); // fica anotado no destaque
   }
 
   for (const x of cuidarTexto(analise, usadas)) console.log(`  Texto: ${x}`);
 
-  fecharComplemento(analise);
   // As matérias de outros dias só entram na lista de fontes se alguma parte as cita
-  if ([...(analise.seta?.antes || []), ...(analise.linhaDoTempo || []), ...(analise.termos || [])].some((x) => (Number.isInteger(x) ? [x] : x.fontes).some((i) => i >= usadas.length))) {
+  if ([...((analise.seta || analise.setaEmTeste)?.antes || []), ...(analise.linhaDoTempo || []), ...(analise.termos || [])].some((x) => (Number.isInteger(x) ? [x] : x.fontes).some((i) => i >= usadas.length))) {
     fontesUsadas.push(...anteriores.map((m) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, antes: true })));
   }
 
