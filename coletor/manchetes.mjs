@@ -68,7 +68,7 @@ const PAISES = [['eua', 'us(?!\\$)|u\\.s\\.|usa|united states|american\\w*|eeuu|
   ['coreianorte', 'north korea\\w*|coreia do norte|norte-corean\\w*|pyongyang|corea del norte|coree du nord'], ['coreiasul', 'south korea\\w*|coreia do sul|sul-corean\\w*|seoul|seul|corea del sur|coree du sud'], ['arabia', 'saudi(?: arabia\\w*)?s?|arabia saudita|sauditas?'], ['iemen', 'yemen\\w*|iemen\\w*'], ['houthi', 'houthis?'],
   ['polonia', 'poland|polish|polon\\w*|polones\\w*'], ['belarus', 'belarus\\w*|bielorr\\w*'], ['mexico', 'mexic\\w*'], ['egito', 'egypt\\w*|egit\\w*|egipci\\w*|egipto'], ['iraque', 'iraq\\w*|iraki\\w*'], ['espanha', 'spain|spanish|espan\\w*'], ['italia', 'ital(?:y|ia)\\w*'], ['argentina', 'argentin\\w*'], ['cuba', 'cuba\\w*'], ['ue', 'eu(?![a-z])|ue|european union|uniao europeia|bruxelas|brussels'], ['catar', 'qatar\\w*|catar\\w*'], ['jordania', 'jordan\\w*'], ['afeganistao', 'afghan\\w*|afega\\w*|taliba\\w*'], ['indonesia', 'indonesia\\w*'], ['filipinas', 'philippine\\w*|filipin\\w*'], ['canada', 'canad\\w*'], ['groenlandia', 'greenland\\w*|groenlandia'], ['dinamarca', 'denmark|danish|dinamar\\w*'], ['gaza', 'gaza']]
   .map(([p, r]) => [p, new RegExp(`(?<![a-z])(?:${r})(?![a-z])`)]);
-const ordemDosPaises = (t) => PAISES.map(([p, r]) => [p, semAcento(t).search(r)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([p]) => p).join('>');
+export const ordemDosPaises = (t) => PAISES.map(([p, r]) => [p, semAcento(t).search(r)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([p]) => p).join('>');
 
 // Pares de opostos: se a original diz um lado, a tradução não pode dizer o outro
 const OPOSTOS = [

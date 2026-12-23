@@ -1764,7 +1764,7 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
     const nome = d.toLocaleDateString(en ? 'en-US' : 'pt-BR', { weekday: 'long', timeZone: 'UTC' });
     return `<li class="${feita ? 'cheia' : ''}"><i aria-hidden="true">${feita ? '✓' : ''}</i><span aria-hidden="true">${nome.slice(0, 3)}</span><span class="so-leitor">${nome}: ${feita ? (en ? 'lesson done' : 'aula feita') : (en ? 'no lesson' : 'sem aula')}</span></li>`;
   }).join('');
-  const precisaDeVoce = !situacao.conectado || situacao.reconectar || situacao.podeTrocar;
+  // Só o pedido de reconectar vem antes das notícias: sem ele, nada sincroniza
   const blocoConta = `<section class="secao-jornal">
         ${cabecaSecao(en ? 'Phone and iPad' : 'Celular e iPad')}
         ${conta}
@@ -1774,7 +1774,7 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
     <div class="tela tela-meu">
       ${topoMar(t('Meu Onda'), aulasSeguidas > 1 ? (en ? `${aulasSeguidas} lessons in a row. Keep the tide up!` : `${aulasSeguidas} aulas seguidas. Mantenha a maré alta!`) : (en ? 'Do today\'s lesson to raise the tide' : 'Faça a aula de hoje para a maré subir'), { figuras: ['trophy', 'star'], cor: '#0B6E72', corpo: `<ol class="semana-gotas">${semana}</ol>` })}
       ${conquistas([[aulasSeguidas, en ? 'lessons in a row' : aulasSeguidas === 1 ? 'aula seguida' : 'aulas seguidas', 'livro', 'var(--p-lilas)'], [hoje.length, en ? 'followed today' : 'acompanhando hoje', 'olho', 'var(--p-azul)'], [guardadas.length, en ? 'saved' : guardadas.length === 1 ? 'guardada' : 'guardadas', 'noticia', 'var(--p-coral)'], [analises, en ? 'analyses' : analises === 1 ? 'análise' : 'análises', 'lampada', 'var(--p-ouro)'], [seguidos, en ? 'days following' : seguidos === 1 ? 'dia seguido' : 'dias seguidos', 'calendario', 'var(--p-verde)']])}
-      ${precisaDeVoce ? blocoConta : ''}
+      ${situacao.reconectar ? blocoConta : ''}
       <nav class="atalhos-cor" aria-label="${en ? 'Shortcuts' : 'Atalhos'}">
         ${atalhoCor('#semana', en ? 'Your week' : 'Sua semana', en ? 'the last 7 days' : 'resumo dos últimos 7 dias', 'calendario', '#13628A')}
         ${atalhoCor('#temas', en ? 'Topic queue' : 'Fila de temas', en ? 'suggest what to learn' : 'sugira o que aprender', 'lampada', '#5B4BC4')}
@@ -1789,7 +1789,7 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
         </div>
         <div style="margin-top:14px">${corpo}</div>
       </section>
-      ${precisaDeVoce ? '' : blocoConta}
+      ${situacao.reconectar ? '' : blocoConta}
       ${situacao.conectado ? `<button class="botao-texto" type="button" data-nuvem="desconectar" style="margin-top:28px">${t('Desconectar este aparelho')}</button>` : ''}
     </div>`;
 }

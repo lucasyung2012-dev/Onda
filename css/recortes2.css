@@ -116,3 +116,30 @@ article.noticia-papel { cursor: default; }
 }
 :root[data-letra="gg"] .album-capa > .recorte + .recorte { display: none; }
 .album-pagina > header span, .grupo-papel span { white-space: nowrap; }
+
+/* ---------- As notícias mais perto do topo (v85) ---------- */
+.tela-meu .conquistas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px; margin: 12px 0 0; padding: 0; overflow: visible; }
+.tela-meu .conquistas .icone-parte.figura { width: 34px; height: 34px; }
+.tela-meu .conquistas strong { font-size: 30px; }
+@media (min-width: 768px) { .tela-meu .conquistas { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 767px) {
+  .tela-meu .atalhos-cor { gap: 8px; }
+  .tela-meu .atalho-cor { display: grid; grid-template-columns: 38px minmax(0, 1fr); grid-template-rows: auto auto; align-content: center; align-items: center; gap: 2px 8px; min-height: 78px; padding: 8px 9px; }
+  .tela-meu .atalho-cor .icone-parte.figura { grid-row: 1 / 3; width: 38px; height: 38px; margin: 0; }
+  .tela-meu .atalho-cor strong { align-self: end; font-size: 18px; } .tela-meu .atalho-cor small { align-self: start; font-size: 12.5px; line-height: 1.2; }
+  .tela-meu .atalho-cor strong:nth-last-child(1) { align-self: center; grid-row: 1 / 3; }
+  /* Destaques: capa e ficha mais baixas, para as abas aparecerem antes */
+  .pagina-destaque .capa-leitura { min-height: min(300px, 40vh); }
+  .pagina-destaque .capa-leitura h1 { font-size: clamp(28px, 7.6vw, 54px); }
+  .pagina-destaque .trinta dl > div { padding: 5px 0; }
+  .pagina-destaque .trinta dd { line-height: 1.3; }
+  .pagina-destaque .pags { margin-top: 12px; }
+  :root[data-letra="gg"] .trilha > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 8px; }
+  :root[data-letra="gg"] .trilha a { font-size: 14px !important; letter-spacing: 0 !important; overflow-wrap: normal; }
+  :root[data-letra="gg"] .tela-album .album-capa h1 { max-width: none; padding-right: 60px; font-size: 40px; }
+  :root[data-letra="gg"] .album-indice { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root[data-letra="gg"] .album-pagina > header { grid-template-columns: 38px minmax(0, 1fr) auto; }
+  :root[data-letra="gg"] .album-pagina > header .recorte { width: 38px; }
+  :root[data-letra="gg"] .album-pagina > header h2 { font-size: 22px; }
+}
+@media (max-width: 340px) { :root[data-letra="gg"] .tela-album .album-capa h1 { padding-right: 0; font-size: 36px; } :root[data-letra="gg"] .album-capa > .recorte { display: none; } }

@@ -197,8 +197,11 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
     validar: (r) => { if (!Array.isArray(r.problemas)) throw new Error('revisão sem "problemas"'); },
   });
   const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes);
-  const feitos = aplicar(alvo, problemas, listas);
-  if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias });
+  // Primeiro desfaz o que não foi confirmado; só depois corrige. Ao contrário, uma troca recusada
+  // e corrigida pela metade ficava no ar (avaliação de 23/12).
+  if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias, problemas: resposta.problemas });
+  const doTexto = materias ? problemas.filter((p) => !/^\[?(?:seta|sinais|termos|linhaDoTempo|perguntas|trocas)\b/.test(p.onde)) : problemas;
+  const feitos = aplicar(alvo, doTexto, listas);
   const pendentes = numerosPendentes(alvo, feitos);
   return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), ...(pendentes.length ? { pendentes } : {}), em: new Date().toISOString() };
 }

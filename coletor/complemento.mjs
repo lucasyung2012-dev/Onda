@@ -19,6 +19,7 @@
 import { perguntarIA } from './ia.mjs';
 import { parecidas, frasesDe, semMarcas, PROTEGE } from './cuidar.mjs';
 import { numerosSuspeitos, trechoPara } from './revisor.mjs';
+import { ordemDosPaises } from './manchetes.mjs';
 
 /** As perguntas de cada caderno (o texto é nosso; a IA só responde). */
 export const PERGUNTAS = {
@@ -164,6 +165,38 @@ const normal = (t) => simples(t).replace(/[^a-z0-9]+/g, ' ').trim();
 /** O trecho que o revisor copiou existe mesmo nas matérias? (pelo menos 4 palavras) */
 const existe = (trecho, textos) => { const t = normal(trecho || ''); return t.split(' ').length >= 4 && ` ${normal(textos)} `.includes(` ${t} `); };
 
+// Nomes próprios (o começo de frase não conta) e números: o que o trecho e o item precisam ter em comum
+const COMECOS = /^(?:os?|as?|um|uma|the|an?|quando|se|em|no|na|de|do|da|para|por|segundo|desde)$/;
+const nomesDe = (t) => (String(t).match(/\p{Lu}[\p{L}\d-]{2,}|\p{Lu}{2,}/gu) || []).map(simples).filter((p) => !COMECOS.test(p)).map((p) => p.slice(0, 5));
+/**
+ * O trecho fala do MESMO assunto do item? (24/12: "A Ucrânia invadiu a Rússia" passava
+ * com o trecho "NATO followed the talks".) Na dúvida, não prova:
+ *  - países: o trecho cita algum país do item e, se cita dois, na mesma ordem;
+ *  - sem país: o trecho divide com o item um nome próprio ou um número;
+ *  - ano passado escrito no item precisa estar na matéria de onde o trecho saiu
+ *    (o ano corrente não: a notícia de hoje diz só "terça-feira").
+ */
+export function provaDe(item, trecho, materias) {
+  if (!existe(trecho, materias.join(' | '))) return false;
+  const materia = materias.find((m) => existe(trecho, m)) || '';
+  const anos = String(item).match(/\b(?:1[5-9]|20)\d{2}\b/g) || [];
+  const antigos = anos.filter((a) => Number(a) < new Date().getFullYear());
+  if (antigos.some((a) => !materia.includes(a))) return false;
+  const paises = ordemDosPaises(item).split('>').filter(Boolean);
+  if (paises.length) {
+    const noTrecho = ordemDosPaises(trecho).split('>').filter((p) => paises.includes(p));
+    return noTrecho.length > 0 && noTrecho.join() === paises.filter((p) => noTrecho.includes(p)).join();
+  }
+  // Sem a data do começo ("22 dez 2026: ...") e sem a maiúscula de começo de frase
+  const corpo = String(item).replace(/^[^:]{4,16}\d{4}: /, '').replace(/(^|[.?!:]\s+)(\p{Lu})(?=\p{Ll})/gu, (_, x, l) => x + l.toLowerCase());
+  const numeros = [...(corpo.match(/\d+/g) || []), ...antigos];
+  const nomes = nomesDe(corpo); const doTrecho = nomesDe(trecho);
+  if (!numeros.length && !nomes.length) return true;
+  return nomes.some((n) => doTrecho.includes(n)) || numeros.some((n) => (String(trecho).match(/\d+/g) || []).includes(n));
+}
+/** Termo que fala de país ou organização precisa de prova; palavra comum ("contramedidas"), não. */
+const pedeProva = (x) => Boolean(ordemDosPaises(x.explica)) || /\s\p{Lu}\p{L}{2,}/u.test(x.explica);
+
 /** O que o revisor precisa CONFIRMAR, um por um (o que ele não confirma não entra). */
 export const itensParaConfirmar = (d) => [
   ...(d.seta ? [['seta', `Desde os dias anteriores a situação ${d.seta.direcao === 'igual' ? 'ESTÁ IGUAL' : d.seta.direcao.toUpperCase()}. Motivo: ${d.seta.porque}`]] : []),
@@ -179,8 +212,8 @@ export const PEDIDO_CONFIRMAR = (itens) => (itens.length ? `
 ITENS PARA CONFIRMAR (não entram em "problemas"):
 ${itens.map(([id, v]) => `[${id}] ${v}`).join('\n')}
 Acrescente ao JSON: "confirmacoes": [{"id": "<endereço>", "confirma": <true ou false>, "trecho": "<5 a 12 palavras seguidas, COPIADAS de uma fonte e na língua dela, que provam o item>"}], uma para cada item. Na dúvida, false.
-- linhaDoTempo, perguntas, trocas: true só se uma fonte diz isso, com o mesmo sujeito e o mesmo sentido.
-- termos: true só se a explicação está certa ("trecho" pode ficar vazio).
+- linhaDoTempo, perguntas, trocas: true só se uma fonte diz isso, com o mesmo sujeito e o mesmo sentido. O trecho tem de citar os mesmos nomes ou números do item.
+- termos: true só se a explicação está certa. Se ela cita um país ou uma organização, copie o trecho que prova; senão, "trecho" pode ficar vazio.
 - sinais: true só se a consequência é lógica, sem exagero e no sentido certo ("trecho" pode ficar vazio).
 - seta: confira a DIREÇÃO contra as fontes de hoje e as de antes. Trégua, acordo ou recuo não é "piorou". Copie em "trecho" uma fonte de hoje e em "trechoAntes" uma DE DIAS ANTERIORES sobre o mesmo assunto.` : '');
 
@@ -188,23 +221,26 @@ Acrescente ao JSON: "confirmacoes": [{"id": "<endereço>", "confirma": <true ou 
  * Fica só o que o revisor confirmou e provou. Sem revisão (`confirmacoes` vazio),
  * sai tudo e o texto volta a ser o que era antes do complemento.
  */
-export function conferirComplemento(d, confirmacoes, { materias = [], anteriores = [] } = {}) {
-  const lidas = (l) => l.map((m) => `${m.titulo} ${m.resumo || ''}`).join(' | ');
+export function conferirComplemento(d, confirmacoes, { materias = [], anteriores = [], problemas = [] } = {}) {
+  const lidas = (l) => l.map((m) => `${m.titulo} ${m.resumo || ''}`);
   const doDia = lidas(materias.filter((m) => !m.antes)); const deAntes = lidas([...anteriores, ...materias.filter((m) => m.antes)]);
+  const itens = Object.fromEntries(itensParaConfirmar(d));
+  // Confirmou e, na mesma resposta, apontou problema no item? Vale o problema.
+  const toca = (id, x) => problemas.some((p) => { const o = String(p.onde || '').replace(/^\[(.*)\]$/, '$1'); const t = String(p.trecho || '').trim(); return o === id || o.startsWith(`${id}.`) || (x?.depois && o === x.onde && t.length > 8 && (x.depois.includes(t) || t.includes(x.depois))); });
   const de = Object.fromEntries((Array.isArray(confirmacoes) ? confirmacoes : []).filter((c) => c?.id).map((c) => [String(c.id).replace(/^\[(.*)\]$/, '$1'), c]));
-  const ok = (id, provar) => de[id]?.confirma === true && (!provar || existe(de[id].trecho, `${doDia} | ${deAntes}`));
+  const ok = (id, provar, x) => de[id]?.confirma === true && !toca(id, x) && (!provar || provaDe(x?.explica || itens[id], de[id].trecho, [...doDia, ...deAntes]));
   const sairam = [];
   const manter = (campo, provar) => {
     if (!d[campo]) return;
-    d[campo] = d[campo].filter((_, i) => ok(`${campo}[${i}]`, provar) || !sairam.push(`${campo}[${i}]`));
+    d[campo] = d[campo].filter((x, i) => ok(`${campo}[${i}]`, typeof provar === 'function' ? provar(x) : provar, campo === 'termos' ? x : undefined) || !sairam.push(`${campo}[${i}]`));
     if (!d[campo].length) delete d[campo];
   };
   if (d.seta) {
-    if (ok('seta') && existe(de.seta.trecho, doDia) && existe(de.seta.trechoAntes, deAntes)) { if (!SETA_NO_AR) d.setaEmTeste = d.seta; } else { sairam.push('seta'); delete d.seta; }
+    if (ok('seta') && existe(de.seta.trecho, doDia.join(' | ')) && existe(de.seta.trechoAntes, deAntes.join(' | '))) { if (!SETA_NO_AR) d.setaEmTeste = d.seta; } else { sairam.push('seta'); delete d.seta; }
     if (!SETA_NO_AR) delete d.seta;
   }
   (d.trocas || []).forEach((x, i) => {
-    if (ok(`trocas[${i}]`, true)) return;
+    if (ok(`trocas[${i}]`, true, x)) return;
     if (d[x.onde]?.includes(x.depois)) d[x.onde] = d[x.onde].replace(x.depois, () => x.antes);
     sairam.push(`trocas[${i}]`);
   });
@@ -214,7 +250,7 @@ export function conferirComplemento(d, confirmacoes, { materias = [], anteriores
     if (d.sinais.some((x) => x.entao)) d.oQueAcompanhar = d.sinais.map((x) => x.se); // áudio e desafio usam a lista simples
     else delete d.sinais;
   }
-  manter('termos'); manter('linhaDoTempo', true); manter('perguntas', true);
+  manter('termos', pedeProva); manter('linhaDoTempo', true); manter('perguntas', true);
   if (d.linhaDoTempo?.length < 3) { delete d.linhaDoTempo; sairam.push('linhaDoTempo (menos de 3)'); }
   if (sairam.length) console.log(`  Complemento, sem confirmação: ${sairam.join(', ')}`);
 }
