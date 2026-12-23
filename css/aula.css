@@ -21,14 +21,14 @@ body:has(.aula-cartoes) :is(.topo, .abas) { display: none; }
 body:has(.aula-cartoes) main { padding-bottom: 0; }
 [data-slide="capa"] { --f: #12344D; --t: #fff; }
 [data-slide="palpite"] { --f: #FFC93C; --t: #15222E; }
-[data-slide="basico"] { --f: #BFE3E6; --t: #15222E; }
-[data-slide="palavras"] { --f: #F2849A; --t: #15222E; }
-[data-slide="funciona"] { --f: #E9EFF2; --t: #15222E; }
+[data-slide="basico"] { --f: #E1F2F3; --forte: #7FC9CF; --t: #15222E; }
+[data-slide="palavras"] { --f: #FCE6EB; --forte: #F2849A; --t: #15222E; }
+[data-slide="funciona"] { --f: #EEF2F4; --forte: #FFC93C; --t: #15222E; }
 [data-slide="numeros"] { --f: #0B6664; --t: #fff; }
 [data-slide="historia"] { --f: #1B2A49; --t: #fff; }
-[data-slide="visoes"] { --f: #7CC6E8; --t: #15222E; }
+[data-slide="visoes"] { --f: #E2F1F9; --forte: #7CC6E8; --t: #15222E; }
 [data-slide="mitos"] { --f: #B9341F; --t: #fff; }
-[data-slide="voce"] { --f: #8FD19E; --t: #15222E; }
+[data-slide="voce"] { --f: #E4F4E7; --forte: #8FD19E; --t: #15222E; }
 [data-slide="teste"] { --f: #2447B8; --t: #fff; }
 [data-slide="fim"] { --f: #FFC93C; --t: #15222E; }
 
@@ -309,3 +309,11 @@ body:has(.aula-cartoes) main { padding-bottom: 0; }
 .exemplo p { margin: 6px 0 0; }
 .verdade:focus { outline: none; }
 @media (max-width: 350px) { .etiquetas-papel li:nth-child(n) { margin-left: 0; margin-right: 0; padding: 10px; gap: 10px; } }
+
+/* Ritmo de cor: partes de ler descansam num tom claro, e a cor forte fica nos detalhes.
+   Partes de agir (palpite, mito, teste, figurinha) continuam no cartaz forte. */
+.carta > .carta-frente { background: var(--forte); }
+.s-palavras h2, .s-basico h2, .s-funciona h2, .s-visoes h2, .s-voce h2 { justify-self: start; padding: 6px 12px 8px; margin-left: -6px; background: var(--forte); rotate: -1deg; }
+.s-visoes .fala { background: var(--forte); } .s-visoes .fala::after { background: var(--forte); }
+.s-voce .chegada { background: var(--forte); }
+.s-basico .etiquetas-papel li { box-shadow: 0 3px 0 var(--forte); }

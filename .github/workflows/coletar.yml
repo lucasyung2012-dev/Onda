@@ -60,7 +60,7 @@ jobs:
       - name: Coletar as notícias
         run: node coletor/coletar.mjs
 
-      # Traduz as manchetes estrangeiras (modelo menor, cada uma só uma vez).
+      # Traduz manchetes estrangeiras (modelo menor, um lote, no máximo 2 vezes por dia).
       # Se falhar, elas ficam na língua original e a coleta segue.
       - name: Manchetes em português
         continue-on-error: true

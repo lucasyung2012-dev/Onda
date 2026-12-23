@@ -11,10 +11,10 @@
 //   2. outra pergunta à IA, que compara o sentido das duas.
 // Na dúvida, fica a original: melhor em inglês do que errada.
 //
-// Para caber no plano gratuito: modelo menor, 32 manchetes por pedido, no
-// máximo 2 lotes por rodada (cada um com a conferência), e cada manchete é traduzida uma vez só
-// (guardada em data/app/manchetes.json, no ramo "dados"). O que faltar
-// fica na língua original até a próxima rodada, 3 horas depois.
+// Para caber no plano gratuito: modelo menor, um lote de 32 manchetes de
+// geopolítica no máximo 2 vezes por dia, e cada manchete é traduzida uma vez
+// só (guardada em data/app/manchetes.json, no ramo "dados"). O que faltar
+// fica na língua original até a próxima vez.
 // Sem chave de IA, só aplica as que já estão guardadas.
 // =============================================================
 
@@ -26,7 +26,8 @@ const ler = async (n, padrao = null) => { try { return JSON.parse(await readFile
 const gravar = (n, d) => writeFile(new URL(n, RAIZ), JSON.stringify(d) + '\n', 'utf8');
 const AREAS = ['brasil', 'economia', 'esporte', 'ciencia', 'tecnologia', 'saude', 'educacao', 'musica', 'cultura', 'games', 'cinema'];
 const POR_PEDIDO = 32; // com 40, a resposta às vezes não coube (teste de 23/12)
-const PEDIDOS = Number(process.env.PEDIDOS_MANCHETES ?? 0) /* desligado até o teste de duas semanas; ligue com 1 */;
+const PEDIDOS = Number(process.env.PEDIDOS_MANCHETES ?? 1); // 0 desliga
+const DESCANSO = 10 * 3600000; // no máximo 2 vezes por dia (a coleta roda em horas incertas)
 const PAUSA = Number(process.env.PAUSA_IA ?? 65000);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -135,7 +136,12 @@ async function principal() {
   const faltam = [...new Set(fila.filter((f) => !emPortugues(f)).map((f) => f.titulo))].filter((x) => !(x in guardadas)); // recusada fica guardada vazia: não gasta IA de novo
   console.log(`Manchetes: ${faltam.length} para traduzir, ${Object.values(guardadas).filter(Boolean).length} já guardadas.`);
 
-  if (temIA()) {
+  const uso = await ler('manchetes-uso.json', {});
+  const cedo = Date.now() - Date.parse(uso.ultima || 0) < DESCANSO;
+  if (cedo) console.log(`  Já traduziu há menos de 10 horas (${uso.ultima}): fica para a próxima.`);
+
+  if (temIA() && !cedo && PEDIDOS > 0 && faltam.length) {
+    await gravar('manchetes-uso.json', { ultima: new Date().toISOString() });
     for (let k = 0; k < PEDIDOS && k * POR_PEDIDO < faltam.length; k++) {
       if (k) await esperar(PAUSA);
       const lote = faltam.slice(k * POR_PEDIDO, (k + 1) * POR_PEDIDO);
