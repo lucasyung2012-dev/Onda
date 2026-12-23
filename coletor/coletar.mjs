@@ -24,6 +24,7 @@ import { createHash } from 'node:crypto';
 import { lerFeed } from './rss.mjs';
 import { classificar, NOMES_REGIOES, NOMES_TEMAS } from './classificar.mjs';
 import { agrupar } from './agrupar.mjs';
+import { cadernoCerto } from './caderno.mjs';
 import { completar, cortarNaFrase, fotosRepetidas, materiaDaFoto, materiaDoResumo, resumoServe } from './completar.mjs';
 
 // ---------- Configurações ----------
@@ -144,7 +145,7 @@ function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
       totalFontes: new Set(noticias.map((n) => n.fonte)).size,
       // Primeiro o que mais fontes cobriram; no empate, o mais recente
       fatos: daArea
-        .sort((a, b) => b.fontes - a.fontes || b.maisRecente.localeCompare(a.maisRecente))
+        .sort((a, b) => (a.duvida ? 1 : 0) - (b.duvida ? 1 : 0) || b.fontes - a.fontes || b.maisRecente.localeCompare(a.maisRecente))
         .slice(0, FATOS_POR_AREA)
         .map((f) => fatoParaApp(f, porId, MATERIAS_POR_FATO_AREA, { repetidas, resumos: 3 })),
     };
@@ -155,7 +156,7 @@ function montarParaApp(agora, hoje, todosOsFatos, todasRecentes) {
   const capas = { geradoEm: agora.toISOString(), dataReferencia: hoje, cadernos: {} };
   for (const area of ['geopolitica', ...AREAS]) {
     capas.cadernos[area] = todosOsFatos.filter((f) => (f.area || 'geopolitica') === area)
-      .sort((a, b) => nota(b) - nota(a) || b.maisRecente.localeCompare(a.maisRecente))
+      .sort((a, b) => (a.duvida ? 1 : 0) - (b.duvida ? 1 : 0) || nota(b) - nota(a) || b.maisRecente.localeCompare(a.maisRecente))
       .slice(0, 3).map((f) => fatoParaApp(f, porId, 4, { repetidas, resumos: 3 }));
   }
   return { areas, capas, hoje: {
@@ -357,11 +358,19 @@ async function principal() {
   const fatos = agrupar(recentes);
   // A área (aba do jornal) de cada fato: a da maioria das suas matérias.
   const areaDe = new Map(recentes.map((n) => [n.id, n.area || 'geopolitica']));
+  const materiaDe = new Map(recentes.map((n) => [n.id, n]));
+  const mudancas = [];
   for (const f of fatos) {
     const conta = {};
     for (const id of f.noticias) conta[areaDe.get(id)] = (conta[areaDe.get(id)] || 0) + 1;
     f.area = Object.entries(conta).sort((a, b) => b[1] - a[1])[0]?.[0] || 'geopolitica';
+    // Confere se o caderno combina com o assunto (sem IA)
+    const certo = cadernoCerto(f.area, f.titulo, f.noticias.map((id) => materiaDe.get(id)).filter(Boolean));
+    if (certo.area !== f.area) mudancas.push(`${f.area} → ${certo.area}: ${f.titulo}`);
+    f.area = certo.area;
+    if (certo.duvida) f.duvida = true;
   }
+  if (mudancas.length) console.log(`Notícias que mudaram de caderno: ${mudancas.length}\n  ${mudancas.slice(0, 40).join('\n  ')}`);
 
   // Resumo e foto que faltam nas notícias mais vistas de cada caderno (sem IA)
   try {
