@@ -4,6 +4,8 @@
 // que chegou em "economia" é conferido pelo título, pelo resumo e
 // pela seção que aparece no link da matéria.
 //
+// Loteria, texto pago e oferta de loja ficam fora de todos os cadernos.
+//
 // 22/12: Quina, SpaceX e "morar sozinho" estavam no caderno de Economia.
 // ============================================================
 
@@ -12,6 +14,11 @@ const limpo = (t) => String(t || '').normalize('NFD').replace(/\p{M}/gu, '').toL
 // Resultado de loteria e texto pago não são notícia de nenhum caderno
 const LOTERIA = /\b(?:mega-?sena|quina|lotofacil|lotomania|timemania|dupla sena|dia de sorte|super sete|loteca|milionaria)\b.*\b(?:concurso|resultado|sorte\w*|dezenas|numeros)\b|\bloterias?\b.*\b(?:resultado|sorteio)/;
 const PAGO = /\/(?:especial-publicitario|conteudo-patrocinado|publieditorial|branded-content)\//;
+
+// Oferta de loja também não: "cai de preço na Amazon". Pela seção do link ou pelo jeito do título.
+// "Renault derruba preços" continua sendo notícia.
+const LOJA_LINK = /\/(?:achados|descontos|ofertas|cupons|shopping|product-recommendations)\/|\/guias\/melhor(?:es)?-|\/gadgets\/[^?]*-deals\b/;
+const LOJA_TITULO = /\bem promocao\b|\bem oferta\b|\bofertas? do dia\b|\bmenor preco historico\b|\d+x sem juros|\bpechincha\b|\beconomize agora\b|\bhora de economizar\b|\bcupom\b.*\bdesconto\b|\bde desconto na (?:amazon|shopee|magalu)|\b(?:holiday|black friday|prime day) deals\b|\bpercent off\b|\d% off\b/;
 
 // Palavras que, no título, bastam para ser economia
 const FORTE = new RegExp(`\\b(?:${[
@@ -48,7 +55,7 @@ const BRASILEIRO = /(?:\.com\.br|globo\.com|\.gov\.br)\//;
 export function cadernoCerto(area, titulo, materias) {
   const links = materias.map((m) => limpo(m.link));
   const t = limpo(titulo);
-  if (LOTERIA.test(t) || (links.length && links.every((l) => PAGO.test(l)))) return { area: 'fora' };
+  if (LOTERIA.test(t) || (links.length && links.every((l) => PAGO.test(l) || LOJA_LINK.test(l))) || LOJA_TITULO.test(t)) return { area: 'fora' };
   if (area !== 'economia') return { area };
   if (FORTE.test(t)) return { area };
   const resumo = materias.map((m) => limpo(m.resumo)).join(' ');
