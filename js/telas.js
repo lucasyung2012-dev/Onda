@@ -1195,6 +1195,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
       <p class="quiz-pergunta">${rotulo}${esc(q.pergunta)}</p>
       ${q.opcoes.map((o, oi) => `<button type="button" class="quiz-opcao" data-resposta="${oi}" data-correta="${q.correta}">${esc(o)}</button>`).join('')}
       <p class="quiz-explicacao" hidden>${esc(q.explicacao || '')}</p>
+      ${rotulo && qi < tema.teste.length - 1 ? `<button type="button" class="botao quiz-prox" data-quiz-prox>${en ? 'Next question' : 'Próxima pergunta'}</button>` : ''}
     </div>`;
 
   // 2. Palpite antes de começar
@@ -1244,10 +1245,10 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
   // 8. As formas de ver: o que cada uma pensa; quem defende e o ponto fraco num toque
   if (tema.vertentes?.length) {
     cartao(en ? 'Ways of seeing it' : 'As formas de ver', 'balanca', '#0F8A80', `
-      ${tema.ondeBrigam ? `<p class="aula-ideia">${esc(semMarcas(tema.ondeBrigam))}</p>` : ''}
       ${tema.vertentes.map((v) => `<details class="linha-abre"><summary><span><strong>${esc(v.nome)}</strong><span class="previa-inteira">${esc(semMarcas(v.pensa))}</span></span></summary><div class="linha-abre-corpo">
         ${v.quemDefende ? `<p><strong>${en ? 'Who holds it:' : 'Quem defende:'}</strong> ${esc(semMarcas(v.quemDefende))}</p>` : ''}
-        ${v.criticas ? `<p><strong>${en ? 'Weak point:' : 'Ponto fraco:'}</strong> ${esc(semMarcas(v.criticas))}</p>` : ''}</div></details>`).join('')}`);
+        ${v.criticas ? `<p><strong>${en ? 'Weak point:' : 'Ponto fraco:'}</strong> ${esc(semMarcas(v.criticas))}</p>` : ''}</div></details>`).join('')}
+      ${extra(en ? 'Where they clash' : 'Onde elas brigam', tema.ondeBrigam ? `<p>${esc(semMarcas(tema.ondeBrigam))}</p>` : '')}`);
   }
 
   // 9. E você com isso? Primeiro o efeito, depois o caminho

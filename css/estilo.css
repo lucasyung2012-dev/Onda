@@ -2963,10 +2963,10 @@ body:has(.aula-cartoes) :is(.topo, .abas) { display: none; }
 .cartao-aula .cartao-topo.com-foto { min-height: 92px; }
 .cartao-aula .aula-ideia, .cartao-aula .datas-aula p { font-size: 15.5px; line-height: 1.45; }
 .cartao-aula .datas-aula { gap: 10px; }
-.cartao-aula .previa-inteira { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.cartao-aula details[open] .previa-inteira { display: block; }
 /* Teste: uma pergunta de cada vez */
-.cartao-aula .quiz:not(.respondida) ~ .quiz { display: none; }
+.cartao-aula .quiz:not(.passada) ~ .quiz, .cartao-aula .quiz.passada { display: none; }
+.quiz-prox { margin-top: 10px; }
+.quiz:not(.respondida) .quiz-prox { display: none; }
 .cartao-aula .concluida { padding: 0; }
 .cartao-aula .concluida-selo { width: 44px; height: 44px; font-size: 22px; }
 
@@ -3009,5 +3009,18 @@ body:has(.aula-cartoes) main { padding-bottom: 0; }
   :root[data-letra="gg"] .grupo-config h2, :root[data-letra="gg"] .grupo-config p { overflow-wrap: anywhere; }
 }
 .secao-cabeca a { min-width: 44px; justify-content: center; }
-.tela a.credito { min-height: 44px; }
+.capa-aula .credito { display: inline-flex; align-items: center; min-height: 44px; background: none; text-shadow: 0 1px 3px #000, 0 0 8px #000; }
 .tela > a:not([class]), .tela article > a:not([class]) { display: inline-flex; align-items: center; min-height: 44px; }
+
+/* iPhone com menos altura (barras do sistema): o cartão da aula encolhe */
+@media (max-height: 800px) and (max-width: 767px) {
+  .cartao-aula .cartao-topo, .cartao-aula .cartao-topo.com-foto { min-height: 52px; padding-top: 8px; padding-bottom: 8px; }
+  .cartao-aula .cartao-topo.com-foto img { display: none; }
+  .cartao-aula.atual { gap: 8px; padding-bottom: 10px; }
+  .cartao-aula { min-height: 0; margin-top: 4px; }
+  .cartao-aula .datas-aula, .cartao-aula .numeros-lista, .cartao-aula .palavras-aula { gap: 8px; margin-top: 4px; }
+  .cartao-aula :is(.palavras-aula dd, .datas-aula p, .aula-ideia, .previa-inteira, .numero-aula p) { font-size: 15px; line-height: 1.4; }
+  .cartao-aula .aula-frase { font-size: 19px; line-height: 1.35; }
+}
+.caixinha-temas .cartao-tema:only-child { width: 100%; }
+.guardada-fontes a, .fatos-rapidos a, .lista-fontes a { min-height: 44px; }

@@ -119,13 +119,16 @@ const ATRIBUI = '(?:according to|report by|reported by|cited by|citing|segundo|d
 const RELATA = '(?:reports?|reported|says|said|reveals?|diz|revela|relata|noticia|informa|report)';
 const VAGO = /\b(report says|reports say|reportedly|report claims|report reveals|new report|sources? (?:say|said|tell|told|familiar|close)|officials? say|exclusive|fontes (?:dizem|disseram|afirmam|ouvidas)|dizem fontes|segundo fontes|diz fonte|diz jornal|segundo jornal|segundo reportagem|segundo o jornal|diz reportagem)\b|[:,] (?:report|reports|sources|fontes|exclusivo)\s*$/m;
 
+/** Em quantos textos cada veículo é citado como origem, do mais citado ao menos. */
+const citacoes = (textos) => ORIGENS.map(([nome, formas]) => {
+  const r = new RegExp(`${ATRIBUI}\\s+(?:o |a |the |ao |la |le |el |l.|jornal |agencia |american |americano )*(?:${formas})\\b|\\b(?:${formas})\\b\\s+${RELATA}\\b|\\((?:${formas})\\)`);
+  return { nome, n: textos.filter((t) => r.test(t)).length };
+}).sort((a, b) => b.n - a.n);
+
 /** Que veículo a maioria das matérias aponta como origem? (sem IA) */
 export function origemUnica(materias) {
   const textos = materias.map((m) => semAcento(`${m.titulo}\n${m.resumo || ''}`));
-  const conta = ORIGENS.map(([nome, formas]) => {
-    const r = new RegExp(`${ATRIBUI}\\s+(?:o |a |the |ao |la |le |el |l.|jornal |agencia |american |americano )*(?:${formas})\\b|\\b(?:${formas})\\b\\s+${RELATA}\\b|\\((?:${formas})\\)`);
-    return { nome, n: textos.filter((t) => r.test(t)).length };
-  }).sort((a, b) => b.n - a.n)[0];
+  const conta = citacoes(textos)[0];
   const vagos = textos.filter((t) => VAGO.test(t)).length;
   const metade = Math.max(2, materias.length / 2);
   if (conta.n >= metade || (conta.n >= 1 && Math.max(vagos, conta.n) >= metade)) return conta.nome;
@@ -143,13 +146,13 @@ const OUTRO_NOME = {
 const FALA = /^(.{2,60}?)\b(?:says|said|claims?|claimed|accuses|accused|alleges|warns|diz|dizem|afirma|afirmam|acusa|alega|alerta)\b/;
 const FALA_INV = /[,:] (?:says|said|diz|dizem|afirma|alega|according to|segundo) ([^,:]{3,50})$/;
 const FALA_FIM = /[,:] ([^,:]{2,50}?) (?:says|say|said|claims|diz|dizem|afirma|alega)\s*$/;
-const NEGACAO = /\b(den(?:y|ies|ied|ying)|denial|nega|negam|negou|negaram|negando|desment\w+|dementi\w*|niega|niegan|refut\w+|reject(?:s|ed|ing)?|rejeit\w+|rechaz\w+|baseless|unfounded|infundad\w+|false claims?|sem provas|no evidence|descart(?:a|ou|am|aram))\b/;
+const NEGACAO = /\b(den(?:y|ies|ied|ying)|denial|nega|negam|negou|negaram|negando|desment\w+|dementi\w*|niega|niegan|refut\w+|reject(?:s|ed|ing)?|rejeit\w+|rechaz\w+|baseless|unfounded|infundad\w+|false claims?|sem provas|no evidence|descart(?:a|ou|am|aram)|disputes?|disputed|contest(?:a|am|ou|aram)|propaganda)\b/;
 // No corpo da matéria: quem dá a informação é um governo, um exército ou a polícia
-const OFICIAL = '(?:military|army|ministry|minister|government|defen[cs]e forces|idf|officials?|authorities|police|spokes\\w+|kremlin|pentagon|exercito|ministerio|ministro|governo|autoridades|policia|porta-voz|forcas armadas)';
-const DIZ_OFICIAL = new RegExp(`\\b${OFICIAL}\\b[^.]{0,30}\\b(?:said|says|announced|claimed|reported|disse|afirmou|informou|anunciou)\\b|\\b(?:said|disse|afirmou|informou|anunciou|segundo|according to)\\b[^.]{0,20}\\b${OFICIAL}\\b`);
-/** Sinal de que alguém conta o fato (um título com "X diz" ou metade dos textos citando o governo): não fica verde. */
+const OFICIAL = '(?:military|army|ministry|minister|government|defen[cs]e forces|idf|officials?|authorities|police|spokes\\w+|kremlin|pentagon|exercito|ministerio|ministro|governo|autoridades|policia|porta-voz|forcas armadas|company|empresa|houthis?|hamas|hezbollah|rebels?|rebeldes|militants?|taliban|taliba)';
+const DIZ_OFICIAL = new RegExp(`\\b${OFICIAL}\\b[^.]{0,30}\\b(?:said|says|announced|claimed|reported|disse|afirmou|informou|anunciou)\\b|\\b(?:said|disse(?:ram)?|afirm(?:ou|aram)|inform(?:ou|aram)|anunci(?:ou|aram)|segundo|according to)\\b[^.]{0,20}\\b${OFICIAL}\\b`);
+/** Sinal de que alguém conta o fato (um título com "X diz" ou um texto citando governo, empresa, grupo armado ou outro veículo): não fica verde. */
 const alguemConta = (materias) => materias.some((m) => { const t = semAcento(m.titulo); return /\b(announces?|announced|anuncia|anunciou|anunciam)\b/.test(t) || FALA.test(t) || FALA_FIM.test(t) || FALA_INV.test(t); })
-  || materias.filter((m) => DIZ_OFICIAL.test(semAcento(m.resumo))).length >= Math.max(1, materias.length / 2);
+  || materias.some((m) => DIZ_OFICIAL.test(semAcento(m.resumo))) || citacoes(materias.map((m) => semAcento(`${m.titulo}\n${m.resumo || ''}`)))[0].n > 0;
 
 /** Metade dos títulos traz a mesma pessoa ou governo como quem conta? */
 export function umLadoFala(materias) {

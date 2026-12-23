@@ -12,7 +12,7 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v66';
+const VERSAO = 'onda-v67';
 
 const ARQUIVOS_DO_APP = [
   './',

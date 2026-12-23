@@ -43,6 +43,9 @@ const SENTIDOS = {
   bilhao: [/\b(billions?|bn|mil millones|milliards?)\b|\d\s?bn?\b/, /\b(bilh\w+|bi)\b/],
   trilhao: [/\b(trillions?|tn|billones)\b/, /\b(trilh\w+|tri)\b/],
 };
+SENTIDOS.dezenas = [/\bdozens\b/, /\bdezenas\b/];
+SENTIDOS.centenas = [/\bhundreds\b/, /\bcentenas\b/];
+SENTIDOS.milhares = [/\bthousands\b/, /\bmilhares\b/];
 SENTIDOS.impede = [/\b(fail\w*|collaps\w*|block\w*|fracas\w*|bloque\w*|echou\w*|echec)\b/, /\b(fracass\w*|falh\w*|colaps\w*|desab\w*|bloque\w*|barr(?:a|ou|am|aram)|imped\w*|nao conseg\w*|sem acordo)\b/];
 SENTIDOS.milhao = [/(?<!mil )\b(millions?|mn|millones|millon)\b|\d\s?m\b/, /\b(milh\w+|mi)\b/];
 
@@ -59,9 +62,32 @@ function valores(t) {
 // Quem faz e quem sofre: a ordem dos países precisa ser a mesma
 const PAISES = [['eua', 'us(?!\\$)|u\\.s\\.|usa|united states|american\\w*|eeuu|ee\\.? ?uu\\.?|etats-unis|estados unidos|eua|washington'], ['russia', 'russia\\w*|russ[ao]s?|russe\\w*|ruso\\w*|rusia|moscow|moscou|moscu|kremlin'], ['ucrania', 'ukrain\\w*|ucrani\\w*|kyiv|kiev'],
   ['ira', 'iran\\w*|ira|iranian\\w*|tehran|teera'], ['israel', 'israel\\w*|idf'], ['china', 'chin(?:a|ese|es|esa|eses|ois|oise)|beijing|pequim'], ['taiwan', 'taiwan\\w*'], ['india', 'india\\w*'], ['paquistao', 'pa(?:kistan|quist)\\w*'], ['brasil', 'bra[sz]il\\w*'],
-  ['venezuela', 'venezuel\\w*'], ['franca', 'franc\\w+|french'], ['alemanha', 'german\\w*|aleman\\w*|alemao|alemaes|allemagne'], ['japao', 'japan\\w*|japa\\w+|japon\\w*'], ['siria', 'syria\\w*|siri[ao]\\w*|syrie\\w*'], ['libano', 'leban\\w*|liban\\w*'], ['turquia', 'turk\\w*|turqu\\w*'], ['reinounido', 'uk|britain|british|reino unido|britanic\\w*'], ['hamas', 'hamas'], ['hezbollah', 'hezbollah|hizbollah'], ['otan', 'nato|otan']]
+  ['venezuela', 'venezuel\\w*'], ['franca', 'franc\\w+|french'], ['alemanha', 'german\\w*|aleman\\w*|alemao|alemaes|allemagne'], ['japao', 'japan\\w*|japa\\w+|japon\\w*'], ['siria', 'syria\\w*|siri[ao]\\w*|syrie\\w*'], ['libano', 'leban\\w*|liban\\w*'], ['turquia', 'turk\\w*|turqu\\w*'], ['reinounido', 'uk|britain|british|reino unido|britanic\\w*'], ['hamas', 'hamas'], ['hezbollah', 'hezbollah|hizbollah'], ['otan', 'nato|otan'],
+  ['coreianorte', 'north korea\\w*|coreia do norte|norte-corean\\w*|pyongyang|corea del norte|coree du nord'], ['coreiasul', 'south korea\\w*|coreia do sul|sul-corean\\w*|seoul|seul|corea del sur|coree du sud'], ['arabia', 'saudi(?: arabia\\w*)?s?|arabia saudita|sauditas?'], ['iemen', 'yemen\\w*|iemen\\w*'], ['houthi', 'houthis?'],
+  ['polonia', 'poland|polish|polon\\w*|polones\\w*'], ['belarus', 'belarus\\w*|bielorr\\w*'], ['mexico', 'mexic\\w*'], ['egito', 'egypt\\w*|egit\\w*|egipci\\w*|egipto'], ['iraque', 'iraq\\w*|iraki\\w*'], ['espanha', 'spain|spanish|espan\\w*'], ['italia', 'ital(?:y|ia)\\w*'], ['argentina', 'argentin\\w*'], ['cuba', 'cuba\\w*'], ['ue', 'eu(?![a-z])|ue|european union|uniao europeia|bruxelas|brussels'], ['catar', 'qatar\\w*|catar\\w*'], ['jordania', 'jordan\\w*'], ['afeganistao', 'afghan\\w*|afega\\w*|taliba\\w*'], ['indonesia', 'indonesia\\w*'], ['filipinas', 'philippine\\w*|filipin\\w*'], ['canada', 'canad\\w*'], ['groenlandia', 'greenland\\w*|groenlandia'], ['dinamarca', 'denmark|danish|dinamar\\w*'], ['gaza', 'gaza']]
   .map(([p, r]) => [p, new RegExp(`(?<![a-z])(?:${r})(?![a-z])`)]);
 const ordemDosPaises = (t) => PAISES.map(([p, r]) => [p, semAcento(t).search(r)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1]).map(([p]) => p).join('>');
+
+// Pares de opostos: se a original diz um lado, a tradução não pode dizer o outro
+const OPOSTOS = [
+  ['ris(?:e|es|ing|en)|rose|climb\\w*|jump\\w*|surg\\w*|soar\\w*|rais\\w*|hikes?|increas\\w*|gains?|sube\\w*|accelerat\\w*', 'fall\\w*|fell|drop\\w*|slump\\w*|plung\\w*|cuts?|cutting|declin\\w*|slow\\w*|lower\\w*|baja\\w*', 'sobe\\w*|subi\\w*|aument\\w*|elev\\w*|dispara\\w*|avanc\\w*|alta|aceler\\w*', 'ca[ei]\\w*|queda|cort\\w*|reduz\\w*|baix\\w*|recu\\w*|desaceler\\w*|diminu\\w*'],
+  ['approv\\w*|uphold\\w*|upheld|back(?:s|ed)|accept\\w*|adopt\\w*|allow\\w*', 'reject\\w*|strik\\w* down|overturn\\w*|ban(?:s|ned)|veto\\w*|annul\\w*', 'aprov\\w*|mant\\w*|apoi\\w*|aceit\\w*|permit\\w*|autoriz\\w*|confirm\\w*', 'rejeit\\w*|derrub\\w*|anul\\w*|veta\\w*|proib(?:e|iu|em)|barra\\w*'],
+  ['prais\\w*|hail\\w*|welcom\\w*', 'critici\\w*|condemn\\w*|slam\\w*|blast\\w*|attack\\w*|rebuk\\w*', 'elogi\\w*|celebr\\w*|sauda\\w*', 'critic\\w*|conden\\w*|atac\\w*|repreend\\w*'],
+  ['arrest\\w*|detain\\w*|captur\\w*|fre(?:e|es|ed)|releas\\w*|rescu\\w*', 'kill\\w*|execut\\w*|assassinat\\w*|dead|deaths?', 'prend\\w*|pres[oa]s?|det[ei]\\w*|captur\\w*|libert\\w*|solt\\w*|resgat\\w*', 'mat(?:a|am|ou|aram)|mort\\w*|execut\\w*|assassin\\w*'],
+  ['fre(?:e|es|ed)|releas\\w*|acquit\\w*|clear(?:s|ed)', 'jail\\w*|arrest\\w*|convict\\w*|sentenc\\w*|detain\\w*|imprison\\w*', 'libert\\w*|solt\\w*|absolv\\w*|inocent\\w*', 'pres[oa]s?|prend\\w*|conden\\w*|det[ei]\\w*|prisao'],
+  ['open\\w*|reopen\\w*|lift\\w*|resum\\w*|start\\w*|launch\\w*', 'clos\\w*|shut\\w*|impos\\w*|halt\\w*|suspend\\w*|end(?:s|ed)|stop\\w*', 'abr\\w*|reabr\\w*|retom\\w*|comec\\w*|inici\\w*|lanc\\w*|suspend\\w*|retira\\w*', 'fech\\w*|impo\\w*|encerr\\w*|interromp\\w*|par(?:a|ou) de|termin\\w*'],
+  ['advanc\\w*|captur\\w*|seiz\\w*|win\\w*|won|beat\\w*', 'withdr\\w*|retreat\\w*|los(?:e|es|t|ing)|pull\\w* out', 'avanc\\w*|captur\\w*|tom(?:a|ou)|venc\\w*|ganh\\w*', 'recu\\w*|retir\\w*|perd\\w*|sai\\w*|deix\\w*'],
+].map((l) => l.map((r) => new RegExp(`\\b(?:${r})\\b`)));
+const trocouLado = (o, p) => OPOSTOS.some(([a, b, pa, pb]) => (a.test(o) && !b.test(o) && pb.test(p) && !pa.test(p)) || (b.test(o) && !a.test(o) && pa.test(p) && !pb.test(p)));
+
+/** Nomes que aparecem iguais nas duas (Biden, Zelensky): também na mesma ordem. */
+function ordemDosNomes(original, t) {
+  const de = (s) => (s.match(/\b[A-ZÀ-Ú][\wÀ-ú]{2,}/g) || []).map(semAcento);
+  const a = de(original); const b = de(t);
+  const comuns = new Set(a.filter((n) => b.includes(n)));
+  const ordem = (l) => [...new Set(l.filter((n) => comuns.has(n)))].join('>');
+  return ordem(a) === ordem(b);
+}
 
 const DE_FORA = /\b(the|and|with|from|after|says|over|of|for|by|to|has|will|amid|against|in|on|el|los|las|del|y|una|por la|le|les|des|du|et|une|dans|pour|avec)\b/i;
 
@@ -77,6 +103,7 @@ export function traducaoBoa(original, pt) {
   if (comuns >= 3 && comuns / (p.match(/[a-z]{4,}/g) || [1]).length > 0.75) return false; // quase tudo igual
   if (valores(original) !== valores(t)) return false;
   if (ordemDosPaises(original) !== ordemDosPaises(t)) return false;
+  if (trocouLado(o, p) || !ordemDosNomes(original, t)) return false;
   return Object.values(SENTIDOS).every(([fora, dentro]) => fora.test(o) === dentro.test(p));
 }
 

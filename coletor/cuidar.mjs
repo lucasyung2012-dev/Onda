@@ -4,7 +4,7 @@
 // A IA recebe limites e regras, mas nem sempre obedece. Aqui o robô garante:
 //   - sem marcas de fonte no meio do texto ("(fonte [2])", "[0]");
 //   - cada parte com tamanho máximo, cortada por frase inteira;
-//   - a mesma ideia não aparece em duas partes (60% das palavras iguais);
+//   - a frase que só repete outra, com as mesmas palavras na mesma ordem, sai;
 //   - o pedaço vazio da frase ("..., o que reforça a importância") sai, o fato fica;
 //   - frase que ficou em inglês sai;
 //   - o tipo do impacto combina com a nota ("direto" com nota 1 não existe);
@@ -16,11 +16,14 @@
 
 const LIMITES = { oQueAconteceu: 200, contexto: 95, porQueImporta: 85 }; // em palavras
 const VAZIO = '(?:levanta (?:quest|d[uú]vid|preocupa)|evidencia a (?:escalada|import)|refor[cç]a (?:o peso|a import[aâ]ncia|a relev[aâ]ncia)|(?:[eé] )?um marco (?:importante|hist[oó]rico)|no cen[aá]rio internacional)';
-const FIM_VAZIO = new RegExp(`,\\s+(?:o que|e isso|algo que|fato que|e)?\\s*${VAZIO}[^,.;]*(?=[.!?]?$)`, 'i');
+// Só é vazio se não vier nada concreto depois ("dúvidas sobre a autoria do ataque" fica)
+const FIM_VAZIO = new RegExp(`,\\s+(?:o que|e isso|algo que|fato que|e)?\\s*${VAZIO}(?![^.]*\\b(?:sobre|porque|pois|que|quanto|ap[oó]s|quando)\\b)[^,.;]*(?=[.!?]?$)`, 'i');
 const COMECO_VAZIO = /^(?:vale|[eé] importante) (?:lembrar|ressaltar|destacar|notar) que\s+/i;
 const SO_VAZIO = new RegExp(`\\b${VAZIO}`, 'i');
 // Palavras que mudam o sentido: a frase que tem uma delas não sai por repetição nem por tamanho
 const PROTEGE = /\b(?:n[aã]o|nunca|jamais|nem|sem|s[oó]|somente|apenas|se|caso|exceto|mas|por[eé]m|segundo|de acordo|desment\w*|neg(?:a|ou|am|aram|ando)|rejeit\w*|refut\w*|descart\w*|recus\w*|contest\w*|alega\w*|suposto|suposta|teria|teriam)\b/i;
+// Depois do limite de tamanho, só entra quem nega ou avisa que não há confirmação
+const DESMENTE = /\b(?:desment\w*|neg(?:a|ou|am|aram|ando)|rejeit\w*|refut\w*|contest\w*|n[aã]o (?:foi|foram|h[aá]|est[aá]|se sabe|confirm\w*)[^.]*)\b/i;
 const INGLES = /\b(?:the|and|with|from|that|which|have|has|were|was|their|this|would|after|said|says)\b/gi;
 const FALA = /\b(?:diss|diz|afirm|declar|neg|anunci|acus|defend|prome|amea|pedi|pede|critic|alert|inform|segundo|garant|confirm|admit|cham|respond|avis|consider|descart|rejeit|exig|cobr|prop[oõô]|reconhec|classific|recus|contest|negoci|avali|revel|coment|pediu|quer )/i;
 const VAZIAS = new Set('para pelo pela pelos pelas como mais menos sobre entre uma umas uns dos das nos nas por que com sem seu sua seus suas ser foi são está estão após ainda também quando onde este esta esse essa isso não'.split(' '));
@@ -46,9 +49,18 @@ export function parecidas(a, b) {
 
 /** Nomes próprios da frase (a primeira palavra só conta se for sigla). */
 const nomes = (f) => (f.replace(/^["“'‘]?/, '').match(/(?<=[\s(“"])[A-ZÀ-Ú][\wÀ-ú-]+|^[A-Z]{2,}\b/g) || []);
+// Todas as palavras da frase, na mesma ordem, dentro da outra: "a Rússia atacou a
+// Ucrânia" não repete "a Ucrânia atacou a Rússia", nem "caiu" repete "subiu".
+const LIGACAO = /^(?:[aeo]s?|um|uma|de|d[aeo]s?|n[ao]s?|em|por|pel[ao]s?|para|com|ao?s?|que|foi|foram|e)$/;
+const palavrasDe = (s) => (String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').match(/[a-z0-9]+/g) || []).filter((p) => !LIGACAO.test(p));
+function mesmaOrdem(f, outra) {
+  const la = palavrasDe(outra);
+  let i = 0;
+  return palavrasDe(f).every((p) => { i = la.indexOf(p, i) + 1; return i > 0; });
+}
 /** Tudo que a frase diz já estava na outra? (mesmas palavras, números e nomes) */
 const soRepete = (f, outra) => parecidas(outra, f) && !PROTEGE.test(f) && numeros(f).every((n) => outra.includes(n)) && nomes(f).every((n) => outra.includes(n))
-  && [...fortes(f)].filter((p) => !fortes(outra).has(p)).length <= 2;
+  && mesmaOrdem(f, outra);
 
 /** Tira só o pedaço vazio da frase; devolve '' se não sobrar nada que informe. */
 function semEnchimento(f) {
@@ -89,7 +101,7 @@ export function cuidarTexto(d) {
       const seguinte = /^(?:isso|isto|ele|ela|eles|elas|ess[ea]s?|est[ea]s?|com isso|por isso|assim)\b/i.test(todas[i + 1] || '');
       if (igual && !seguinte) { notas.push(`${campo}: repetia ${igual.campo}`); return ''; }
       // A primeira frase entra sempre; depois do limite, só o que muda o sentido
-      if (usadas && (cortou || contar(f) > restam)) { cortou = true; if (!PROTEGE.test(f)) return ''; }
+      if (usadas && (cortou || contar(f) > restam)) { cortou = true; if (!DESMENTE.test(f)) return ''; }
       restam -= contar(f);
       usadas++;
       return f;
