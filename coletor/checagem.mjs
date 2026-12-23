@@ -30,7 +30,7 @@
 // =============================================================
 
 import { lerFeed } from './rss.mjs';
-import { buscarOutrasLinhas, semAcento } from './linhas.mjs';
+import { buscarOutrasLinhas, soDoFato, semAcento } from './linhas.mjs';
 import { perguntarIA } from './ia.mjs';
 
 const NAVEGADOR = 'OndaRadar/1.0 (https://github.com/lucasyung2012-dev/Onda)';
@@ -266,6 +266,8 @@ export async function checarFato({ materias = [], palavras = [], buscaEn = '', s
     .map((c) => ({ checador: c.checador, titulo: c.titulo, link: c.link, desmente: DESMENTIDO.test(c.titulo) }));
 
   if (ligadas.some((c) => c.desmente)) ligadas = await falaDoFato(materias, ligadas);
+  // Boato que não é deste fato não ajuda ninguém (23/12: "Trump fugindo de jantar do G20" na lei dos chips)
+  ligadas = ligadas.filter((c) => c.desmente || soDoFato([c], palavras).length);
 
   // O selo: só as matérias do próprio fato contam. As achadas por palavras
   // parecidas entram como informação, sem subir o nível.

@@ -33,10 +33,21 @@ export function palavrasChave(titulo) {
   );
 }
 
+// Palavras que aparecem em notícias de assuntos diferentes: contam, mas não bastam.
+// 23/12: "Trump", "warns" e "war" juntaram a lei dos chips com a reunião sobre o Irã.
+export const FRACAS = new Set(`
+  trump putin lula biden xi eua usa states united estados unidos white house casa branca president presidente
+  prime minister primeiro ministro government governo war guerra trade deal acordo risk risco plan plans plano
+  warn warns warning alerta avisa reportedly report reports news live update updates latest week today day
+  tells calls urges vows seeks wants amid meeting reuniao talks world mundo country pais first new latest
+`.split(/\s+/).filter(Boolean));
+
 /** Os dois títulos falam do mesmo fato? */
-function mesmoFato(a, b) {
+export function mesmoFato(a, b) {
   let comuns = 0;
-  for (const p of a) if (b.has(p)) comuns++;
+  let fortes = 0;
+  for (const p of a) if (b.has(p)) { comuns++; if (!FRACAS.has(p)) fortes++; }
+  if (!fortes) return false;
   const menor = Math.min(a.size, b.size) || 1;
   return comuns >= 3 && comuns / menor >= 0.5;
 }

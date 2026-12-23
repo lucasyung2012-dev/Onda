@@ -64,6 +64,8 @@ function aplicar(obj, problemas, listas) {
       const novo = depois ? (antes && atual.includes(sem(antes)) ? atual.replace(sem(antes), sem(depois)) : sem(depois)) : '';
       if (p.tipo === 'implausivel' && campo === 'afirmacoes') {
         item.tipo = 'nao_confirmado'; // tem fonte mas parece estranho: fica, marcado
+      } else if (novo === atual) {
+        continue; // correção igual ao texto não é correção
       } else if (!novo && ['deixaDeFora', 'destaca'].includes(subcampo)) {
         item[subcampo] = ''; // campo opcional: pode ficar vazio
       } else if (!novo && subcampo) {
@@ -84,7 +86,11 @@ function aplicar(obj, problemas, listas) {
       if (typeof texto !== 'string' || !antes || !texto.includes(antes)) continue;
       // Tirou o fim de uma frase? O ponto fica ("331 a 0, China e...")
       const fecha = !depois && /[.!?]$/.test(antes) && !/(?:^|[.!?]\s*)$/.test(texto.slice(0, texto.indexOf(antes)));
-      const novo = texto.replace(antes, () => (fecha ? '.' : depois)).replace(/[,;\s]+(?:e\s*)?\.(?=\s|$)/g, '.').replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').trim();
+      const novo = texto.replace(antes, () => (fecha ? '.' : depois)).replace(/[,;\s]+(?:e\s*)?\.(?=\s|$)/g, '.').replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1')
+        // Tirou o começo da frase? A vírgula que sobrou sai e a frase volta a ter maiúscula (23/12: ", o Congresso dos EUA aprovou")
+        .replace(/(^|[.!?]\s+|\n)[,;:]\s*(\p{L})/gu, (_, a, l) => a + l.toUpperCase())
+        .trim();
+      if (novo === texto) continue;
       if (onde.includes('.')) {
         const partes = onde.split('.');
         const pai = pegar(obj, partes.slice(0, -1).join('.'));
@@ -121,6 +127,7 @@ Confira com atenção especial (erros reais de 29/11):
 - ATRIBUIÇÃO: se o fato vem da reportagem de UM veículo ("segundo o Washington Post", "fontes anônimas disseram ao jornal X"), o texto, e o título também, tem de dizer "diz o X" ou "segundo o X". Afirmado como fato comprovado = "exagero", com a correção já atribuída.
 - SITUAÇÃO DE LEI OU PROJETO: "apresentada", "aprovada", "sancionada", "em vigor" têm de ser exatamente o que as fontes dizem. Trocar uma pela outra = "numero_errado".
 - PERGUNTA JÁ RESPONDIDA: se "oQueNaoSabemos" diz que falta saber algo que uma fonte (ou outra parte do texto) responde = "contradicao", com correção vazia.
+- DOIS FATOS MISTURADOS: frase sobre outro acontecimento, que não é o do título (ex.: título sobre chips, frase sobre uma reunião a respeito do Irã) = "sem_fonte", com correção vazia.
 - GRUPO DE PESSOAS: "seis médicos" quando há enfermeiros ou psicólogos no grupo = "numero_errado"; use o termo que vale para todos.
 - CRIME E PENA: o crime da acusação não é o da condenação, e pode mudar de pessoa para pessoa. Se as fontes não dizem que vale para todos, ou divergem, é "exagero" ou "contradicao".
 - FAIXA QUE CONTA DUAS VEZES: "Fulano, 10 anos; os demais, de 3 a 10" quando os 10 são só do Fulano = "contradicao".

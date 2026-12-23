@@ -232,7 +232,8 @@ function fotosDasPaginas(paginas, fotos, vistas, quantas) {
     if (!ii) continue;
     if (!/jpeg|png/.test(ii.mime || '') || (ii.width || 0) < 700 || (ii.height || 0) < 400) continue;
     const meta = ii.extmetadata || {};
-    const legenda = limparHtml(meta.ImageDescription?.value).slice(0, 160);
+    const inteira = decodificar(limparHtml(meta.ImageDescription?.value)).replace(/^\s*(?:Title|T[ií]tulo|English|Description)\s*:\s*/i, '');
+    const legenda = inteira.length <= 160 ? inteira : `${inteira.slice(0, 157).replace(/\s+\S*$/, '')}…`; // corta em palavra inteira
     if (FORA.test(p.title) || FORA.test(legenda)) continue;
     const chave = chaveFoto(p.title, legenda);
     const arquivoFoto = nomeArquivo(p.title);
@@ -240,7 +241,8 @@ function fotosDasPaginas(paginas, fotos, vistas, quantas) {
     vistas.add(chave); vistas.add(arquivoFoto);
     fotos.push({
       url: ii.thumburl || ii.url,
-      credito: [limparHtml(meta.Artist?.value).slice(0, 80), limparHtml(meta.LicenseShortName?.value)].filter(Boolean).join(' · ') || 'Wikimedia Commons',
+      ano: Number((String(meta.DateTimeOriginal?.value || '').match(/\b(1[89]|20)\d{2}\b/) || [])[0]) || 0,
+      credito: [decodificar(limparHtml(meta.Artist?.value)).slice(0, 80), limparHtml(meta.LicenseShortName?.value)].filter(Boolean).join(' · ') || 'Wikimedia Commons',
       legenda,
       link: ii.descriptionurl,
     });
@@ -299,7 +301,7 @@ const semLugarSolto = (termos, lugar) => {
   });
 };
 
-async function fotosCommons(termos, quantas = 6) {
+async function fotosCommons(termos, quantas = 6, { desde = 0 } = {}) {
   const fotos = [];
   const vistas = new Set();
   for (const termo of termos.filter(Boolean).slice(0, 5)) {
@@ -310,7 +312,7 @@ async function fotosCommons(termos, quantas = 6) {
       // No máximo 2 fotos por busca, para variar o assunto
       const achadas = [];
       fotosDasPaginas(Object.values(r?.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0)), achadas, vistas, 10);
-      fotos.push(...achadas.filter((f) => falaDoTermo(f, termo)).slice(0, Math.min(2, quantas - fotos.length)));
+      fotos.push(...achadas.filter((f) => falaDoTermo(f, termo) && (!desde || f.ano >= desde)).slice(0, Math.min(2, quantas - fotos.length)));
     } catch (erro) { console.log(`  Commons (${termo}): ${erro.message}`); }
   }
   return fotos;
@@ -383,7 +385,7 @@ async function principal() {
     d.midia = { videos: await escolherVideos(palavras, ['geral'], { nucleo }), fotos: [], em: new Date().toISOString() };
     // Fotos: primeiro as das próprias matérias (são da notícia de hoje), depois o Commons
     const dasMaterias = await fotosDasMaterias(d.fontesUsadas, 4, [d.imagem]);
-    d.midia.fotos = [...dasMaterias, ...(await fotosCommons(semLugarSolto(termosFoto, d.lugar), 6 - dasMaterias.length))];
+    d.midia.fotos = [...dasMaterias, ...(await fotosCommons(semLugarSolto(termosFoto, d.lugar), 6 - dasMaterias.length, { desde: new Date().getFullYear() - 10 }))];
     console.log(`  ${d.midia.videos.length} vídeo(s), ${d.midia.fotos.length} foto(s)`);
     await salvar(analise.caminho, analise.dia);
   }
@@ -402,7 +404,7 @@ async function principal() {
     const assuntoC = nucleo.filter((w) => /^[a-z]{5,}$/.test(w) && !semAcento(ondeC).includes(w)).slice(0, 2).join(' ');
     const compostos = (c.palavras || []).filter((p) => p.trim().includes(' '));
     const termosC = [...compostos, ondeC && assuntoC ? `${ondeC} ${assuntoC}` : '', assuntoC, ...(c.palavras || []).filter((p) => !compostos.includes(p))];
-    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons(semLugarSolto(termosC, c.lugar || c.fatosRapidos?.onde), Math.max(0, 5 - (c.fotos || []).length)), em: new Date().toISOString() };
+    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons(semLugarSolto(termosC, c.lugar || c.fatosRapidos?.onde), Math.max(0, 5 - (c.fotos || []).length), { desde: new Date().getFullYear() - 10 }), em: new Date().toISOString() };
     console.log(`  ${c.midia.videos.length} vídeo(s), ${c.midia.fotos.length} foto(s)`);
     await salvar(caderno.caminho, caderno.dia);
   }

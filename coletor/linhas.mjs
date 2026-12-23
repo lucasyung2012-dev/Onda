@@ -11,6 +11,7 @@
 // =============================================================
 
 import { readFile } from 'node:fs/promises';
+import { FRACAS } from './agrupar.mjs';
 
 const RAIZ = new URL('../', import.meta.url);
 const lerJson = async (c, padrao) => { try { return JSON.parse(await readFile(new URL(c, RAIZ), 'utf8')); } catch { return padrao; } };
@@ -32,6 +33,22 @@ export function doMesmoAssunto(noticias, palavras, titulos) {
   if (mais < 2) return noticias; // sem um nome que se repita, não há como cobrar
   const nucleo = vezes.filter(([, n]) => n >= Math.max(2, mais * 0.6)).map(([p]) => p);
   return noticias.filter((n) => nucleo.some((p) => tem(`${n.titulo} ${n.resumo || ''}`, p)));
+}
+
+/**
+ * As matérias do grupo que falam mesmo do fato escolhido: citam pelo menos duas
+ * palavras dele, uma delas própria do assunto. 23/12: o grupo tinha uma matéria
+ * sobre chips e cinco sobre o Irã, e o destaque saiu com as duas notícias misturadas.
+ */
+export function soDoFato(materias, palavras) {
+  const raiz = (p) => p.replace(/coes$/, 'cao').replace(/s$/, ''); // exportações = exportação, chips = chip
+  const termos = [...new Set((palavras || []).flatMap((p) => semAcento(p).split(/[^a-z0-9]+/)).filter((p) => p.length >= 3).map(raiz))];
+  const fortes = termos.filter((p) => !FRACAS.has(p) && !FRACAS.has(`${p}s`));
+  if (fortes.length < 2) return materias;
+  return materias.filter((m) => {
+    const texto = new Set(semAcento(`${m.titulo} ${m.resumo || ''}`).split(/[^a-z0-9]+/).map(raiz));
+    return fortes.some((p) => texto.has(p)) && termos.filter((p) => texto.has(p)).length >= 2;
+  });
 }
 
 /**

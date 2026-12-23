@@ -28,7 +28,7 @@ import { comoCadaLadoVe } from './lados.mjs';
 import { carregarChecadores, checarFato, passa, refinarNivel, atribuirTitulo, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 import { revisarDestaque, numerosSuspeitos } from './revisor.mjs';
 import { lerMaterias } from './abrir.mjs';
-import { buscarOutrasLinhas } from './linhas.mjs';
+import { buscarOutrasLinhas, soDoFato } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
 
@@ -170,7 +170,7 @@ Responda neste formato JSON (todos os campos são obrigatórios):
  "numeros": [{"valor": "<número copiado das matérias, com a unidade>", "significado": "<o que ele quer dizer, 1 frase curta>", "fontes": [<índices>]}],
  ${PEDIDO_ORIGEM},
  "dataDoFato": "<AAAA-MM-DD em que o fato ocorreu, ou null se as matérias não deixam claro>",
- "dataDoFatoObs": "<explique se o fato é de hoje, de antes (só noticiado hoje) ou se não dá para saber>",
+ "dataDoFatoObs": "<só se o fato NÃO é de hoje: explique quando foi e por que só saiu agora; se é de hoje, string vazia>",
  "porQueImporta": "<1 ou 2 parágrafos curtos, até 70 palavras: a consequência, sem repetir o que aconteceu; NÃO cite quantidade de fontes>",
  "cadeia": [{"passo": "<um elo da cadeia de efeitos, frase curta>", "camada": "<uma de: ${CAMADAS.join(', ')}>"}],
  "chegaEmVoce": {"tipo": "<um de: ${TIPOS_IMPACTO.join(', ')}>", "texto": "<como isso pode afetar o dia a dia no Brasil/São Paulo: preços, combustível, dólar, empregos, tecnologia...; até 40 palavras; 'não muda o seu dia' é uma boa resposta; 'direto' só para dinheiro, escola, saúde, transporte ou lei que valha aqui>"},
@@ -184,7 +184,9 @@ Cuidados (erros que já aconteceram):
 - Cada parte traz informação NOVA: não repita a mesma frase em partes diferentes.
 - Frases de até 25 palavras. Todo lugar ou nome citado em "emUmaFrase" precisa ser explicado em "oQueAconteceu". Nada de "podendo", "levanta questões", "evidencia a escalada", "no cenário internacional".
 - Se um jornal apurou e os outros repetem, o título diz quem ("..., diz o Washington Post").
-- "numeros": até 4, só os que ajudam a entender; lista vazia se não houver.
+- "numeros": até 4, só os que ajudam a entender; "valor" sempre tem algarismo ("unanimidade" não é número); lista vazia se não houver.
+- UM fato só: se as matérias trazem dois acontecimentos diferentes, conte apenas o principal. O título nunca junta dois assuntos com ponto e vírgula.
+- "quemDisse": "disse" sempre em português; fala em outra língua é traduzida inteira, sem deixar pedaço em inglês nem aspas dentro.
 - "fato" só quando pelo menos DUAS matérias de fontes diferentes dizem a mesma coisa. Com uma fonte só, use "nao_confirmado".
 - Números de mortos, de armas destruídas ou de ataques ditos por um lado do conflito (governo, exército ou imprensa daquele país) são "alegacao", não "fato", a menos que fontes independentes confirmem.
 - Copie os números exatamente como estão nas matérias (se a matéria diz "3 lançadores atingidos", não escreva "1 lançador destruído").
@@ -227,7 +229,7 @@ Cuidados (erros que já aconteceram):
       r.contexto = typeof r.contexto === 'string' ? r.contexto.trim() : '';
       r.numeros = (Array.isArray(r.numeros) ? r.numeros : []).filter((n) => n?.valor && n?.significado)
         .map((n) => ({ valor: String(n.valor), significado: String(n.significado), fontes: [...new Set((n.fontes || []).filter((i) => Number.isInteger(i) && i >= 0 && i < usadas.length))] }))
-        .filter((n) => n.fontes.length && !numerosSuspeitos(`${n.valor} ${n.significado}`, usadas.map((m) => `${m.titulo} ${m.resumo || ''}`).join(' ')).length).slice(0, 4);
+        .filter((n) => /\d/.test(n.valor) && n.fontes.length && !numerosSuspeitos(`${n.valor} ${n.significado}`, usadas.map((m) => `${m.titulo} ${m.resumo || ''}`).join(' ')).length).slice(0, 4);
       r.oQueAcompanhar = (r.oQueAcompanhar || []).filter(Boolean).slice(0, 5);
       if (r.dataDoFato && !/^\d{4}-\d{2}-\d{2}$/.test(r.dataDoFato)) r.dataDoFato = null;
       // Resumo de 30 segundos: opcional (sem ele, o app usa a 1ª frase de cada parte).
@@ -288,6 +290,16 @@ async function principal() {
   // independentes. Se o escolhido não passar, tenta as reservas, em ordem.
   console.log('2/4 Checando se o fato é verdade…');
   const checagens = await carregarChecadores().catch(() => []);
+  // O grupo pode ter juntado duas notícias: ficam só as matérias do fato escolhido,
+  // completadas com outras do mesmo fato
+  for (const c of [selecao.resposta.destaque, ...(selecao.resposta.reservas || []), ...selecao.resposta.tambemImporta]) {
+    const f = lista[c.indice];
+    const certas = soDoFato(f.materias, c.palavras);
+    if (!certas.length || certas.length === f.materias.length) continue;
+    console.log(`  "${c.tituloPt}": ${f.materias.length - certas.length} matérias eram de outro assunto`);
+    const mais = await buscarOutrasLinhas(c.palavras, { jaUsadas: f.materias.map((m) => m.link), fontesVistas: certas.map((m) => m.fonte), dias: 2, maximo: 8, minimo: 2 }).catch(() => []);
+    lista[c.indice] = { ...f, materias: [...certas, ...soDoFato(mais, c.palavras)].slice(0, 12) };
+  }
   let escolha = null;
   let checagem = null;
   for (const c of [selecao.resposta.destaque, ...(selecao.resposta.reservas || [])]) {

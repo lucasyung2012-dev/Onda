@@ -998,7 +998,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const numerosHtml = fileira((d.numeros || []).map((x) => `<div class="numero-cartao"><strong>${esc(x.valor)}</strong><p>${esc(x.significado)}</p></div>`), en ? 'In numbers' : 'Em números', 'numeros');
   const iniciais = (nome) => String(nome).split(/\s+/).filter((x) => /^[A-ZÀ-Ú]/.test(x)).slice(0, 2).map((x) => x[0]).join('') || String(nome).slice(0, 1).toUpperCase();
   const falasHtml = fileira(falas.map((q) => `
-      <figure class="balao"><blockquote>${q.literal ? `“${esc(q.disse)}”` : esc(q.disse)}</blockquote>
+      <figure class="balao"><blockquote>${q.literal && !/["“”]/.test(q.disse) ? `“${esc(q.disse)}”` : esc(q.disse)}</blockquote>
         <figcaption><span class="balao-rosto" aria-hidden="true">${esc(iniciais(q.quem))}</span><span><strong>${esc(q.quem)}</strong>${q.cargo ? `<small>${esc(q.cargo)}</small>` : ''}<small>${q.literal ? '' : `${en ? 'Summary' : 'Resumo'} · `}${esc(nomesDas(q.fontes))}</small></span></figcaption></figure>`), en ? 'Who said what' : 'Quem disse o quê', 'falas');
   // Cada sinal: "se isto acontecer" e, embaixo, o que quer dizer (com a seta da tensão na geopolítica)
   const SETA_SINAL = { sobe: ['▲', en ? 'Tension up' : 'Tensão sobe'], desce: ['▼', en ? 'Tension down' : 'Tensão desce'] };
@@ -1035,7 +1035,8 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       <details><summary>${en ? 'Compared with' : 'Comparado com'} ${plural(comparadas.length, en ? 'earlier story' : 'notícia de antes', en ? 'earlier stories' : 'notícias de antes')}</summary>${comparadas.map((f) => `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.titulo)}<small>${esc(f.fonte)}, ${dataCurta(String(f.publicadoEm).slice(0, 10))}</small></a>`).join('')}</details></div></section>` : '';
   const datasHtml = d.linhaDoTempo?.length ? `<ol class="quadro-datas">${d.linhaDoTempo.map((x) => `<li><strong>${esc(x.quando)}</strong><span>${esc(x.oQue)}</span></li>`).join('')}</ol>` : '';
   const perguntasHtml = (d.perguntas || []).map((x) => parte(esc(x.pergunta), `<div class="texto-lido">${comLide(x.resposta, '')}</div>`, 'var(--caderno)', 'do-tema')).join('');
-  const obsData = d.dataDoFatoObs ? `<p class="subtitulo">${esc(d.dataDoFatoObs)}</p>` : '';
+  // Fato do próprio dia não precisa de aviso ("ocorreu e foi noticiado no mesmo dia")
+  const obsData = d.dataDoFatoObs && !/mesmo dia|same day/i.test(d.dataDoFatoObs) && !(d.dataDoFato && d.dataDoFato === dados.dataReferencia) ? `<p class="subtitulo">${esc(d.dataDoFatoObs)}</p>` : '';
   const folhas = [
     { nome: en ? 'The facts' : 'O fato', tipo: 'noticia', cor: '#1C6FA8', corpo: [
       parte(t('O que aconteceu'), d.oQueAconteceu ? `<div class="texto-lido abre">${depoisDoLide(comLide(d.oQueAconteceu, 'oQueAconteceu'), numerosHtml)}</div>` : '', COR_PARTE.fato),

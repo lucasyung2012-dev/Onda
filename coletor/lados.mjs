@@ -49,6 +49,8 @@ Regras:
 - Em "faltaOlhar": se o governo ou a imprensa de um país ENVOLVIDO no fato não aparece nas matérias (ex.: a imprensa oficial da Rússia num ataque à Rússia), diga qual falta. Imprensa de exílio ou de oposição não substitui a versão oficial.
 - Se todas as matérias contam do mesmo jeito, devolva "lados": [] e explique em "faltaOlhar" que não há outro olhar nas fontes.
 - "lado" é sempre QUEM vê (pessoa, grupo, instituição ou governo), curto: 'Família de Maradona', 'Defesa dos médicos', 'Justiça argentina'. Nunca um assunto ou tipo de texto ('Cobertura factual', 'Debate sobre X', 'Consequências', 'Opinião internacional').
+- "comoConta" diz o que esse lado DEFENDE, teme ou quer, não o que os jornais noticiaram (nada de 'Reportam que', 'Descrevem', 'Analisa'). Quem discorda dentro do mesmo país são lados diferentes (ex.: o Congresso que aprovou e o presidente que critica).
+- Todas as matérias são sobre O DESTAQUE acima: ignore a que fala de outro acontecimento, mesmo com as mesmas pessoas.
 - No máximo 4 lados, os que têm interesse direto no fato. "Mercado financeiro" ou um país que só comenta de longe não é um lado.
 - Apresente cada lado com equilíbrio, sem dar razão a nenhum e sem adjetivos de julgamento.
 - Você leu só o título e um trecho de cada matéria. Nunca diga que um jornal escondeu, omitiu ou ignorou algo.
@@ -68,6 +70,8 @@ Regras:
         .filter((l) => l.lado && l.comoConta && l.fontes.length)
         // Um assunto não é um lado (23/12: "Cobertura factual judicial", "Consequências imediatas da sentença")
         .filter((l) => !NAO_E_LADO.test(l.lado))
+        // "China e UE – reação": o assunto depois do traço sai, fica quem vê
+        .map((l, i, todos) => { const nome = l.lado.replace(/\s+[–—-]\s+.*$/, '').trim(); return todos.some((x, j) => j !== i && x.lado.replace(/\s+[–—-]\s+.*$/, '').trim() === nome) ? l : { ...l, lado: nome }; })
         .slice(0, 6);
       if (r.lados.length < 2) r.lados = []; // um lado só não é comparação
     },
