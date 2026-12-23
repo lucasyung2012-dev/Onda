@@ -183,3 +183,20 @@ article.noticia-papel { cursor: default; }
 .da-geopolitica .capa-leitura .farol-sem-foto { position: absolute; }
 .da-geopolitica .capa-leitura:not(:has(.capa-leitura-foto)) .capa-leitura-texto { padding-top: 76px !important; }
 .pagina-destaque .numero-cartao strong { overflow-wrap: break-word; hyphens: auto; }
+
+/* v88: iPad. Os desenhos do topo não cobrem os dias nem os números, e a capa não toma a tela toda */
+@media (min-width: 768px) {
+  .topo-mar .semana-gotas, .tela-temas .topo-mar .conquistas { margin-right: 200px; }
+  .da-geopolitica .capa-leitura-foto { aspect-ratio: 16 / 9; }
+}
+@media (min-width: 1000px) {
+  .pagina-destaque:is(.da-geopolitica, .do-caderno) .capa-leitura { grid-template: minmax(420px, auto) / minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; }
+  .da-geopolitica .capa-leitura-foto { height: 100%; aspect-ratio: auto; }
+  .do-caderno .capa-leitura { padding-top: 0; }
+  .do-caderno .capa-leitura-foto { width: calc(100% - 72px); }
+  .pagina-destaque .capa-leitura-texto { align-self: center; padding: 28px 32px !important; }
+  .pagina-destaque .capa-leitura h1 { font-size: 42px; }
+  .pagina-destaque .capa-leitura:has(.capa-leitura-foto) .credito { top: auto; bottom: 14px; right: auto; left: 14px; }
+  .pagina-destaque .capa-leitura:not(:has(.capa-leitura-foto)) .capa-leitura-texto { grid-column: 1 / -1; padding-left: 76px !important; }
+}
+.semana-gotas i b { display: block; rotate: -45deg; font: 800 17px/1 var(--fonte, sans-serif); }

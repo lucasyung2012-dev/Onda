@@ -16,7 +16,7 @@ import * as dropbox from './dropbox.js';
 export const LIMITE_POR_DIA = 5;
 const CHAVE_LOCAL = 'onda-meus';
 
-const vazio = () => ({ versao: 1, itens: {}, fila: {}, avisos: {}, guardadas: {}, seguindo: {}, desafio: {}, apostas: {}, apagados: {} });
+const vazio = () => ({ versao: 1, itens: {}, fila: {}, avisos: {}, guardadas: {}, seguindo: {}, desafio: {}, apostas: {}, feitos: {}, apagados: {} });
 
 let dados = (() => { try { return JSON.parse(localStorage.getItem(CHAVE_LOCAL)) || vazio(); } catch { return vazio(); } })();
 let ultimaSincronizacao = null;
@@ -92,7 +92,7 @@ function juntar(a, b) {
   for (const [id, quando] of Object.entries(b.apagados || {})) {
     if (!resultado.apagados[id] || quando > resultado.apagados[id]) resultado.apagados[id] = quando;
   }
-  for (const campo of ['itens', 'fila', 'avisos', 'guardadas', 'seguindo', 'desafio', 'apostas']) {
+  for (const campo of ['itens', 'fila', 'avisos', 'guardadas', 'seguindo', 'desafio', 'apostas', 'feitos']) {
     resultado[campo] = {};
     for (const fonte of [a[campo] || {}, b[campo] || {}]) {
       for (const item of Object.values(fonte)) {
@@ -173,7 +173,7 @@ export function sugerirTema(texto) {
   const normal = (t) => t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
   if (fila().some((x) => normal(x.texto) === normal(limpo))) return false;
   const agora = new Date().toISOString();
-  const id = `fila-${Date.now().toString(36)}`;
+  const id = `fila-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const ultima = fila().at(-1);
   dados.fila ||= {};
   dados.fila[id] = { id, texto: limpo, criadoEm: agora, atualizadoEm: agora, ordem: (ultima?.ordem ?? 0) + 1 };
@@ -307,6 +307,23 @@ export function votar(aposta, voto) {
   dados.apostas[id] = { id, aposta, voto, atualizadoEm: new Date().toISOString() };
   delete dados.apagados[id];
   salvar();
+}
+
+// ---------- O que você já fez (23/12): aulas, figurinhas, leituras do dia e onde parou ----------
+// tipo: 'aula' (dia em que terminou uma aula), 'figurinha' (data do tema), 'leitura' (data + parte), 'parada' (cartão da aula)
+
+/** As datas marcadas de um tipo. */
+export const feitos = (tipo) => Object.values(dados.feitos || {}).filter((f) => f.tipo === tipo).map((f) => f.data);
+export const leiturasDe = (data) => Object.values(dados.feitos || {}).filter((f) => f.tipo === 'leitura' && f.data === data).map((f) => f.parte);
+export const paradaDe = (data) => dados.feitos?.[`feito-parada-${data}`] || null;
+
+export function marcarFeito(tipo, data, extra = {}) {
+  const id = `feito-${tipo}-${data}${extra.parte ? `-${extra.parte}` : ''}`;
+  const antes = dados.feitos?.[id];
+  if (antes && Object.entries(extra).every(([k, v]) => antes[k] === v)) return; // nada novo: não envia de novo
+  dados.feitos ||= {};
+  dados.feitos[id] = { id, tipo, data, ...extra, atualizadoEm: new Date().toISOString() };
+  salvar({ avisarTela: false });
 }
 
 /** Uma vez só: traz para cá o que estava guardado só no aparelho (versão anterior). */

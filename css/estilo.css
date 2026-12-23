@@ -912,11 +912,17 @@ img { max-width: 100%; display: block; }
 .entrar-lado { animation: entrar-lado 0.35s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 
 /* Troca de aba: transição suave da página (Safari 18+, Chrome) */
-::view-transition-old(conteudo) { animation: 0.18s ease-in both sair-transicao; }
+/* A tela velha some na hora: as duas nunca aparecem misturadas (iPad, 23/12) */
+::view-transition-old(conteudo) { display: none; }
+::view-transition-group(conteudo) { animation: none; }
 ::view-transition-new(conteudo) { animation: 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both entrar-transicao; }
-@keyframes sair-transicao { to { opacity: 0; transform: translateY(-6px); } }
 @keyframes entrar-transicao { from { opacity: 0; transform: translateY(10px); } }
 #conteudo { view-transition-name: conteudo; }
+/* O menu, a barra de cima e o tocador ficam por cima do conteúdo também durante a troca */
+.abas { view-transition-name: abas; }
+body > header { view-transition-name: topo; }
+.tocador { view-transition-name: tocador; }
+::view-transition-group(topo), ::view-transition-group(abas), ::view-transition-group(tocador) { z-index: 2; animation: none; }
 
 /* Quem prefere menos movimento (configuração do celular) não vê animações */
 @media (prefers-reduced-motion: reduce) {

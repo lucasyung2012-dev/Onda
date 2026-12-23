@@ -21,7 +21,7 @@ import { abrirPergunte, temChaveGroq, salvarChaveGroq, apagarChaveGroq } from '.
 import * as cofre from './cofre.js';
 import { dataCurta, semAcento } from './util.js';
 import { som, aquecer, contar, calarQuando } from './ondas.js';
-import { telaAula, telaAlbum, carimbar, coladas } from './aula.js';
+import { telaAula, telaAlbum, carimbar, coladas, coladasAqui } from './aula.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
 import { t, emIngles, REGIOES_EN, TEMAS_EN } from './textos.js';
 
@@ -268,8 +268,8 @@ function carregarDepois(pasta, data, montar) {
 }
 
 // ---------- A leitura de hoje: destaque, geopolítica, aula e desafio ----------
-const LIDO_HOJE = 'onda-lido-hoje'; // { data, ids }: só do dia, neste aparelho
-const lidoHoje = () => { const l = lerLocal(LIDO_HOJE, null); return l?.data === estado.dados?.dataReferencia ? l.ids : []; };
+const LIDO_HOJE = 'onda-lido-hoje'; // { data, ids }: só do dia (o do outro aparelho vem de meus.js)
+const lidoHoje = () => { const l = lerLocal(LIDO_HOJE, null); const data = estado.dados?.dataReferencia; return [...new Set([...(l?.data === data ? l.ids : []), ...meus.leiturasDe(data)])]; };
 
 function passosDoDia() {
   const en = emIngles();
@@ -318,6 +318,7 @@ function observarLeitura() {
     if (paginaAberta.vistas.size < conteudo.querySelectorAll('.pag').length) return; // ainda há folha fechada
     olho.disconnect();
     gravarLocal(LIDO_HOJE, { data: estado.dados.dataReferencia, ids: [...new Set([...lidoHoje(), fim.dataset.lido])] });
+    meus.marcarFeito('leitura', estado.dados.dataReferencia, { parte: fim.dataset.lido });
   };
   olheiro.observe(fim);
   reverFim = () => { olho.unobserve(fim); olho.observe(fim); };
@@ -911,6 +912,10 @@ meus.aoMudar(() => {
   const tela = rotaAtual().tela;
   if (tela === 'meu') conteudo.innerHTML = htmlMeu();
   if (tela === 'temas') conteudo.innerHTML = telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
+  if (tela === 'album') { const y = window.scrollY; const antes = conteudo.dataset.coladas; const agora = coladas().length; if (antes !== String(agora)) { conteudo.dataset.coladas = agora; conteudo.innerHTML = telaAlbum(estado.temas?.temas || []); window.scrollTo(0, y); } }
+  // No Início, só a faixa "Sua leitura de hoje" muda (o resto da tela fica parado)
+  const trilha = conteudo.querySelector('.trilha');
+  if (trilha && estado.dados) { const nova = telas.trilhaDoDia(passosDoDia()); if (nova) trilha.outerHTML = nova; }
 });
 
 /** Entra no Google Drive, ou renova o acesso. Chamado direto do toque. */
@@ -1148,12 +1153,26 @@ async function ouvirTipo(tipo) {
 
 // ---------- Aula em cartões ----------
 // Cada aula lembra o cartão em que você parou; ao chegar no último, a aula
-// conta como lida hoje (para a sequência de dias seguidos). Tudo fica só
-// neste aparelho.
+// conta como lida hoje (para a sequência de dias seguidos). Fica no aparelho
+// e vai junto na nuvem (meus.js), para celular e iPad ficarem iguais.
 const LIDAS = 'onda-aulas-lidas';
-function lerLidas() {
-  try { return JSON.parse(localStorage.getItem(LIDAS)) || []; } catch { return []; }
+const lerLidas = () => [...new Set([...lerLocal(LIDAS, []), ...meus.feitos('aula')])].sort();
+
+/** Onde parou numa aula: vale a posição mais recente, deste aparelho ou do outro. */
+function ondeParou(data) {
+  const p = meus.paradaDe(data);
+  if (p) return { n: p.n, total: p.total };
+  return { n: Number(lerLocal(`onda-aula-${data}`, 0)) || 0, total: Number(lerLocal(`onda-aula-total-${data}`, 0)) || 0 };
 }
+
+/** O que foi feito neste aparelho antes de 23/12 entra no arquivo sincronizado. */
+function levarFeitos() {
+  for (const d of lerLocal(LIDAS, [])) meus.marcarFeito('aula', d);
+  for (const d of coladasAqui()) meus.marcarFeito('figurinha', d);
+  const l = lerLocal(LIDO_HOJE, null);
+  for (const parte of l?.ids || []) meus.marcarFeito('leitura', l.data, { parte });
+}
+levarFeitos();
 
 function irParaCartao(n, { rolar = true } = {}) {
   const aula = document.querySelector('.aula-cartoes');
@@ -1168,6 +1187,7 @@ function irParaCartao(n, { rolar = true } = {}) {
   aula.classList.toggle('no-inicio', n === 0);
   aula.classList.toggle('no-fim', n === total - 1);
   try { localStorage.setItem(`onda-aula-${aula.dataset.aula}`, String(n)); } catch { /* sem memória: tudo bem */ }
+  if (antes >= 0 && antes !== n) meus.marcarFeito('parada', aula.dataset.aula, { n, total });
   if (antes >= 0 && antes !== n) {
     aula.dataset.rumo = n > antes ? 'frente' : 'tras';
     aquecer();
@@ -1185,6 +1205,7 @@ function marcarLida(aula) {
   if (!lidas.includes(hoje)) {
     lidas.push(hoje);
     try { localStorage.setItem(LIDAS, JSON.stringify(lidas.slice(-400))); } catch { /* sem memória */ }
+    meus.marcarFeito('aula', hoje);
   }
   const n = telas.diasSeguidos(lidas);
   const el = aula.querySelector('[data-seguidos]');
@@ -1195,8 +1216,7 @@ function marcarLida(aula) {
 function iniciarAula() {
   const aula = document.querySelector('.aula-cartoes');
   if (!aula) return;
-  let n = 0;
-  try { n = Number(localStorage.getItem(`onda-aula-${aula.dataset.aula}`)) || 0; } catch { /* sem memória */ }
+  let { n } = ondeParou(aula.dataset.aula);
   if (n >= Number(aula.dataset.total) - 1) n = 0;
   try { localStorage.setItem(`onda-aula-total-${aula.dataset.aula}`, aula.dataset.total); } catch { /* sem memória */ }
   irParaCartao(n, { rolar: false });
@@ -1206,12 +1226,7 @@ function iniciarAula() {
 function opcoesTemas() {
   const lidas = lerLidas();
   const data = estado.tema?.dataReferencia;
-  let progresso = 0;
-  let total = 0;
-  try {
-    progresso = Number(localStorage.getItem(`onda-aula-${data}`)) || 0;
-    total = Number(localStorage.getItem(`onda-aula-total-${data}`)) || 0;
-  } catch { /* sem memória */ }
+  let { n: progresso, total } = ondeParou(data);
   if (total && progresso >= total - 1) progresso = 0; // já terminou: começa de novo
   const tem = coladas().filter((d) => estado.temas?.temas?.some((x) => x.data === d)).length;
   const n = estado.temas?.temas?.length || 0;

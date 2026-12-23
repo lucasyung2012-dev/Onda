@@ -15,6 +15,7 @@ import { t, emIngles } from './textos.js';
 import { desenhosDe, recorte, rasgado } from './desenhos.js';
 import { som } from './ondas.js';
 import { menosMovimento } from './config.js';
+import * as meus from './meus.js';
 import {
   semMarcas, nomeDaFonte, gaveta, marcaFora, seloDaAula, blocoMidia, telaTemaV1, diasSeguidos, tamanhoDaAula,
   holograma, botaoOuvir, caixaDe, nomeCaixa, IMPACTO, primeiraFrase, caixinhas,
@@ -79,7 +80,9 @@ function desenhoDoNumero(item, todos, caderno) {
 
 const ALBUM = 'onda-album';
 /** As datas dos temas que você já colou (as aulas terminadas antes do álbum também contam). */
-export function coladas() {
+export const coladas = () => [...new Set([...coladasAqui(), ...meus.feitos('figurinha')])];
+/** As coladas neste aparelho (as do outro chegam pela nuvem, em meus.js). */
+export function coladasAqui() {
   try {
     const guardada = JSON.parse(localStorage.getItem(ALBUM));
     if (guardada) return guardada;
@@ -95,7 +98,8 @@ export function coladas() {
   } catch { return []; }
 }
 function colar(data) {
-  try { localStorage.setItem(ALBUM, JSON.stringify([...new Set([...coladas(), data])])); } catch { /* sem memória */ }
+  try { localStorage.setItem(ALBUM, JSON.stringify([...new Set([...coladasAqui(), data])])); } catch { /* sem memória */ }
+  meus.marcarFeito('figurinha', data);
 }
 /** Número da figurinha: a ordem em que o tema saiu. */
 const numeroDe = (data, temas) => { const datas = [...new Set([...temas.map((x) => x.data), data])].sort(); return datas.indexOf(data) + 1; };
