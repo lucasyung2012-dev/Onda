@@ -11,7 +11,7 @@
 //   2. outra pergunta à IA, que compara o sentido das duas.
 // Na dúvida, fica a original: melhor em inglês do que errada.
 //
-// Para caber no plano gratuito: modelo menor, 40 manchetes por pedido, no
+// Para caber no plano gratuito: modelo menor, 32 manchetes por pedido, no
 // máximo 2 lotes por rodada (cada um com a conferência), e cada manchete é traduzida uma vez só
 // (guardada em data/app/manchetes.json, no ramo "dados"). O que faltar
 // fica na língua original até a próxima rodada, 3 horas depois.
@@ -25,7 +25,7 @@ const RAIZ = new URL('../data/app/', import.meta.url);
 const ler = async (n, padrao = null) => { try { return JSON.parse(await readFile(new URL(n, RAIZ), 'utf8')); } catch { return padrao; } };
 const gravar = (n, d) => writeFile(new URL(n, RAIZ), JSON.stringify(d) + '\n', 'utf8');
 const AREAS = ['brasil', 'economia', 'esporte', 'ciencia', 'tecnologia', 'saude', 'educacao', 'musica', 'cultura', 'games', 'cinema'];
-const POR_PEDIDO = 40;
+const POR_PEDIDO = 32; // com 40, a resposta às vezes não coube (teste de 23/12)
 const PEDIDOS = Number(process.env.PEDIDOS_MANCHETES ?? 2);
 const PAUSA = Number(process.env.PAUSA_IA ?? 65000);
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -129,8 +129,8 @@ async function principal() {
   const deAreas = AREAS.map((a) => arquivos[`area-${a}.json`]?.fatos || []);
   const geo = arquivos['hoje.json']?.fatos || [];
   const fila = [...capas, ...deAreas.flatMap((l) => l.slice(0, 9)), ...geo.slice(0, 40), ...deAreas.flatMap((l) => l.slice(9)), ...geo.slice(40, 150)];
-  const faltam = [...new Set(fila.filter((f) => !emPortugues(f)).map((f) => f.titulo))].filter((x) => !guardadas[x]);
-  console.log(`Manchetes: ${faltam.length} para traduzir, ${Object.keys(guardadas).length} já guardadas.`);
+  const faltam = [...new Set(fila.filter((f) => !emPortugues(f)).map((f) => f.titulo))].filter((x) => !(x in guardadas)); // recusada fica guardada vazia: não gasta IA de novo
+  console.log(`Manchetes: ${faltam.length} para traduzir, ${Object.values(guardadas).filter(Boolean).length} já guardadas.`);
 
   if (temIA()) {
     for (let k = 0; k < PEDIDOS && k * POR_PEDIDO < faltam.length; k++) {
@@ -145,6 +145,7 @@ async function principal() {
         });
         const pares = lote.map((o, i) => [o, String(resposta.t[i] || '').trim()]).filter(([o, t]) => traducaoBoa(o, t));
         const certas = pares.length ? await mesmoSentido(pares) : [];
+        for (const o of lote) guardadas[o] = '';
         for (const [o, t] of certas) guardadas[o] = t;
         console.log(`  Lote ${k + 1}: ${lote.length} traduzidas, ${pares.length} passaram no código, ${certas.length} na segunda conferência.`);
       } catch (erro) { console.log(`  Pedido ${k + 1} falhou: ${erro.message}`); break; }
@@ -156,12 +157,13 @@ async function principal() {
   for (const [nome, d] of Object.entries(arquivos)) {
     for (const f of nome === 'capas.json' ? Object.values(d.cadernos || {}).flat() : d.fatos || []) {
       const pt = !emPortugues(f) && guardadas[f.titulo];
-      if (pt) { f.tituloPt = pt; usadas[f.titulo] = pt; }
+      if (pt) f.tituloPt = pt;
+      if (!emPortugues(f) && f.titulo in guardadas) usadas[f.titulo] = guardadas[f.titulo];
     }
     await gravar(nome, d);
   }
   await gravar('manchetes.json', usadas);
-  console.log(`Manchetes em português no app: ${Object.keys(usadas).length}.`);
+  console.log(`Manchetes em português no app: ${Object.values(usadas).filter(Boolean).length}.`);
 }
 
 if (process.argv[1]?.endsWith('manchetes.mjs')) principal().catch((e) => { console.error('Manchetes:', e.message); process.exit(1); });
