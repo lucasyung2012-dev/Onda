@@ -111,7 +111,7 @@ Aponte só problemas REAIS:
 - sem_fonte: afirmação que as fontes não sustentam;
 - numero_errado: número, data ou nome diferente do que está nas fontes;
 - exagero: diz que algo JÁ acontece, ou é certo, quando as fontes falam em possibilidade (ou nem falam);
-- contradicao: o texto se contradiz;
+- contradicao: o texto se contradiz (o mesmo dado com números diferentes em duas partes: aponte TODAS as partes erradas, uma por uma);
 - implausivel: algo pouco verossímil (data impossível, cargo trocado, número absurdo), mesmo que pareça estar nas fontes;
 - brasil_forcado: ligação com o Brasil que as fontes não sustentam. ATENÇÃO: dizer que NÃO há efeito no Brasil (ex.: "não altera a rotina no Brasil agora") NÃO é problema; não marque.
 Confira com atenção especial (erros reais de 29/11):
@@ -152,35 +152,24 @@ function filtrarCorrecoes(problemas, fontes) {
 }
 
 /**
- * Número corrigido num lugar tem de sumir dos outros (29/11: a aula trocou 37,4%
- * por 33,6% num mito e manteve 37,4% nos números e na linha do tempo). Item de
- * lista com o número antigo sai; em texto corrido, troca pelo novo.
- * Só para números inconfundíveis: com vírgula, % ou 5 algarismos ou mais.
+ * Número corrigido num lugar e que continua em outros (29/11: a aula trocou 37,4%
+ * por 33,6% num mito e manteve 37,4% nos números). O código NÃO troca sozinho:
+ * "10%" pode ser a inflação numa frase e a tarifa em outra. Fica anotado, e o
+ * boletim avisa o dono do app.
  */
-function espalharNumeros(alvo, feitos) {
-  const extras = [];
-  for (const f of feitos.filter((x) => x.tipo === 'numero_errado' && x.depois && !x.depois.startsWith('('))) {
-    const [antes, depois] = [f.antes, f.depois].map((t) => String(t).match(/\d+(?:[.,]\d+)*%?/g) || []);
-    const velhos = antes.filter((n) => !depois.includes(n) && (/[.,%]/.test(n) || n.length >= 5));
-    const novos = depois.filter((n) => !antes.includes(n));
-    if (velhos.length !== 1 || novos.length !== 1) continue;
-    const [velho, novo] = [velhos[0], novos[0]];
-    const regra = new RegExp(`(?<![\\d.,])${velho.replace(/[.]/g, '\\.')}(?![\\d]|[.,]\\d)`, 'g');
-    const tem = (v) => { regra.lastIndex = 0; return regra.test(JSON.stringify(v)); };
-    for (const [campo, valor] of Object.entries(alvo)) {
-      if (/^(fontes|fontesUsadas|revisao|midia|checagem|holograma|origem|notas)$/.test(campo) || !tem(valor)) continue;
-      if (Array.isArray(valor)) {
-        for (const item of valor.filter(tem)) extras.push({ onde: campo, tipo: 'numero_errado', explicacao: `trazia ${velho}, corrigido em outra parte`, antes: typeof item === 'string' ? item : Object.values(item).filter((x) => typeof x === 'string').join(': ').slice(0, 200), depois: '(removido)' });
-        alvo[campo] = valor.filter((x) => !tem(x));
-      } else if (typeof valor === 'string') {
-        extras.push({ onde: campo, tipo: 'numero_errado', explicacao: 'mesma correção de outra parte', antes: velho, depois: novo });
-        alvo[campo] = valor.replace(regra, novo);
-      } else if (valor && typeof valor === 'object') {
-        for (const k of Object.keys(valor)) if (typeof valor[k] === 'string') valor[k] = valor[k].replace(regra, novo);
-      }
+function numerosPendentes(alvo, feitos) {
+  const junta = (t) => String(t).replace(/(\d)[\s\u00a0\u202f]+%/g, '$1%'); // "37,4 %" = "37,4%"
+  const { revisao, fontes, fontesUsadas, midia, ...resto } = alvo;
+  const texto = junta(JSON.stringify(resto));
+  const sobras = [];
+  for (const f of feitos.filter((x) => x.tipo === 'numero_errado')) {
+    const [antes, depois] = [f.antes, f.depois].map((t) => junta(t).match(/\d+(?:[.,]\d+)*%?/g) || []);
+    for (const n of new Set(antes)) {
+      if (depois.includes(n) || !(/[.,%]/.test(n) || n.length >= 5)) continue;
+      if (new RegExp(`(?<![\\d.,])${n.replace(/[.]/g, '\\.')}(?!\\d|[.,]\\d)`).test(texto)) sobras.push(n);
     }
   }
-  return extras;
+  return [...new Set(sobras)];
 }
 
 /** "Como cada lado vê" também passa pelo revisor (até 23/12 era escrito depois dele). */
@@ -206,8 +195,8 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
   });
   const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes);
   const feitos = aplicar(alvo, problemas, listas);
-  feitos.push(...espalharNumeros(alvo, feitos));
-  return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), em: new Date().toISOString() };
+  const pendentes = numerosPendentes(alvo, feitos);
+  return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), ...(pendentes.length ? { pendentes } : {}), em: new Date().toISOString() };
 }
 
 // ---------- Destaque ----------

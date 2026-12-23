@@ -163,12 +163,12 @@ function abaDaTela(tela) {
 function htmlDaRota({ tela, partes }) {
   const { dados, analise } = estado;
   switch (tela) {
-    case 'analise': return telas.telaAnalise(analise, dados, { botao: analise?.destaque ? botaoPara(analise.destaque.fatoId) : '', historia: faixaDaHistoria(analise?.dataReferencia) });
+    case 'analise': return telas.telaAnalise(analise, dados, { ...(analise?.destaque ? botoesDoDestaque(analise.destaque.fatoId) : {}), historia: faixaDaHistoria(analise?.dataReferencia) });
     case 'area': return telaDaArea(partes[1]);
     case 'temas': return telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
     case 'edicoes': return telas.telaEdicoes(htmlHistorico());
     // Telas de dias antigos: baixam o arquivo do dia e depois se desenham.
-    case 'edicao': return carregarDepois('analises', partes[1], (ed) => { estado.edicaoAberta = ed; return telas.telaAnalise(ed, dados, { comOutros: true, botao: botaoPara(ed.destaque.fatoId), historia: faixaDaHistoria(ed.dataReferencia) }); });
+    case 'edicao': return carregarDepois('analises', partes[1], (ed) => { estado.edicaoAberta = ed; return telas.telaAnalise(ed, dados, { comOutros: true, ...botoesDoDestaque(ed.destaque.fatoId), historia: faixaDaHistoria(ed.dataReferencia) }); });
     case 'tema': {
       // #tema/DATA = aula em cartões; #tema/DATA/texto = tudo numa página só
       const anteriores = estado.temas?.temas || [];
@@ -518,9 +518,12 @@ function preencherTempo() {
 const hojeData = () => estado.dados.dataReferencia;
 
 /** Botão "Acompanhar" já com o estado certo (ativo? limite do dia?). */
-function botaoPara(id) {
+/** No destaque, o Guardar fica à vista e o Acompanhar vai no menu ••• */
+const botoesDoDestaque = (id) => ({ botao: botaoPara(id, false), guardar: telas.botaoGuardar(id, meus.guardada(id)) });
+
+function botaoPara(id, comGuardar = true) {
   const contagem = meus.doDia(hojeData()).length;
-  return telas.botaoAcompanhar(id, meus.acompanhando(id), contagem, meus.LIMITE_POR_DIA, contagem >= meus.LIMITE_POR_DIA, meus.guardada(id));
+  return telas.botaoAcompanhar(id, meus.acompanhando(id), contagem, meus.LIMITE_POR_DIA, contagem >= meus.LIMITE_POR_DIA, meus.guardada(id), comGuardar);
 }
 
 /** Redesenha os botões de uma notícia que estão na tela (depois de acompanhar ou guardar). */
@@ -528,10 +531,12 @@ function redesenharBotoes(id, qual) {
   document.querySelectorAll(`[data-acompanhar="${CSS.escape(id)}"]`).forEach((b) => {
     const linha = b.closest('.acompanhar-linha');
     if (linha) {
-      linha.outerHTML = botaoPara(id);
-      document.querySelector(`[data-${qual}="${CSS.escape(id)}"]`)?.classList.add('pulsar');
+      linha.outerHTML = botaoPara(id, !linha.closest('.menu-mais'));
     }
   });
+  // O Guardar que fica sozinho na linha de ações do destaque
+  document.querySelectorAll(`.acoes-linha > [data-guardar="${CSS.escape(id)}"]`).forEach((b) => { b.outerHTML = telas.botaoGuardar(id, meus.guardada(id)); });
+  document.querySelector(`[data-${qual}="${CSS.escape(id)}"]`)?.classList.add('pulsar');
 }
 
 /** Guardar (ou tirar dos guardados) uma notícia. Sem limite por dia. */
@@ -1390,6 +1395,11 @@ function aplicarIdiomaNosDados() {
 }
 
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharFolha(); });
+
+// O menu ••• fecha com Esc ou tocando fora
+const fecharMenuMais = (foco) => document.querySelectorAll('.menu-mais[open]').forEach((m) => { m.open = false; if (foco) m.querySelector('summary').focus(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') fecharMenuMais(true); });
+document.addEventListener('click', (e) => { if (!e.target.closest('.menu-mais')) fecharMenuMais(false); });
 
 // ---------- Cadeado (js/cofre.js) ----------
 function mostrarCadeado() {

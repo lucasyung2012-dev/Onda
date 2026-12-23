@@ -33,7 +33,7 @@ Matérias sobre ele, de vários países e linhas editoriais:
 ${texto}
 
 Mostre COMO CADA LADO VÊ este acontecimento. JSON:
-{"lados": [{"lado": "<quem é esse olhar, ex.: 'Governo e imprensa da Rússia', 'Polônia e aliados da OTAN', 'Imprensa da Ásia'>",
+{"lados": [{"lado": "<quem é esse olhar, em até 5 palavras, ex.: 'Rússia', 'EUA e aliados', 'Imprensa da Ásia'>",
    "comoConta": "<como esse lado conta o fato, em 1 ou 2 frases>",
    "destaca": "<o que esse lado enfatiza>",
    "deixaDeFora": "<algo importante que os outros contam e que não aparece nos TRECHOS deste lado; string vazia se os trechos forem curtos demais para saber>",

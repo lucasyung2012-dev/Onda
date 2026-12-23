@@ -84,6 +84,7 @@ async function principal() {
       continue;
     }
     const rev = corpo.revisao;
+    if (rev?.pendentes?.length) add('voce', `${nome}: número corrigido num lugar e não em outro`, `Ainda aparece: ${rev.pendentes.join(', ')}. Vale conferir.`, 'destaque', link);
     for (const c of correcoesArriscadas(rev)) {
       add('voce', `${nome}: o revisor mexeu num número`, `"${corta(c.antes, 80)}" virou "${corta(c.depois, 80)}". O revisor também erra: confira na fonte.`, nome.toLowerCase(), link);
     }

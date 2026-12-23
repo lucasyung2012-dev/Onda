@@ -212,24 +212,25 @@ export function textoDoSelo(c) {
   if (!c?.nivel) return null;
   const en = emIngles();
   const quem = c.quem || '';
-  const outros = Math.max(0, (c.veiculos || 0) - 1);
+  const outros = c.outros || 0;
   const checador = (c.checagens || []).find((x) => x.desmente)?.checador || '';
   const T = {
     contestado: ['perigo', 'Contestado', 'Disputed', `${checador || 'Uma agência de checagem'} contesta esta história.`, `${checador || 'A fact-checking agency'} disputes this story.`],
     relato: ['atencao', 'Relato de um veículo', 'Single-outlet report',
-      `${quem ? `Quem apurou foi: ${quem}.` : 'Um veículo só apurou.'}${outros > 1 ? ` Outros ${outros} repetem.` : ''}`,
-      `${quem ? `Reported by ${quem}.` : 'Only one outlet reported it first-hand.'}${outros > 1 ? ` ${outros} others repeat it.` : ''}`],
+      quem ? `Quem apurou foi: ${quem}.${outros > 1 ? ` Outros ${outros} repetem.` : ''}` : 'Os jornais citam uma reportagem ou fontes sem nome.',
+      quem ? `Reported by ${quem}.${outros > 1 ? ` ${outros} others repeat it.` : ''}` : 'Outlets cite one report or unnamed sources.'],
     lado: ['atencao', 'Versão de um lado', 'One side’s claim', `Quem diz é ${quem || 'um dos envolvidos'}. Não achamos confirmação de fora.`, `The claim comes from ${quem || 'one of the parties'}. We found no outside confirmation.`],
     opostas: ['atencao', 'Versões opostas', 'Conflicting accounts', 'Vários veículos contam, mas um envolvido nega.', 'Several outlets report it, but one party denies it.'],
     varios: ['bom', 'Vários veículos contam', 'Widely reported',
       `${c.veiculos} veículos${c.paises > 1 ? ` de ${c.paises} países` : ''} contam o fato, sem sinal de que copiem um só.`,
       `${c.veiculos} outlets${c.paises > 1 ? ` from ${c.paises} countries` : ''} report it, with no sign of copying a single source.`],
+    publicaram: ['neutro', 'Vários veículos publicaram', 'Published by several outlets', 'A origem da informação não foi conferida, ou não ficou clara.', 'Where the information came from was not checked, or is not clear.'],
     pouca: ['neutro', 'Pouca cobertura', 'Little coverage', `Só ${c.veiculos} veículos contaram até agora.`, `Only ${c.veiculos} outlets have reported it so far.`],
     sem: ['neutro', 'Checagem não feita', 'Not checked', 'A checagem falhou hoje. Leia com cuidado.', 'The check failed today. Read with care.'],
     antiga: ['neutro', 'Checagem antiga', 'Old check', 'Neste dia, o Onda só contava em quantos países a notícia saiu. Isso não prova que é verdade.', 'On this day Onda only counted how many countries carried the story. That does not prove it.'],
   };
   const [tom, pt, ing, detPt, detEn] = T[c.regra === 2 || c.nivel === 'contestado' ? c.nivel : 'antiga'] || T.sem;
-  const nega = c.nega ? (en ? ` ${c.nega} denies it.` : ` ${c.nega.charAt(0).toUpperCase()}${c.nega.slice(1)} nega.`) : '';
+  const nega = c.nega ? (en ? ` ${c.nega} denies it.` : ` ${c.nega.charAt(0).toUpperCase()}${c.nega.slice(1)} nega.`) : c.negado && c.nivel !== 'opostas' ? (en ? ' One party denies it.' : ' Um envolvido nega.') : '';
   return { tom, titulo: en ? ing : pt, detalhe: (en ? detEn : detPt) + nega, antiga: c.regra !== 2 };
 }
 
@@ -271,7 +272,8 @@ export function efeitoNoDia(nota, tipo = '') {
 }
 
 /** "8 matérias de 4 veículos": "Estadão · Esportes" e "Estadão" são um veículo só. */
-const veiculoDe = (nome) => String(nome || '').split(' · ')[0];
+const veiculoDe = (nome) => String(nome || '').split(' · ')[0] // igual a veiculoDe em coletor/checagem.mjs
+  .replace(/^(BBC|DW|RFI|g1|Folha|Estadão|Veja|CartaCapital|Gazeta do Povo) .*$/, '$1').replace(/ \((inglês|espanhol)\)$/, '');
 const contarVeiculos = (fontes) => new Set((fontes || []).filter((f) => !f.antes).map((f) => veiculoDe(f.fonte))).size;
 function contagemFontes(fontes) {
   const en = emIngles();
@@ -445,7 +447,7 @@ export function trocaCaderno(atual, cadernos = null) {
 // ---------- Páginas de leitura (destaque e destaque do caderno) ----------
 
 /** Capa de revista: a foto inteira com o título, a linha fina e os logos por cima. */
-function capaLeitura({ area = 'geopolitica', imagem: foto = '', credito = '', chapeu = '', titulo = '', frase = '', meta = '' }) {
+function capaLeitura({ area = 'geopolitica', imagem: foto = '', credito = '', chapeu = '', titulo = '', frase = '', meta = '', selo = '' }) {
   const en = emIngles();
   return `
     <header class="capa-leitura" style="--cor:${caixaDe(area)[3]}">
@@ -456,7 +458,7 @@ function capaLeitura({ area = 'geopolitica', imagem: foto = '', credito = '', ch
         <p class="heroi-chapeu">${rotuloCaderno(area)}<span>${chapeu}</span></p>
         <h1>${esc(titulo)}</h1>
         ${frase ? `<p class="heroi-linha-fina">${esc(frase)}</p>` : ''}
-        ${meta ? `<p class="capa-meta">${esc(meta)}</p>` : ''}
+        ${meta || selo ? `<p class="capa-meta">${selo}${meta ? `<span>${esc(meta)}</span>` : ''}</p>` : ''}
       </div>
     </header>`;
 }
@@ -914,20 +916,21 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const texto = (x) => String(x || '').split(/\n+/).filter(Boolean).map((p) => `<p>${esc(semMarcas(p))}</p>`).join('');
   const parte = (titulo, corpo, classe = '') => (corpo ? `<section class="parte ${classe}"><h2>${titulo}</h2>${corpo}</section>` : '');
 
+  const efeito = efeitoNoDia(d.notas?.voce, chega.tipo) || IMPACTO[chega.tipo] || '';
+
   // Em 30 segundos
   const linha30 = (rotulo, x) => (x ? `<div><dt>${rotulo}</dt><dd>${esc(x)}</dd></div>` : '');
   const resumo = `
     <section class="trinta"><h2>${en ? 'In 30 seconds' : 'Em 30 segundos'}</h2><dl>
       ${linha30(en ? 'What' : 'O quê', r30.oQue || primeiraFrase(d.oQueAconteceu))}
       ${linha30(en ? 'Why' : 'Por quê', r30.porQue || primeiraFrase(d.porQueImporta))}
-      ${linha30(en ? 'You' : 'Você', r30.voce || primeiraFrase(chega.texto))}
+      ${linha30(en ? 'You' : 'Você', efeito || r30.voce || primeiraFrase(chega.texto))}
     </dl></section>`;
 
   // Por que importa, com o que ainda não se sabe
   const porque = d.porQueImporta ? `${texto(d.porQueImporta)}${d.oQueNaoSabemos ? `<p class="nao-sabemos"><strong>${t('O que ainda não sabemos')}:</strong> ${esc(semMarcas(d.oQueNaoSabemos))}</p>` : ''}` : '';
 
   // Como chega em você: a frase de efeito, o texto e, com um toque, o caminho e as notas
-  const efeito = efeitoNoDia(d.notas?.voce, chega.tipo) || IMPACTO[chega.tipo] || '';
   const caminho = cadeia.length > 1 && chega.tipo !== 'nenhum' ? `
     <ol class="caminho">${cadeia.map((c) => `<li><small>${esc(CAMADAS[c.camada] || c.camada)}</small>${esc(c.passo)}</li>`).join('')}</ol>` : '';
   const notas = d.notas ? `
@@ -974,7 +977,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
     linhaAbre(en ? 'In numbers' : 'Em números', (d.numeros || []).map((x) => x.valor).join(' · '), d.numeros?.length ? `<div class="numeros-aula">${d.numeros.map((x) => `<div class="numero-aula"><strong>${esc(x.valor)}</strong><p>${esc(x.significado)}</p></div>`).join('')}</div>` : ''),
     linhaAbre(en ? 'Facts and claims' : 'Fatos e versões', previaFatos, afirmacoes.map((a) => `
       <div class="fato-versao ${a.tipo}"><small>${esc(AFIRMACAO[a.tipo] || '')}</small><p>${esc(a.texto)}</p>${a.fontes?.length ? `<small class="de-onde">${esc(nomesDas(a.fontes))}</small>` : ''}</div>`).join('')),
-    linhaAbre(en ? 'Photos and video' : 'Fotos e vídeo', [plural(fotosDaPagina, 'foto', 'fotos'), plural(videos, en ? 'video' : 'vídeo', en ? 'videos' : 'vídeos')].filter(Boolean).join(', '), blocoMidia(d.midia, dc?.fotos || [], { semTitulo: true })),
+    linhaAbre(en ? 'Photos and video' : 'Fotos e vídeo', [plural(fotosDaPagina, en ? 'photo' : 'foto', en ? 'photos' : 'fotos'), plural(videos, en ? 'video' : 'vídeo', en ? 'videos' : 'vídeos')].filter(Boolean).join(', '), blocoMidia(d.midia, dc?.fotos || [], { semTitulo: true })),
     linhaAbre(en ? 'Where, when and who' : 'Onde, quando e quem', [d.holograma?.lugar || fr.onde, quando].filter(Boolean).join(' · '), fr.onde || quando || fr.quem || d.holograma ? `
       ${fatosRapidos([{ rotulo: en ? 'Where' : 'Onde', valor: fr.onde }, { rotulo: en ? 'When' : 'Quando', valor: quando }, { rotulo: en ? 'Who' : 'Quem', valor: fr.quem }])}
       ${d.dataDoFatoObs ? `<p class="subtitulo">${esc(d.dataDoFatoObs)}</p>` : ''}${holograma(d.holograma)}` : ''),
@@ -994,9 +997,10 @@ export function telaAnalise(analise, dados, opcoes = {}) {
         area: dc ? dc.area : 'geopolitica',
         imagem: d.imagem || (dc && d.midia?.fotos?.[0]?.url) || '', credito: d.imagem || !dc ? d.credito : d.midia?.fotos?.[0]?.credito,
         chapeu: dc ? (en ? 'Story of the day' : 'Destaque do dia') : analise.dataReferencia === dados.dataReferencia ? (en ? 'Geopolitics of the day' : 'Geopolítica do dia') : `${t('Destaque de')} ${dataCurta(analise.dataReferencia)}`,
-        titulo: d.titulo, frase: d.emUmaFrase, meta: `${contagemFontes(fontes)} · ${dataCurta(analise.dataReferencia)}`,
+        titulo: d.titulo, frase: d.emUmaFrase, selo: seloMini(d.checagem),
+        meta: `${plural(fontes.filter((f) => !f.antes).length, en ? 'article' : 'matéria', en ? 'articles' : 'matérias')} · ${dataCurta(analise.dataReferencia)}`,
       })}
-      <div class="acoes-linha">${botaoOuvir(tipo)}${botaoCompartilhar(tipo)}<details class="acoes-mais"><summary aria-label="${en ? 'More options' : 'Mais opções'}">${en ? 'More' : 'Mais'}</summary><div>${mais}</div></details></div>
+      <div class="acoes-linha">${botaoOuvir(tipo)}${botaoCompartilhar(tipo)}${opcoes.guardar || ''}${mais ? `<details class="menu-mais"><summary aria-label="${en ? 'More options' : 'Mais opções'}"><span aria-hidden="true">•••</span></summary><div>${mais}</div></details>` : ''}</div>
       ${opcoes.historia || ''}
       ${resumo}
       <article class="corpo-destaque">
@@ -1771,22 +1775,22 @@ export function folhaArquivo(item, dados, botao = '') {
 const marcador = (cheio) => `<svg class="marcador" viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 3h12v18l-6-4.5L6 21z" fill="${cheio ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
 /** Botão "Guardar": sem limite, só para não perder a notícia. */
-function botaoGuardar(id, guardado) {
-  return `<button class="botao guardar ${guardado ? 'ativo' : ''}" type="button" data-guardar="${esc(id)}" aria-pressed="${guardado}">${marcador(guardado)}${guardado ? t('Guardada') : t('Guardar')}</button>`;
+export function botaoGuardar(id, guardado) {
+  return `<button class="botao guardar ${guardado ? 'ativo' : ''}" type="button" data-guardar="${esc(id)}" aria-pressed="${guardado}">${marcador(guardado)}<span>${guardado ? t('Guardada') : t('Guardar')}</span></button>`;
 }
 
 /** Botões de estrela "Acompanhar" e "Guardar". `cheio` = o Acompanhar já chegou ao limite de hoje. */
-export function botaoAcompanhar(id, ativo, contagem, limite, cheio, guardado = false) {
+export function botaoAcompanhar(id, ativo, contagem, limite, cheio, guardado = false, comGuardar = true) {
   if (ativo) {
     return `<div class="acompanhar-linha">
       <button class="botao acompanhar ativo" type="button" data-acompanhar="${esc(id)}"><span class="estrela" aria-hidden="true">★</span>${t('Acompanhando')}</button>
-      ${botaoGuardar(id, guardado)}
+      ${comGuardar ? botaoGuardar(id, guardado) : ''}
       <a class="botao principal" href="#analise-minha/${esc(id)}">${t('Minha análise')} <span class="icone i-seta" aria-hidden="true"></span></a>
     </div>`;
   }
   return `<div class="acompanhar-linha">
     <button class="botao acompanhar" type="button" data-acompanhar="${esc(id)}" ${cheio ? 'data-cheio' : ''}><span class="estrela" aria-hidden="true">☆</span>${t('Acompanhar')}</button>
-    ${botaoGuardar(id, guardado)}
+    ${comGuardar ? botaoGuardar(id, guardado) : ''}
     <span class="subtitulo">${contagem}/${limite} ${emIngles() ? 'today' : 'hoje'}</span>
   </div>`;
 }
@@ -2787,7 +2791,7 @@ export function botaoPerguntar(tipo) {
 
 export function botaoCompartilhar(tipo) {
   const en = emIngles();
-  return `<button class="botao" type="button" data-compartilhar="${tipo}"><svg class="icone-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>${en ? 'Share' : 'Compartilhar'}</button>`;
+  return `<button class="botao" type="button" data-compartilhar="${tipo}"><svg class="icone-svg" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg><span>${en ? 'Share' : 'Compartilhar'}</span></button>`;
 }
 
 const dataBR = (iso) => iso.split('-').reverse().join('/');

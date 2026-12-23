@@ -20,7 +20,10 @@
 //   relato      um veículo apurou e os outros repetem (ou só um conta)
 //   lado        quem diz é um envolvido (governo, exército, empresa)
 //   opostas     um envolvido nega
-//   varios      vários veículos contam, sem origem única (o único verde)
+//   varios      vários veículos contam, sem origem única (o único verde).
+//               O verde é CONQUISTADO: a IA leu as matérias e disse "vários",
+//               e nada nos textos (report, sources, X says, denies) desmente
+//   publicaram  vários publicaram, mas a origem não foi conferida ou não está clara
 //   pouca       poucos veículos contaram até agora
 //   sem         a checagem falhou
 // O GDELT só informa: não sobe o nível.
@@ -97,26 +100,29 @@ async function noGdelt(busca, tentativa = 1) {
 // ---------- De onde vem a notícia? ----------
 
 /** "Estadão · Esportes" e "Estadão" são o mesmo jornal. */
-export const veiculoDe = (m) => String(m?.fonteNome || m?.fonte || '').split(' · ')[0].trim();
+export const veiculoDe = (m) => String(m?.fonteNome || m?.fonte || '').split(' · ')[0]
+  .replace(/^(BBC|DW|RFI|g1|Folha|Estadão|Veja|CartaCapital|Gazeta do Povo) .*$/, '$1').replace(/ \((inglês|espanhol)\)$/, '').trim();
+/** Do mesmo dono não é confirmação independente. */
+const grupoDe = (m) => { const v = veiculoDe(m); return /^(g1|ge|o globo|globonews|valor)$/i.test(v) ? 'Globo' : v; };
 const NAO_E_PAIS = /^(uni[ãa]o europeia|onu|na[çc][õo]es unidas|internacional|mundo|global)$/i;
 
 // Veículos que costumam ser a origem de furos, com os jeitos de escrever
 const ORIGENS = [
   ['Washington Post', 'washington post|wapo'], ['New York Times', 'new york times|nyt'], ['Wall Street Journal', 'wall street journal|wsj'],
-  ['Financial Times', 'financial times'], ['Reuters', 'reuters'], ['Associated Press', 'associated press'], ['Bloomberg', 'bloomberg'],
+  ['Financial Times', 'financial times'], ['Reuters', 'reuters'], ['AFP', 'afp|france presse'], ['Interfax', 'interfax'], ['TASS', 'tass'], ['Xinhua', 'xinhua'], ['EFE', 'efe'], ['Kyodo', 'kyodo'], ['Yonhap', 'yonhap'], ['Associated Press', 'associated press|ap news'], ['Bloomberg', 'bloomberg'],
   ['Axios', 'axios'], ['Politico', 'politico'], ['CNN', 'cnn'], ['BBC', 'bbc'], ['The Guardian', 'the guardian'], ['Haaretz', 'haaretz'],
   ['Der Spiegel', 'spiegel'], ['Le Monde', 'le monde'], ['El País', 'el pais'], ['Al Jazeera', 'al jazeera'], ['Folha', 'folha'],
   ['Estadão', 'estadao'], ['O Globo', 'o globo'], ['g1', 'g1'], ['UOL', 'uol'], ['Metrópoles', 'metropoles'], ['CNN Brasil', 'cnn brasil'],
 ];
-const ATRIBUI = '(?:according to|report by|reported by|cited by|citing|segundo|de acordo com|conforme|citando|diz|revela|segun)';
+const ATRIBUI = '(?:according to|report by|reported by|cited by|citing|segundo|de acordo com|conforme|citando|diz|revela|segun|selon|told|disse(?:ram)? (?:a|ao)|contou (?:a|ao)|interview with|entrevista (?:a|ao))';
 const RELATA = '(?:reports?|reported|says|said|reveals?|diz|revela|relata|noticia|informa|report)';
-const VAGO = /\b(report says|reports say|reportedly|report claims|report reveals|new report|diz jornal|segundo jornal|segundo reportagem|segundo o jornal|diz reportagem)\b/;
+const VAGO = /\b(report says|reports say|reportedly|report claims|report reveals|new report|sources? (?:say|said|tell|told|familiar|close)|officials? say|exclusive|fontes (?:dizem|disseram|afirmam|ouvidas)|dizem fontes|segundo fontes|diz fonte|diz jornal|segundo jornal|segundo reportagem|segundo o jornal|diz reportagem)\b|[:,] (?:report|reports|sources|fontes|exclusivo)\s*$/m;
 
 /** Que veículo a maioria das matérias aponta como origem? (sem IA) */
 export function origemUnica(materias) {
-  const textos = materias.map((m) => semAcento(`${m.titulo} ${m.resumo || ''}`));
+  const textos = materias.map((m) => semAcento(`${m.titulo}\n${m.resumo || ''}`));
   const conta = ORIGENS.map(([nome, formas]) => {
-    const r = new RegExp(`${ATRIBUI}\\s+(?:o |a |the |ao |jornal |american |americano )*(?:${formas})\\b|\\b(?:${formas})\\b\\s+${RELATA}\\b`);
+    const r = new RegExp(`${ATRIBUI}\\s+(?:o |a |the |ao |la |le |el |l.|jornal |agencia |american |americano )*(?:${formas})\\b|\\b(?:${formas})\\b\\s+${RELATA}\\b|\\((?:${formas})\\)`);
     return { nome, n: textos.filter((t) => r.test(t)).length };
   }).sort((a, b) => b.n - a.n)[0];
   const vagos = textos.filter((t) => VAGO.test(t)).length;
@@ -131,6 +137,23 @@ const OUTRO_NOME = {
   alemanha: 'german|berlin', espanha: 'spain|spanish|madrid', reino: 'uk|british|britain|london', coreia: 'korea|seoul|pyongyang', japao: 'japan|tokyo',
   turquia: 'turk|ankara', holanda: 'dutch|netherlands', suica: 'swiss|switzerland', otan: 'nato', onu: 'un|united nations', casa: 'white house|casa branca', libano: 'leban|beirut',
 };
+
+// "Bahrain says Iran struck...": quem conta é um envolvido
+const FALA = /^(.{2,60}?)\b(?:says|said|claims?|claimed|accuses|accused|alleges|warns|diz|dizem|afirma|afirmam|acusa|alega|alerta)\b/;
+const FALA_INV = /[,:] (?:says|said|diz|dizem|afirma|alega|according to|segundo) ([^,:]{3,50})$/;
+const FALA_FIM = /[,:] ([^,:]{2,50}?) (?:says|say|said|claims|diz|dizem|afirma|alega)\s*$/;
+const NEGACAO = /\b(den(?:y|ies|ied|ying)|denial|nega|negam|negou|negaram|negando|desment\w+|dementi\w*|niega|niegan|refut\w+)\b/;
+
+/** Metade dos títulos traz a mesma pessoa ou governo como quem conta? */
+export function umLadoFala(materias) {
+  const conta = new Map();
+  for (const m of materias) {
+    const t = semAcento(m.titulo);
+    const antes = `${(t.match(FALA) || [])[1] || ''} ${(t.match(FALA_FIM) || [])[1] || ''} ${(t.match(FALA_INV) || [])[1] || ''}`;
+    for (const p of new Set((antes.match(/[a-z]{4,}/g) || []).map((x) => x.slice(0, 5)))) conta.set(p, (conta.get(p) || 0) + 1);
+  }
+  return Math.max(0, ...conta.values()) >= Math.max(2, materias.length / 2);
+}
 
 /**
  * O que a IA disse sobre a origem só vale se o nome estiver nas matérias.
@@ -148,24 +171,32 @@ export function conferirOrigem(origem, materias) {
     // Nome que não está nas matérias não aparece na tela, mas o aviso fica (mais cauteloso)
     tipo: ['um_veiculo', 'um_lado'].includes(origem?.tipo) ? origem.tipo : 'varios',
     quem: quem && consta(quem) ? quem : '',
+    // Negação com nome que não achamos nunca some: vira "um envolvido nega"
     nega: nega && consta(nega) ? nega : '',
+    negado: !!nega,
+    respondeu: origem?.tipo === 'varios',
   };
 }
 
 /** O nível do selo: entre o código e a IA, vale o mais cauteloso. */
 export function definirNivel({ materias, contestado = false, origem = null, soBrasil = false }) {
-  const veiculos = new Set(materias.map(veiculoDe).filter(Boolean)).size;
+  const nomes = new Set(materias.map(veiculoDe).filter(Boolean));
+  const veiculos = nomes.size;
+  const donos = new Set(materias.map(grupoDe).filter(Boolean)).size;
   const paises = new Set(materias.map((m) => m.pais).filter((p) => p && !NAO_E_PAIS.test(p))).size;
   const unica = origemUnica(materias);
   const o = conferirOrigem(origem, materias);
-  const base = { veiculos, paises, quem: '', nega: o.nega };
+  const base = { veiculos, paises, quem: '', nega: o.nega, negado: o.negado };
+  // Quantos repetem: quem apurou só sai da conta se estiver entre os que lemos
+  const relato = (quem) => ({ ...base, nivel: 'relato', quem, outros: veiculos - (quem && [...nomes].some((n) => semAcento(n).includes(semAcento(quem).replace(/^(o|a|the) /, ''))) ? 1 : 0) });
   if (contestado) return { ...base, nivel: 'contestado' };
-  if (veiculos <= 1) return { ...base, nivel: 'relato', quem: veiculoDe(materias[0]) };
-  if (unica || o.tipo === 'um_veiculo') return { ...base, nivel: 'relato', quem: (o.tipo === 'um_veiculo' && o.quem) || unica.replace('?', '') };
-  if (o.tipo === 'um_lado') return { ...base, nivel: 'lado', quem: o.quem };
-  if (o.nega) return { ...base, nivel: 'opostas' };
-  if (veiculos >= 3 && (paises >= 2 || soBrasil)) return { ...base, nivel: 'varios' };
-  return { ...base, nivel: 'pouca' };
+  if (veiculos <= 1) return { ...relato(veiculoDe(materias[0])), outros: 0 };
+  if (unica || o.tipo === 'um_veiculo') return relato((o.tipo === 'um_veiculo' && o.quem) || unica.replace('?', ''));
+  if (o.tipo === 'um_lado' || umLadoFala(materias)) return { ...base, nivel: 'lado', quem: o.tipo === 'um_lado' ? o.quem : '' };
+  if (o.negado) return { ...base, nivel: 'opostas' };
+  if (donos < 3 || (paises < 2 && !soBrasil)) return { ...base, nivel: 'pouca' };
+  const alguemNega = materias.some((m) => NEGACAO.test(semAcento(`${m.titulo} ${m.resumo || ''}`)));
+  return { ...base, nivel: o.respondeu && !alguemNega ? 'varios' : 'publicaram' };
 }
 
 /** Depois da análise, a origem que a IA achou entra na conta. */
@@ -179,11 +210,14 @@ export const CHECAGEM_FALHOU = (erro) => ({ regra: 2, nivel: 'sem', veiculos: 0,
 // O que pedir à IA (vai dentro do JSON da análise)
 export const PEDIDO_ORIGEM = `"origem": {"tipo": "<um_veiculo: um jornal apurou e os outros repetem ('segundo o Washington Post'); um_lado: só um envolvido diz (governo, exército, empresa); varios: jornais diferentes viram ou apuraram, ou o fato é público>", "quem": "<nome do veículo ou do envolvido, como nas matérias; vazio se varios>", "nega": "<nome do envolvido que NEGA o fato nas matérias; vazio se ninguém nega>"}`;
 
-/** Título de relato sem "diz" nem "segundo" ganha a atribuição (vale para todas as telas). */
+/** O título diz de quem é a informação quando ela tem um dono só (vale para todas as telas). */
 export function atribuirTitulo(titulo, checagem) {
-  if (checagem?.nivel !== 'relato' || /\b(segundo|diz|dizem|afirma|aponta|relata|informa|revela)\b/i.test(titulo)) return titulo;
-  const quem = checagem.quem || 'jornal';
-  return `${titulo.replace(/[.\s]+$/, '')}, diz ${quem}`;
+  const limpo = titulo.replace(/[.\s]+$/, '');
+  const { nivel, quem, nega } = checagem || {};
+  if (nivel === 'opostas') return nega && !/\bneg(a|am|ou)\b/i.test(limpo) ? `${limpo}; ${nega} nega` : titulo;
+  const temDono = /\b(segundo|diz(?! respeito)|dizem|afirma|aponta|relata|informa|revela|acusa|alega)\b/i.test(limpo);
+  if (temDono || (nivel === 'lado' && !quem) || !['relato', 'lado'].includes(nivel)) return titulo;
+  return `${limpo}, ${quem ? `diz ${quem}` : 'segundo a imprensa'}`;
 }
 
 /** Os checadores falam mesmo DESTE fato? Duas palavras em comum não bastam. */
@@ -235,5 +269,5 @@ export async function checarFato({ materias = [], palavras = [], buscaEn = '', s
   };
 }
 
-/** O fato pode ser o destaque? Relato de um veículo pode, com a atribuição no título. */
-export const passa = (c) => c?.nivel === 'varios' || (['relato', 'opostas'].includes(c?.nivel) && c.paises >= 2);
+/** O fato pode ser o destaque? (aqui a IA ainda não leu a origem.) Relato de um veículo pode, com a atribuição no título. */
+export const passa = (c) => ['varios', 'publicaram'].includes(c?.nivel) || (['relato', 'opostas'].includes(c?.nivel) && c.paises >= 2);
