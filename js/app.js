@@ -286,11 +286,18 @@ function observarLeitura() {
   olheiro?.disconnect();
   const fim = conteudo.querySelector('[data-lido]');
   if (!fim || !('IntersectionObserver' in window)) return;
-  olheiro = new IntersectionObserver((vistos) => {
-    if (!vistos.some((v) => v.isIntersecting)) return;
-    olheiro.disconnect();
-    gravarLocal(LIDO_HOJE, { data: estado.dados.dataReferencia, ids: [...new Set([...lidoHoje(), fim.dataset.lido])] });
+  // Pular direto para o fim não é ler: precisa ter ficado pelo menos 20 segundos na página
+  const aberta = Date.now();
+  let espera = 0;
+  const olho = olheiro = new IntersectionObserver((vistos) => {
+    clearTimeout(espera);
+    if (vistos.at(-1).isIntersecting) espera = setTimeout(marcar, Math.max(0, 20000 - (Date.now() - aberta)));
   });
+  const marcar = () => {
+    if (!fim.isConnected) return; // já saiu da página
+    olho.disconnect();
+    gravarLocal(LIDO_HOJE, { data: estado.dados.dataReferencia, ids: [...new Set([...lidoHoje(), fim.dataset.lido])] });
+  };
   olheiro.observe(fim);
 }
 

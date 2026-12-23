@@ -900,14 +900,17 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const dataFato = d.dataDoFato ? dataCurta(d.dataDoFato) : '';
   const quando = fr.quando || dataFato;
   // O que antes ficava em gavetas e agora aparece ao longo da leitura
-  const rapidos = [['mapa', en ? 'Where' : 'Onde', fr.onde], ['calendario', en ? 'When' : 'Quando', quando], ['grupo', en ? 'Who' : 'Quem', fr.quem]].filter((x) => x[2]);
+  const jaDito = [d.titulo, d.emUmaFrase, r30.oQue].join(' ').toLowerCase();
+  const rapidos = [['mapa', en ? 'Where' : 'Onde', fr.onde], ['calendario', en ? 'When' : 'Quando', quando], ['grupo', en ? 'Who' : 'Quem', fr.quem]]
+    // Só o que o título e o resumo ainda não disseram ("sem data clara" não informa nada)
+    .filter(([, , v]) => v && !/^(?:sem data|no clear date|unclear)/i.test(v) && !String(v).split(/\s*,\s*/).every((x) => jaDito.includes(x.toLowerCase())));
   const fichas = rapidos.length ? `<dl class="fichas">${rapidos.map(([icone, rotulo, valor]) => `<div>${iconeParte(icone, COR_PARTE.fato)}<dt>${rotulo}</dt><dd>${esc(valor)}</dd></div>`).join('')}</dl>` : '';
   const numerosHtml = fileira((d.numeros || []).map((x) => `<div class="numero-cartao"><strong>${esc(x.valor)}</strong><p>${esc(x.significado)}</p></div>`), en ? 'In numbers' : 'Em números', 'numeros');
   const iniciais = (nome) => String(nome).split(/\s+/).filter((x) => /^[A-ZÀ-Ú]/.test(x)).slice(0, 2).map((x) => x[0]).join('') || String(nome).slice(0, 1).toUpperCase();
   const falasHtml = fileira(falas.map((q) => `
       <figure class="balao"><blockquote>${q.literal ? `“${esc(q.disse)}”` : esc(q.disse)}</blockquote>
         <figcaption><span class="balao-rosto" aria-hidden="true">${esc(iniciais(q.quem))}</span><span><strong>${esc(q.quem)}</strong>${q.cargo ? `<small>${esc(q.cargo)}</small>` : ''}<small>${q.literal ? '' : `${en ? 'Summary' : 'Resumo'} · `}${esc(nomesDas(q.fontes))}</small></span></figcaption></figure>`), en ? 'Who said what' : 'Quem disse o quê', 'falas');
-  const acompanharHtml = d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${iconeParte('olho', COR_PARTE.olho)}<span>${esc(x)}</span></li>`).join('')}</ul>` : '';
+  const acompanharHtml = d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const grupos = [['fato', conta(['fato']), en ? 'Facts' : 'Fatos'], ['versao', conta(['alegacao', 'declaracao']), en ? 'Claims' : 'Versões'], ['falta', conta(['nao_confirmado']), en ? 'Unconfirmed' : 'Não confirmado'], ['analise', conta(['analise']), en ? 'Analysis' : 'Análise']].filter((g) => g[1]);
   const barraFatos = grupos.length ? `<div class="barra-fatos" aria-hidden="true">${grupos.map(([c, n]) => `<i class="${c}" style="flex:${n}"></i>`).join('')}</div><p class="barra-legenda">${grupos.map(([c, n, nome]) => `<span class="${c}">${nome} <b>${n}</b></span>`).join('')}</p>` : '';
   const aprofundar = [
