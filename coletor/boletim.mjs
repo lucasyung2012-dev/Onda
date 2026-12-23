@@ -87,17 +87,18 @@ async function principal() {
     for (const c of correcoesArriscadas(rev)) {
       add('voce', `${nome}: o revisor mexeu num número`, `"${corta(c.antes, 80)}" virou "${corta(c.depois, 80)}". O revisor também erra: confira na fonte.`, nome.toLowerCase(), link);
     }
-    if (nome === 'Destaque') {
+    if (nome !== 'Tema') {
       const nivel = corpo.checagem?.nivel;
-      if (nivel === 'contestado') add('voce', 'Destaque: uma agência de checagem contesta o assunto', corpo.titulo, 'destaque', link);
-      else if (nivel === 'nao_confirmado') add('atencao', 'Destaque: selo "não confirmado"', 'Poucas fontes independentes contaram o fato.', 'destaque', link);
+      if (nivel === 'contestado') add('voce', `${nome}: uma agência de checagem contesta o assunto`, corpo.titulo, 'destaque', link);
+      else if (nivel === 'pouca') add('atencao', `${nome}: pouca cobertura`, 'Poucos veículos contaram o fato.', 'destaque', link);
+      else if (nivel === 'sem') add('atencao', `${nome}: a checagem falhou`, corpo.checagem.erro || '', 'destaque', link);
     }
     if (nome === 'Tema') {
       const div = divergentes(corpo);
       if (div.length) add('voce', `Tema: ${div.length} dado(s) divergente(s) em outras fontes`, div.slice(0, 2).join(' · '), 'tema', link);
     }
     const revTxt = rev ? `${rev.conferidas} frases conferidas, ${rev.corrigidas} corrigidas` : 'sem revisão';
-    const selo = nome === 'Destaque' && corpo.checagem?.nivel ? ` · selo: ${String(corpo.checagem.nivel).replace('_', ' ')}` : '';
+    const selo = corpo.checagem?.nivel ? ` · selo: ${String(corpo.checagem.nivel).replace('_', ' ')}` : '';
     add(rev ? 'ok' : 'atencao', rev ? `${nome} revisado` : `${nome} saiu sem revisão`,`${corta(corpo.titulo, 70)} · ${revTxt}${selo}.`, nome.toLowerCase(), link);
 
     // Fotos e vídeos

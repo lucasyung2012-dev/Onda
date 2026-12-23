@@ -14,15 +14,21 @@
 //      Maldita, Full Fact, Snopes, FactCheck.org, Lead Stories): se
 //      alguma desmentiu o assunto.
 //
-// O resultado é um selo:
-//   confirmado     vários países e fontes independentes
-//   provavel       confirmado, mas com pouca cobertura independente
-//   nao_confirmado só um lado ou poucas fontes
-//   contestado     uma agência de checagem desmentiu ou contesta
+// O selo diz O QUE SABEMOS, nunca "é verdade" (23/12: 17 jornais repetiam uma
+// reportagem do Washington Post e saiu "Fato confirmado"). Do mais cauteloso:
+//   contestado  uma agência de checagem desmente ESTE fato
+//   relato      um veículo apurou e os outros repetem (ou só um conta)
+//   lado        quem diz é um envolvido (governo, exército, empresa)
+//   opostas     um envolvido nega
+//   varios      vários veículos contam, sem origem única (o único verde)
+//   pouca       poucos veículos contaram até agora
+//   sem         a checagem falhou
+// O GDELT só informa: não sobe o nível.
 // =============================================================
 
 import { lerFeed } from './rss.mjs';
 import { buscarOutrasLinhas, semAcento } from './linhas.mjs';
+import { perguntarIA } from './ia.mjs';
 
 const NAVEGADOR = 'OndaRadar/1.0 (https://github.com/lucasyung2012-dev/Onda)';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -88,43 +94,140 @@ async function noGdelt(busca, tentativa = 1) {
   return esperarMais ? noGdelt(busca, 2) : { erro: 'sem resposta' };
 }
 
+// ---------- De onde vem a notícia? ----------
+
+/** "Estadão · Esportes" e "Estadão" são o mesmo jornal. */
+export const veiculoDe = (m) => String(m?.fonteNome || m?.fonte || '').split(' · ')[0].trim();
+const NAO_E_PAIS = /^(uni[ãa]o europeia|onu|na[çc][õo]es unidas|internacional|mundo|global)$/i;
+
+// Veículos que costumam ser a origem de furos, com os jeitos de escrever
+const ORIGENS = [
+  ['Washington Post', 'washington post|wapo'], ['New York Times', 'new york times|nyt'], ['Wall Street Journal', 'wall street journal|wsj'],
+  ['Financial Times', 'financial times'], ['Reuters', 'reuters'], ['Associated Press', 'associated press'], ['Bloomberg', 'bloomberg'],
+  ['Axios', 'axios'], ['Politico', 'politico'], ['CNN', 'cnn'], ['BBC', 'bbc'], ['The Guardian', 'the guardian'], ['Haaretz', 'haaretz'],
+  ['Der Spiegel', 'spiegel'], ['Le Monde', 'le monde'], ['El País', 'el pais'], ['Al Jazeera', 'al jazeera'], ['Folha', 'folha'],
+  ['Estadão', 'estadao'], ['O Globo', 'o globo'], ['g1', 'g1'], ['UOL', 'uol'], ['Metrópoles', 'metropoles'], ['CNN Brasil', 'cnn brasil'],
+];
+const ATRIBUI = '(?:according to|report by|reported by|cited by|citing|segundo|de acordo com|conforme|citando|diz|revela|segun)';
+const RELATA = '(?:reports?|reported|says|said|reveals?|diz|revela|relata|noticia|informa|report)';
+const VAGO = /\b(report says|reports say|reportedly|report claims|report reveals|new report|diz jornal|segundo jornal|segundo reportagem|segundo o jornal|diz reportagem)\b/;
+
+/** Que veículo a maioria das matérias aponta como origem? (sem IA) */
+export function origemUnica(materias) {
+  const textos = materias.map((m) => semAcento(`${m.titulo} ${m.resumo || ''}`));
+  const conta = ORIGENS.map(([nome, formas]) => {
+    const r = new RegExp(`${ATRIBUI}\\s+(?:o |a |the |ao |jornal |american |americano )*(?:${formas})\\b|\\b(?:${formas})\\b\\s+${RELATA}\\b`);
+    return { nome, n: textos.filter((t) => r.test(t)).length };
+  }).sort((a, b) => b.n - a.n)[0];
+  const vagos = textos.filter((t) => VAGO.test(t)).length;
+  const metade = Math.max(2, materias.length / 2);
+  if (conta.n >= metade || (conta.n >= 1 && Math.max(vagos, conta.n) >= metade)) return conta.nome;
+  return vagos >= metade ? '?' : ''; // "diz jornal", sem o nome
+}
+
+// Nomes que mudam muito de uma língua para outra
+const OUTRO_NOME = {
+  ucrania: 'ukrain|kyiv|kiev', eua: 'us|u s|usa|united states|american|pentagon|washington|estados unidos', estados: 'us|usa|united states|american',
+  alemanha: 'german|berlin', espanha: 'spain|spanish|madrid', reino: 'uk|british|britain|london', coreia: 'korea|seoul|pyongyang', japao: 'japan|tokyo',
+  turquia: 'turk|ankara', holanda: 'dutch|netherlands', suica: 'swiss|switzerland', otan: 'nato', onu: 'un|united nations', casa: 'white house|casa branca', libano: 'leban|beirut',
+};
+
+/**
+ * O que a IA disse sobre a origem só vale se o nome estiver nas matérias.
+ *   origem = { tipo: 'um_veiculo' | 'um_lado' | 'varios', quem, nega }
+ */
+export function conferirOrigem(origem, materias) {
+  const tudo = semAcento(materias.map((m) => `${m.fonteNome || ''} ${m.titulo} ${m.resumo || ''}`).join(' '));
+  // A IA escreve em português e a matéria pode estar em outra língua: basta uma palavra própria do nome
+  const consta = (nome) => (semAcento(nome).match(/[a-z0-9]{3,}/g) || [])
+    .filter((p) => !/^(governo|exercito|jornal|the|dos|das|ministerio|imprensa|empresa|autoridades)$/.test(p))
+    .some((p) => tudo.includes(p.length > 5 ? p.slice(0, 4) : p.slice(0, 3)) || (OUTRO_NOME[p] && new RegExp(`\\b(${OUTRO_NOME[p]})`).test(tudo)));
+  const limpo = (t) => (typeof t === 'string' ? t.trim().replace(/[.]+$/, '').slice(0, 60) : '');
+  const quem = limpo(origem?.quem); const nega = limpo(origem?.nega);
+  return {
+    // Nome que não está nas matérias não aparece na tela, mas o aviso fica (mais cauteloso)
+    tipo: ['um_veiculo', 'um_lado'].includes(origem?.tipo) ? origem.tipo : 'varios',
+    quem: quem && consta(quem) ? quem : '',
+    nega: nega && consta(nega) ? nega : '',
+  };
+}
+
+/** O nível do selo: entre o código e a IA, vale o mais cauteloso. */
+export function definirNivel({ materias, contestado = false, origem = null, soBrasil = false }) {
+  const veiculos = new Set(materias.map(veiculoDe).filter(Boolean)).size;
+  const paises = new Set(materias.map((m) => m.pais).filter((p) => p && !NAO_E_PAIS.test(p))).size;
+  const unica = origemUnica(materias);
+  const o = conferirOrigem(origem, materias);
+  const base = { veiculos, paises, quem: '', nega: o.nega };
+  if (contestado) return { ...base, nivel: 'contestado' };
+  if (veiculos <= 1) return { ...base, nivel: 'relato', quem: veiculoDe(materias[0]) };
+  if (unica || o.tipo === 'um_veiculo') return { ...base, nivel: 'relato', quem: (o.tipo === 'um_veiculo' && o.quem) || unica.replace('?', '') };
+  if (o.tipo === 'um_lado') return { ...base, nivel: 'lado', quem: o.quem };
+  if (o.nega) return { ...base, nivel: 'opostas' };
+  if (veiculos >= 3 && (paises >= 2 || soBrasil)) return { ...base, nivel: 'varios' };
+  return { ...base, nivel: 'pouca' };
+}
+
+/** Depois da análise, a origem que a IA achou entra na conta. */
+export function refinarNivel(checagem, materias, origem, opcoes = {}) {
+  if (!checagem || checagem.nivel === 'sem') return checagem;
+  return { ...checagem, ...definirNivel({ materias, contestado: checagem.nivel === 'contestado', origem, ...opcoes }) };
+}
+
+export const CHECAGEM_FALHOU = (erro) => ({ regra: 2, nivel: 'sem', veiculos: 0, paises: 0, quem: '', nega: '', listaPaises: [], gdelt: null, checagens: [], erro });
+
+// O que pedir à IA (vai dentro do JSON da análise)
+export const PEDIDO_ORIGEM = `"origem": {"tipo": "<um_veiculo: um jornal apurou e os outros repetem ('segundo o Washington Post'); um_lado: só um envolvido diz (governo, exército, empresa); varios: jornais diferentes viram ou apuraram, ou o fato é público>", "quem": "<nome do veículo ou do envolvido, como nas matérias; vazio se varios>", "nega": "<nome do envolvido que NEGA o fato nas matérias; vazio se ninguém nega>"}`;
+
+/** Título de relato sem "diz" nem "segundo" ganha a atribuição (vale para todas as telas). */
+export function atribuirTitulo(titulo, checagem) {
+  if (checagem?.nivel !== 'relato' || /\b(segundo|diz|dizem|afirma|aponta|relata|informa|revela)\b/i.test(titulo)) return titulo;
+  const quem = checagem.quem || 'jornal';
+  return `${titulo.replace(/[.\s]+$/, '')}, diz ${quem}`;
+}
+
+/** Os checadores falam mesmo DESTE fato? Duas palavras em comum não bastam. */
+async function falaDoFato(materias, achadas) {
+  try {
+    const { resposta } = await perguntarIA({
+      sistema: 'Você confere se textos falam do mesmo fato. Responda apenas com JSON válido.', maxTokens: 800,
+      usuario: `Fato: ${materias.slice(0, 3).map((m) => m.titulo).join(' | ')}\nChecagens:\n${achadas.map((c, i) => `[${i}] ${c.titulo}`).join('\n')}\n\nQuais checagens desmentem ESTE fato (e não outro boato do mesmo assunto)? JSON: {"desmentem": [<índices>]}`,
+      validar: (r) => { if (!Array.isArray(r.desmentem)) throw new Error('sem "desmentem"'); },
+    });
+    return achadas.map((c, i) => ({ ...c, desmente: c.desmente && resposta.desmentem.includes(i) }));
+  } catch { return achadas; } // sem resposta: fica o mais cauteloso
+}
+
 /**
  * Checa um fato. Recebe as matérias que já temos, as palavras do assunto
  * (português e inglês) e uma busca curta em inglês para o GDELT.
  */
-export async function checarFato({ materias = [], palavras = [], buscaEn = '' }, checagens = []) {
+export async function checarFato({ materias = [], palavras = [], buscaEn = '', soBrasil = false }, checagens = []) {
   // 1. Fontes do Onda: as matérias do fato + outras sobre ele nos últimos 3 dias
   const extras = await buscarOutrasLinhas(palavras, {
     jaUsadas: materias.map((m) => m.link), dias: 3, maximo: 40, minimo: palavras.length >= 4 ? 2 : 1,
   }).catch(() => []);
-  const todas = [...materias, ...extras];
-  const paisesOnda = [...new Set(todas.map((m) => m.pais).filter(Boolean))];
-  const veiculosOnda = new Set(todas.map((m) => m.fonteNome || m.fonte)).size;
-
   // 2. GDELT
   const respostaGdelt = await noGdelt(buscaEn);
   const gdelt = respostaGdelt.erro ? null : respostaGdelt;
 
   // 3. Checadores: alguma checagem recente fala desse assunto?
   const limpas = [...new Set(palavras.map((p) => semAcento(p).trim()).filter((p) => p.length >= 4))];
-  const ligadas = checagens
+  let ligadas = checagens
     .filter((c) => limpas.filter((p) => semAcento(`${c.titulo} ${c.resumo || ''}`).includes(p)).length >= 2)
     .slice(0, 3)
     .map((c) => ({ checador: c.checador, titulo: c.titulo, link: c.link, desmente: DESMENTIDO.test(c.titulo) }));
 
-  // O selo
-  const paisesGdelt = gdelt?.paises.length || 0;
-  let nivel;
-  if (ligadas.some((c) => c.desmente)) nivel = 'contestado';
-  else if (paisesOnda.length >= 3 || (paisesOnda.length >= 2 && paisesGdelt >= 4)) nivel = 'confirmado';
-  else if (paisesOnda.length >= 2 || paisesGdelt >= 3) nivel = 'provavel';
-  else nivel = 'nao_confirmado';
+  if (ligadas.some((c) => c.desmente)) ligadas = await falaDoFato(materias, ligadas);
 
+  // O selo: só as matérias do próprio fato contam. As achadas por palavras
+  // parecidas entram como informação, sem subir o nível.
   return {
-    nivel,
-    paises: paisesOnda.slice(0, 20), // em português (o GDELT entra só na contagem)
-    onda: { veiculos: veiculosOnda, paises: paisesOnda.length },
-    gdelt: gdelt ? { artigos: gdelt.artigos, veiculos: gdelt.veiculos, paises: paisesGdelt } : null,
+    regra: 2,
+    ...definirNivel({ materias, contestado: ligadas.some((c) => c.desmente), soBrasil }),
+    listaPaises: [...new Set(materias.map((m) => m.pais).filter((p) => p && !NAO_E_PAIS.test(p)))].slice(0, 20),
+    relacionadas: new Set(extras.map(veiculoDe)).size,
+    gdelt: gdelt ? { artigos: gdelt.artigos, veiculos: gdelt.veiculos, paises: gdelt.paises.length } : null,
     gdeltErro: respostaGdelt.erro || '', // por que o GDELT não respondeu (para diagnóstico)
     busca: buscaEn,
     checagens: ligadas,
@@ -132,5 +235,5 @@ export async function checarFato({ materias = [], palavras = [], buscaEn = '' },
   };
 }
 
-/** Passa no filtro do destaque? (só fato confirmado ou provável vira destaque) */
-export const passa = (checagem) => ['confirmado', 'provavel'].includes(checagem?.nivel);
+/** O fato pode ser o destaque? Relato de um veículo pode, com a atribuição no título. */
+export const passa = (c) => c?.nivel === 'varios' || (['relato', 'opostas'].includes(c?.nivel) && c.paises >= 2);

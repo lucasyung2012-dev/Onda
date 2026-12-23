@@ -13,8 +13,9 @@
 //   1. ESCOLHA: a IA escolhe o acontecimento do caderno (modelo menor);
 //   2. LEITURA: o robô abre as matérias para ler mais que o resumo;
 //   3. ANÁLISE: a mesma ficha da geopolítica, com réguas do caderno (modelo maior);
-//   4. REVISÃO: outra IA confere com as fontes (modelo menor);
-//   5. OLHARES: como cada lado vê, só se houver mesmo mais de um.
+//   4. OLHARES: como cada lado vê, só se houver mesmo mais de um;
+//   5. REVISÃO: outra IA confere tudo com as fontes (modelo menor);
+//   6. SELO: a mesma regra da geopolítica (coletor/checagem.mjs).
 // Se a análise completa falhar, sai a versão curta de antes: o dia não fica vazio.
 //
 // Grava data/cadernos/AAAA-MM-DD.json (todas as versões do dia) e
@@ -27,6 +28,7 @@ import { perguntarIA, temIA } from './ia.mjs';
 import { revisarCaderno } from './revisor.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
+import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const RODIZIO = ['ciencia', 'esporte', 'economia', 'tecnologia', 'brasil', 'musica', 'saude', 'games', 'cultura', 'educacao', 'cinema'];
@@ -51,7 +53,6 @@ Estilo: português do Brasil, claro, direto e envolvente; frases curtas; expliqu
 const MODELO_MAIOR = 'openai/gpt-oss-120b'; // a análise completa pede o modelo da geopolítica
 const PAUSA = Number(process.env.PAUSA_IA ?? 65000); // limite por minuto do plano gratuito
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
-const veiculoDe = (m) => String(m.fonteNome || '').split(' · ')[0]; // "Estadão · Esportes" e "Estadão" são o mesmo jornal
 
 const limparHtml = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&quot;|&#34;|&ldquo;|&rdquo;/g, '"')
   .replace(/&#0?39;|&apos;|&rsquo;|&lsquo;/g, "'").replace(/&amp;/g, '&').replace(/&[a-z]+;|&#\d+;/gi, ' ').replace(/\s+/g, ' ').trim();
@@ -109,33 +110,35 @@ ${textoDas(lidas, doDia)}
 Notas de 0 a 10: "geral" = importância dentro do caderno de ${NOMES[area]}; "mundo" = efeito fora do Brasil ou do meio em que aconteceu; "voce" = efeito no dia a dia de um estudante no Brasil. 0–2 mínimo; 3–4 limitado; 5–6 relevante; 7–8 grande; 9–10 raríssimo. São independentes: não infle.
 
 JSON (todos os campos):
-{"titulo": "<título claro, até 80 caracteres>",
- "emUmaFrase": "<o essencial em uma frase, sem repetir o título>",
+{"titulo": "<título claro, até 70 caracteres>",
+ "emUmaFrase": "<o fato em uma frase de até 22 palavras, sem repetir o título>",
  "emTrintaSegundos": {"oQue": "<o que aconteceu, até 110 caracteres>", "porQue": "<por que importa, até 110 caracteres>", "voce": "<o que muda para você, até 110 caracteres; diga se não muda nada>"},
  "pontos": ["<3 frases curtas para a primeira página, cada uma com uma informação diferente>"],
  "fatosRapidos": {"onde": "<lugar ou vazio>", "quando": "<data curta ou vazio>", "quem": "<até 3 envolvidos ou vazio>"},
  "lugar": "<lugar para marcar no mapa, com o país (ex.: 'Montevidéu, Uruguai'); string vazia se o fato não tem um lugar>",
- "oQueAconteceu": "<3 a 4 parágrafos de 2 ou 3 frases, separados por \\n\\n: primeiro o fato, depois como foi, os detalhes e a reação>",
- "contexto": "<1 a 2 parágrafos curtos: o que veio antes e o que é preciso saber para entender; explique os termos difíceis; vazio se as matérias não dizem>",
- "porQueImporta": "<1 a 2 parágrafos curtos: a consequência, sem repetir o que aconteceu>",
+ "oQueAconteceu": "<3 ou 4 parágrafos curtos separados por \\n\\n, até 170 palavras no total: primeiro o fato, depois como foi, os detalhes e a reação>",
+ ${PEDIDO_ORIGEM},
+ "contexto": "<o que veio antes e o que é preciso saber para entender, até 80 palavras; explique os termos difíceis; vazio se as matérias não dizem>",
+ "porQueImporta": "<1 ou 2 parágrafos curtos, até 70 palavras: a consequência, sem repetir o que aconteceu>",
  "numeros": [{"valor": "<número copiado das matérias, com a unidade>", "significado": "<o que ele quer dizer, 1 frase curta>", "fontes": [<índices>]}],
- "quemDisse": [{"quem": "<pessoa pública ou instituição>", "cargo": "<cargo>", "disse": "<1 frase>", "literal": <true SÓ se a frase exata está entre aspas numa matéria em português>, "fontes": [<índices>]}],
+ "quemDisse": [{"quem": "<pessoa pública ou instituição>", "cargo": "<cargo>", "disse": "<1 frase; só fala de verdade, nunca o que outros contam que a pessoa sentiu>", "literal": <true SÓ se a frase exata está entre aspas numa matéria em português>, "fontes": [<índices>]}],
  "cadeia": [{"passo": "<um elo do fato até você, frase curta>", "camada": "<uma de: ${CAMADAS.join(', ')}>"}],
- "chegaEmVoce": {"tipo": "<um de: ${TIPOS_IMPACTO.join(', ')}>", "texto": "<como aparece na vida de um estudante no Brasil, sem exagero>"},
+ "chegaEmVoce": {"tipo": "<um de: ${TIPOS_IMPACTO.join(', ')}>", "texto": "<até 40 palavras; 'não muda o seu dia' é uma boa resposta; 'direto' só para dinheiro, escola, saúde, transporte ou lei que valha para você>"},
  "notas": {"geral": {"nota": <0-10>, "porque": "<1 frase>"}, "mundo": {"nota": <0-10>, "porque": "<1 frase>"}, "voce": {"nota": <0-10>, "porque": "<1 frase>"}},
  "afirmacoes": [{"tipo": "<um de: ${TIPOS_AFIRMACAO.join(', ')}>", "texto": "<afirmação curta>", "fontes": [<índices>]}],
  "dataDoFato": "<AAAA-MM-DD ou null>",
- "oQueNaoSabemos": "<o que as matérias ainda não respondem>",
+ "oQueNaoSabemos": "<o que as matérias ainda não respondem, até 30 palavras>",
  "oQueAcompanhar": ["<2 a 4 coisas para observar; datas só se estiverem nas matérias>"]}
 Cuidados:
 - Cada parte traz informação NOVA: não repita a mesma frase em partes diferentes.
+- Frases de até 25 palavras. Nada de "podendo", "levanta questões", "reforça o peso".
 - "numeros": até 4; "quemDisse": até 4; "cadeia": 3 a 5; "afirmacoes": 4 a 8. Sem dado nas matérias, devolva lista vazia em "numeros" e "quemDisse".
 - "fato" só com DOIS veículos diferentes dizendo o mesmo; com um só, "nao_confirmado".
 - Matéria de dias anteriores é contexto: não conte como se fosse de hoje.
 - Sem efeito claro para o estudante? Diga isso; não invente ligação com o bolso ou com o Brasil.`,
     validar: (r) => {
       for (const c of ['titulo', 'emUmaFrase', 'oQueAconteceu', 'porQueImporta']) if (typeof r[c] !== 'string' || !r[c].trim()) throw new Error(`destaque sem "${c}"`);
-      if (r.oQueAconteceu.length < 500) throw new Error('"oQueAconteceu" curto demais');
+      if (r.oQueAconteceu.length < 450) throw new Error('"oQueAconteceu" curto demais');
       for (const n of ['geral', 'mundo', 'voce']) {
         const nota = Number(r.notas?.[n]?.nota);
         if (!Number.isFinite(nota) || nota < 0 || nota > 10) throw new Error(`nota "${n}" inválida`);
@@ -286,33 +289,37 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     credito: fotos[0]?.credito || '',
     fotos,
     fontes: fato.fontes,
-    fontesUsadas: lidas.map((m) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma })),
+    fontesUsadas: lidas.map((m) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(anteriores.includes(m) ? { antes: true } : {}) })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
-  // Quem escreve não é quem revisa: confere números, atribuição e futuro inventado
+  // 4. Olhares (opcional): só entra se houver mesmo mais de um lado
+  let outras = [];
+  if (completa) {
+    try {
+      await esperar(PAUSA);
+      const lados = await comoCadaLadoVe(edicao, edicao.fontesUsadas.map((f, i) => ({ ...f, resumo: lidas[i].resumo })), escolha.palavras, { sistema: REGRAS, caderno: NOMES[area], modeloGroq: MODELO_MAIOR });
+      outras = lados.outras; delete lados.outras;
+      if (lados.lados.length) edicao.comoCadaLadoVe = lados;
+      console.log(`  Olhares: ${lados.lados.map((l) => l.lado).join(' | ') || 'um só (parte não entra)'}`);
+    } catch (erro) { console.log(`  Olhares ficaram de fora: ${erro.message}`); }
+  }
+  // 5. Quem escreve não é quem revisa: confere números, atribuição e futuro inventado
   // contra as matérias. Se a revisão falhar, o destaque sai assim mesmo.
   try {
-    edicao.revisao = await revisarCaderno(edicao, lidas);
+    edicao.revisao = await revisarCaderno(edicao, [...lidas, ...outras]);
     console.log(`  Revisão: ${edicao.revisao.conferidas} conferidas, ${edicao.revisao.corrigidas} corrigidas`);
     for (const i of edicao.revisao.itens) console.log(`    [${i.tipo}] ${i.antes} -> ${i.depois}`);
   } catch (erro) {
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
   }
-  // 5. Olhares (opcional): só entra se houver mesmo mais de um lado
-  if (completa) {
-    try {
-      await esperar(PAUSA);
-      const lados = await comoCadaLadoVe(edicao, edicao.fontesUsadas.map((f, i) => ({ ...f, resumo: lidas[i].resumo })), escolha.palavras, { sistema: REGRAS, caderno: NOMES[area], modeloGroq: MODELO_MAIOR });
-      if (lados.lados.length) edicao.comoCadaLadoVe = lados;
-      console.log(`  Olhares: ${lados.lados.map((l) => l.lado).join(' | ') || 'um só (parte não entra)'}`);
-    } catch (erro) { console.log(`  Olhares ficaram de fora: ${erro.message}`); }
-  }
-  // Uma fonte só? O título diz de onde veio (04/12: investigação na Anvisa só na Folha, sem "segundo")
-  const veiculos = [...new Set(doFato.map(veiculoDe).filter(Boolean))];
-  if (veiculos.length === 1 && !/segundo|diz |dizem|afirma|aponta|relata|informa/i.test(edicao.titulo)) {
-    edicao.titulo = `${edicao.titulo.replace(/[.\s]+$/, '')}, segundo ${veiculos[0]}`;
-    console.log(`  Uma fonte só (${veiculos[0]}): título atribuído.`);
-  }
+  // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
+  const soBrasil = doFato.every((m) => m.pais === 'Brasil');
+  const checagem = await checarFato({ materias: doFato, palavras: escolha.palavras, soBrasil }, await carregarChecadores().catch(() => []))
+    .catch((erro) => CHECAGEM_FALHOU(erro.message));
+  edicao.checagem = refinarNivel(checagem, doFato, edicao.origem, { soBrasil });
+  // Relato de um veículo só: o título diz de onde veio (04/12: investigação na Anvisa só na Folha, sem "segundo")
+  edicao.titulo = atribuirTitulo(edicao.titulo, edicao.checagem);
+  console.log(`  Selo: ${edicao.checagem.nivel}${edicao.checagem.quem ? ` (${edicao.checagem.quem})` : ''}`);
   doDia.versoes.push(edicao);
   await gravarJson(`data/cadernos/${hoje}.json`, doDia);
   indice.usados = [...(indice.usados || []).filter((u) => u.data !== hoje), { data: hoje, area }].slice(-60);

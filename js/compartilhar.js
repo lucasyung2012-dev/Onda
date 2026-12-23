@@ -17,9 +17,10 @@ import { emIngles } from './textos.js';
 
 const ENDERECO = 'lucasyung2012-dev.github.io/Onda';
 const SELO = {
-  confirmado: ['Confirmado', 'Confirmed', '#1E5A34', '#C9F7D1'],
-  provavel: ['Provável', 'Likely', '#1E4E5A', '#C9EEF7'],
-  nao_confirmado: ['Não confirmado', 'Unconfirmed', '#5A4A1E', '#F7EBC9'],
+  varios: ['Vários veículos contam', 'Widely reported', '#1E5A34', '#C9F7D1'],
+  relato: ['Relato de um veículo', 'Single-outlet report', '#5A4A1E', '#F7EBC9'],
+  lado: ['Versão de um lado', 'One side’s claim', '#5A4A1E', '#F7EBC9'],
+  opostas: ['Versões opostas', 'Conflicting accounts', '#5A4A1E', '#F7EBC9'],
   contestado: ['Contestado', 'Disputed', '#5A1E1E', '#F7C9C9'],
 };
 
@@ -152,7 +153,7 @@ export async function desenharCartao(c, formato = 'story') {
   // 4. Selo, título, "em 30 segundos" e rodapé
   if (c.selo) {
     const [pt, ingl, fundo, cor] = SELO[c.selo.nivel] || ['', '', '#174B5F', '#D6F2F7'];
-    const texto = `${SELO[c.selo.nivel] ? `✓ ${en ? ingl : pt} · ` : ''}${c.selo.fontes} ${en ? 'sources' : 'fontes'}`.toUpperCase();
+    const texto = `${SELO[c.selo.nivel] ? `${en ? ingl : pt} · ` : ''}${c.selo.fontes} ${c.selo.fontes === 1 ? (en ? 'outlet' : 'veículo') : (en ? 'outlets' : 'veículos')}`.toUpperCase();
     ctx.font = txtFonte(28, 800);
     const w = ctx.measureText(texto).width + 44;
     retanguloRedondo(ctx, M, seloY, w, 54, 27); ctx.fillStyle = fundo; ctx.fill();

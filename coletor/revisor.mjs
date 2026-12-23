@@ -63,6 +63,8 @@ function aplicar(obj, problemas, listas) {
       const novo = depois ? (antes && atual.includes(sem(antes)) ? atual.replace(sem(antes), sem(depois)) : sem(depois)) : '';
       if (p.tipo === 'implausivel' && campo === 'afirmacoes') {
         item.tipo = 'nao_confirmado'; // tem fonte mas parece estranho: fica, marcado
+      } else if (!novo && ['deixaDeFora', 'destaca'].includes(subcampo)) {
+        item[subcampo] = ''; // campo opcional: pode ficar vazio
       } else if (!novo && subcampo) {
         continue; // tirar um campo só deixaria o item pela metade: não mexe
       } else if (!novo) {
@@ -149,6 +151,51 @@ function filtrarCorrecoes(problemas, fontes) {
   }).filter(Boolean);
 }
 
+/**
+ * Número corrigido num lugar tem de sumir dos outros (29/11: a aula trocou 37,4%
+ * por 33,6% num mito e manteve 37,4% nos números e na linha do tempo). Item de
+ * lista com o número antigo sai; em texto corrido, troca pelo novo.
+ * Só para números inconfundíveis: com vírgula, % ou 5 algarismos ou mais.
+ */
+function espalharNumeros(alvo, feitos) {
+  const extras = [];
+  for (const f of feitos.filter((x) => x.tipo === 'numero_errado' && x.depois && !x.depois.startsWith('('))) {
+    const [antes, depois] = [f.antes, f.depois].map((t) => String(t).match(/\d+(?:[.,]\d+)*%?/g) || []);
+    const velhos = antes.filter((n) => !depois.includes(n) && (/[.,%]/.test(n) || n.length >= 5));
+    const novos = depois.filter((n) => !antes.includes(n));
+    if (velhos.length !== 1 || novos.length !== 1) continue;
+    const [velho, novo] = [velhos[0], novos[0]];
+    const regra = new RegExp(`(?<![\\d.,])${velho.replace(/[.]/g, '\\.')}(?![\\d]|[.,]\\d)`, 'g');
+    const tem = (v) => { regra.lastIndex = 0; return regra.test(JSON.stringify(v)); };
+    for (const [campo, valor] of Object.entries(alvo)) {
+      if (/^(fontes|fontesUsadas|revisao|midia|checagem|holograma|origem|notas)$/.test(campo) || !tem(valor)) continue;
+      if (Array.isArray(valor)) {
+        for (const item of valor.filter(tem)) extras.push({ onde: campo, tipo: 'numero_errado', explicacao: `trazia ${velho}, corrigido em outra parte`, antes: typeof item === 'string' ? item : Object.values(item).filter((x) => typeof x === 'string').join(': ').slice(0, 200), depois: '(removido)' });
+        alvo[campo] = valor.filter((x) => !tem(x));
+      } else if (typeof valor === 'string') {
+        extras.push({ onde: campo, tipo: 'numero_errado', explicacao: 'mesma correção de outra parte', antes: velho, depois: novo });
+        alvo[campo] = valor.replace(regra, novo);
+      } else if (valor && typeof valor === 'object') {
+        for (const k of Object.keys(valor)) if (typeof valor[k] === 'string') valor[k] = valor[k].replace(regra, novo);
+      }
+    }
+  }
+  return extras;
+}
+
+/** "Como cada lado vê" também passa pelo revisor (até 23/12 era escrito depois dele). */
+const partesDosLados = (cl) => (cl?.lados || []).flatMap((l, i) => [[`lados[${i}].comoConta`, l.comoConta], [`lados[${i}].destaca`, l.destaca], [`lados[${i}].deixaDeFora`, l.deixaDeFora]]);
+async function comLados(alvo, revisao) {
+  const cl = alvo.comoCadaLadoVe;
+  if (!cl?.lados?.length) return revisao();
+  alvo.lados = cl.lados; // endereço curto para as correções caírem no lugar certo
+  try { return await revisao(); } finally {
+    cl.lados = alvo.lados;
+    if (cl.lados.length < 2) Object.assign(cl, { lados: [], ondeConcordam: '', ondeDivergem: '' });
+    delete alvo.lados;
+  }
+}
+
 async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true }) {
   const texto = partes.map(([onde, valor]) => `[${onde}] ${valor}`).join('\n');
   const { resposta } = await perguntarIA({
@@ -159,6 +206,7 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
   });
   const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes);
   const feitos = aplicar(alvo, problemas, listas);
+  feitos.push(...espalharNumeros(alvo, feitos));
   return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), em: new Date().toISOString() };
 }
 
@@ -177,12 +225,14 @@ export async function revisarDestaque(analise, usadas) {
     ['chegaEmVoce.texto', analise.chegaEmVoce?.texto],
     ...analise.afirmacoes.map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(analise.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
+    ['contexto', analise.contexto],
+    ...partesDosLados(analise.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const todoTexto = partes.map(([, v]) => v).join(' ');
   const suspeitos = numerosSuspeitos(todoTexto, fontes);
   // As listas guardam o texto em campos diferentes
-  const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse' };
-  return revisar({ fontes, partes, suspeitos, alvo: analise, listas });
+  const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse', lados: 'comoConta' };
+  return comLados(analise, () => revisar({ fontes, partes, suspeitos, alvo: analise, listas }));
 }
 
 // ---------- Destaque do caderno ----------
@@ -220,19 +270,20 @@ export async function revisarCaderno(edicao, materias) {
     ...(edicao.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
     ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
+    ...partesDosLados(edicao.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
   // 02/12: com só os resumos das matérias, o revisor apagou o objetivo de uma lei e trocou
   // "a cantina não vende mais refrigerante" por "sem efeito no Brasil". Agora:
   //  - "sem fonte" só tira trecho que traz número que não está nas matérias;
   //  - "segundo X" só quando UM veículo conta o fato.
-  const r = await revisar({
-    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse' },
+  const r = await comLados(edicao, () => revisar({
+    fontes, partes, suspeitos, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta' },
     manter: (p) => p.tipo !== 'sem_fonte' || numerosSuspeitos(p.trecho, fontes).length > 0,
     extra: `- As FONTES acima são o COMEÇO ou o resumo das matérias: o texto completo diz mais. Não marque "sem_fonte" só porque um detalhe não aparece no resumo.
 - Este fato foi contado por ${veiculos.length} veículo(s): ${veiculos.join(', ')}. ${veiculos.length > 1 ? 'Como mais de um veículo conta, NÃO exija "segundo X" para o fato principal.' : 'Só um veículo conta: o fato principal precisa de "segundo X".'}
 - Lei, decisão ou regra brasileira que muda a vida de estudantes TEM efeito direto no Brasil: não marque "brasil_forcado" nesses casos.`,
-  });
+  }));
   return { conferidas: r.conferidas + feitos.length, corrigidas: r.corrigidas + feitos.length, itens: [...feitos, ...r.itens].slice(0, 12), em: r.em };
 }
 

@@ -25,7 +25,7 @@ const EN = {
   'As notas': 'The scores', 'Fatos × versões': 'Facts × claims', 'Como cada lado vê': 'How each side sees it', 'As fontes': 'The sources', 'O que ainda não sabemos': "What we still don't know",
   'O que acompanhar': 'What to watch', 'Também importou neste dia': 'Also mattered that day',
   'Importância geral': 'Overall importance', 'Impacto no mundo': 'Impact on the world', 'Impacto no seu dia a dia': 'Impact on your daily life',
-  'Fato confirmado': 'Confirmed fact', 'Declaração oficial': 'Official statement', 'Alegação': 'Claim', 'Não confirmado': 'Unconfirmed', 'Análise': 'Analysis',
+  'Mais de um veículo conta': 'Told by more than one outlet', 'Declaração oficial': 'Official statement', 'Alegação': 'Claim', 'Não confirmado': 'Unconfirmed', 'Análise': 'Analysis',
   'Impacto direto': 'Direct impact', 'Impacto indireto': 'Indirect impact', 'Risco potencial': 'Potential risk', 'Sem impacto imediato': 'No immediate impact',
   // Explorar
   'Todas as notícias': 'All the news', 'Regiões': 'Regions', 'Assuntos': 'Topics', 'Fontes': 'Sources',

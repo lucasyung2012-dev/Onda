@@ -25,8 +25,8 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { perguntarIA, temIA } from './ia.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
-import { carregarChecadores, checarFato, passa } from './checagem.mjs';
-import { revisarDestaque } from './revisor.mjs';
+import { carregarChecadores, checarFato, passa, refinarNivel, atribuirTitulo, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
+import { revisarDestaque, numerosSuspeitos } from './revisor.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
@@ -138,25 +138,32 @@ ${REGUA}
 
 Responda neste formato JSON (todos os campos são obrigatórios):
 {
- "titulo": "<título claro em português, até 90 caracteres>",
- "emUmaFrase": "<uma frase que diga como isso pode chegar ao dia a dia de quem vive no Brasil, sem exagero>",
+ "titulo": "<título claro em português, até 70 caracteres>",
+ "emUmaFrase": "<o resumo do FATO em uma frase de até 22 palavras, sem repetir o título; o efeito no Brasil vai só em chegaEmVoce>",
  "emTrintaSegundos": {"oQue": "<o que aconteceu, em UMA frase curta, até 110 caracteres>", "porQue": "<por que importa, em UMA frase curta, até 110 caracteres>", "voce": "<o que muda para quem vive no Brasil, em UMA frase curta, até 110 caracteres; diga se não muda nada agora>"},
  "fatosRapidos": {"onde": "<lugar curto, ex.: 'Leste da Polônia'>", "quando": "<data curta, ex.: '20/11', ou 'sem data clara'>", "quem": "<os principais envolvidos, até 3, separados por vírgula, sem repetir o mesmo ator (ex.: não ponha 'Ucrânia' e 'Ministério da Defesa da Ucrânia' juntos)>"},
  "lugar": "<o lugar principal para marcar no mapa, o mais específico que as matérias permitem (cidade, província ou país), sempre com o país; use o NOME de um lugar que existe no mapa, nunca uma descrição como 'sudeste da Polônia', ex.: 'Rzeszów, Polônia'. Em território DISPUTADO ou ocupado (ex.: Crimeia, Cisjordânia, Taiwan), não diga a qual país pertence: escreva o lugar seguido de '(território disputado)', ex.: 'Ponte de Kerch, Crimeia (território disputado)'>",
- "quemDisse": [{"quem": "<nome da pessoa ou instituição>", "cargo": "<cargo e país, ex.: 'primeiro-ministro da Polônia'>", "disse": "<o que disse, resumido em 1 frase>", "literal": <true SÓ se essa frase exata aparece entre aspas numa matéria; senão false>, "fontes": [<índices das matérias>]}],
- "oQueAconteceu": "<2 a 4 parágrafos curtos separados por \\n\\n: o quê, onde, quando, quem está envolvido, antecedentes necessários>",
+ "quemDisse": [{"quem": "<nome da pessoa ou instituição>", "cargo": "<cargo e país, ex.: 'primeiro-ministro da Polônia'>", "disse": "<o que disse, em 1 frase; só fala de verdade (entre aspas ou com 'disse que'), nunca o que outros contam que a pessoa sentiu>", "literal": <true SÓ se essa frase exata aparece entre aspas numa matéria; senão false>, "fontes": [<índices das matérias>]}],
+ "oQueAconteceu": "<3 ou 4 parágrafos curtos separados por \\n\\n, até 170 palavras no total: quem fez o quê, onde e quando já na primeira frase; depois os detalhes e as reações>",
+ "contexto": "<o que veio antes e o que é preciso saber para entender, até 80 palavras; explique siglas e termos difíceis; vazio se as matérias não dizem>",
+ "numeros": [{"valor": "<número copiado das matérias, com a unidade>", "significado": "<o que ele quer dizer, 1 frase curta>", "fontes": [<índices>]}],
+ ${PEDIDO_ORIGEM},
  "dataDoFato": "<AAAA-MM-DD em que o fato ocorreu, ou null se as matérias não deixam claro>",
  "dataDoFatoObs": "<explique se o fato é de hoje, de antes (só noticiado hoje) ou se não dá para saber>",
- "porQueImporta": "<1 a 2 parágrafos: por que este é o acontecimento geopolítico mais importante do dia; NÃO cite quantidade de fontes>",
+ "porQueImporta": "<1 ou 2 parágrafos curtos, até 70 palavras: a consequência, sem repetir o que aconteceu; NÃO cite quantidade de fontes>",
  "cadeia": [{"passo": "<um elo da cadeia de efeitos, frase curta>", "camada": "<uma de: ${CAMADAS.join(', ')}>"}],
- "chegaEmVoce": {"tipo": "<um de: ${TIPOS_IMPACTO.join(', ')}>", "texto": "<como isso pode afetar o dia a dia no Brasil/São Paulo: preços, combustível, dólar, empregos, tecnologia...; diga claramente se é direto, indireto, risco potencial ou sem impacto imediato>"},
+ "chegaEmVoce": {"tipo": "<um de: ${TIPOS_IMPACTO.join(', ')}>", "texto": "<como isso pode afetar o dia a dia no Brasil/São Paulo: preços, combustível, dólar, empregos, tecnologia...; até 40 palavras; 'não muda o seu dia' é uma boa resposta; 'direto' só para dinheiro, escola, saúde, transporte ou lei que valha aqui>"},
  "notas": {"geral": {"nota": <0-10>, "porque": "<1 frase>"}, "mundo": {"nota": <0-10>, "porque": "<1 frase>"}, "voce": {"nota": <0-10>, "porque": "<1 frase>"}},
  "afirmacoes": [{"tipo": "<um de: ${TIPOS_AFIRMACAO.join(', ')}>", "texto": "<afirmação curta>", "fontes": [<índices das matérias que sustentam>]}],
- "oQueNaoSabemos": "<o que ainda não está claro>",
+ "oQueNaoSabemos": "<o que ainda não está claro, até 30 palavras>",
  "oQueAcompanhar": ["<o que observar nos próximos dias>"]
 }
 A "cadeia" deve ter de 3 a 6 passos, do fato até o Brasil/você. A cadeia, "chegaEmVoce" e "emUmaFrase" precisam ser coerentes entre si. Efeito que as matérias não confirmam (ex.: alta de preço) deve ser descrito como risco potencial, com "pode", nunca como fato. Em "afirmacoes", coloque de 4 a 8 itens.
 Cuidados (erros que já aconteceram):
+- Cada parte traz informação NOVA: não repita a mesma frase em partes diferentes.
+- Frases de até 25 palavras. Todo lugar ou nome citado em "emUmaFrase" precisa ser explicado em "oQueAconteceu". Nada de "podendo", "levanta questões", "evidencia a escalada", "no cenário internacional".
+- Se um jornal apurou e os outros repetem, o título diz quem ("..., diz o Washington Post").
+- "numeros": até 4, só os que ajudam a entender; lista vazia se não houver.
 - "fato" só quando pelo menos DUAS matérias de fontes diferentes dizem a mesma coisa. Com uma fonte só, use "nao_confirmado".
 - Números de mortos, de armas destruídas ou de ataques ditos por um lado do conflito (governo, exército ou imprensa daquele país) são "alegacao", não "fato", a menos que fontes independentes confirmem.
 - Copie os números exatamente como estão nas matérias (se a matéria diz "3 lançadores atingidos", não escreva "1 lançador destruído").
@@ -195,6 +202,10 @@ Cuidados (erros que já aconteceram):
         })
         // Afirmação sem nenhuma matéria que a sustente fica de fora.
         .filter((a) => a.fontes.length);
+      r.contexto = typeof r.contexto === 'string' ? r.contexto.trim() : '';
+      r.numeros = (Array.isArray(r.numeros) ? r.numeros : []).filter((n) => n?.valor && n?.significado)
+        .map((n) => ({ valor: String(n.valor), significado: String(n.significado), fontes: [...new Set((n.fontes || []).filter((i) => Number.isInteger(i) && i >= 0 && i < usadas.length))] }))
+        .filter((n) => n.fontes.length && !numerosSuspeitos(`${n.valor} ${n.significado}`, usadas.map((m) => `${m.titulo} ${m.resumo || ''}`).join(' ')).length).slice(0, 4);
       r.oQueAcompanhar = (r.oQueAcompanhar || []).filter(Boolean).slice(0, 5);
       if (r.dataDoFato && !/^\d{4}-\d{2}-\d{2}$/.test(r.dataDoFato)) r.dataDoFato = null;
       // Resumo de 30 segundos: opcional (sem ele, o app usa a 1ª frase de cada parte).
@@ -258,10 +269,10 @@ async function principal() {
   let escolha = null;
   let checagem = null;
   for (const c of [selecao.resposta.destaque, ...(selecao.resposta.reservas || [])]) {
-    // Se a checagem der erro, o destaque segue (o selo sai "não confirmado").
+    // Se a checagem der erro, o destaque segue (o selo sai "checagem não feita").
     const ch = await checarFato({ materias: lista[c.indice].materias, palavras: c.palavras, buscaEn: c.buscaEn }, checagens)
-      .catch((erro) => ({ nivel: 'nao_confirmado', paises: [], onda: { paises: 0, veiculos: 0 }, gdelt: null, checagens: [], erro: erro.message }));
-    console.log(`  "${c.tituloPt}": ${ch.nivel} (Onda: ${ch.onda.paises} países; GDELT: ${ch.gdelt ? `${ch.gdelt.paises} países` : 'sem resposta'}; checadores: ${ch.checagens.length})`);
+      .catch((erro) => CHECAGEM_FALHOU(erro.message));
+    console.log(`  "${c.tituloPt}": ${ch.nivel} (${ch.veiculos} veículos, ${ch.paises} países${ch.quem ? `, origem: ${ch.quem}` : ''}; GDELT: ${ch.gdelt ? `${ch.gdelt.paises} países` : 'sem resposta'}; checadores: ${ch.checagens.length})`);
     if (!escolha) { escolha = c; checagem = ch; } // guarda o 1º, caso nenhum passe
     if (passa(ch)) { escolha = c; checagem = ch; break; }
   }
@@ -277,29 +288,38 @@ async function principal() {
   console.log('3/4 Analisando o destaque…');
   const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData);
 
+  // Etapa 3 (opcional): se falhar, o destaque sai do mesmo jeito, sem os lados.
+  let lados = null;
+  let outras = [];
+  try {
+    await esperar(65000);
+    console.log('4/4 Como cada lado vê…');
+    lados = await comoCadaLadoVe(analise, fontesUsadas.map((f, i) => ({ ...f, resumo: usadas[i].resumo })), escolha.palavras || [], { sistema: REGRAS });
+    outras = lados.outras; delete lados.outras;
+    analise.comoCadaLadoVe = lados;
+    console.log(`  Lados: ${lados.lados.map((l) => l.lado).join(' | ') || 'nenhum'}`);
+  } catch (erro) {
+    console.log(`  Como cada lado vê ficou de fora: ${erro.message}`);
+  }
+
   // Revisor: uma segunda IA confere o texto com as fontes e corrige sozinha.
+  // Vem por último, para conferir também "como cada lado vê".
   let revisao = null;
   const diagnostico = {}; // o motivo do que falhar (para descobrir sem ver o registro do robô)
   try {
     await esperar(65000);
     console.log('  Revisando o texto…');
-    revisao = await revisarDestaque(analise, usadas); // as matérias com resumo
+    revisao = await revisarDestaque(analise, [...usadas, ...outras]); // as matérias com resumo
     console.log(`  Revisão: ${revisao.conferidas} conferidas, ${revisao.corrigidas} corrigidas`);
   } catch (erro) {
     console.log(`  Revisão ficou de fora: ${erro.message}`);
     diagnostico.revisao = erro.message.slice(0, 300); // fica anotado no destaque
   }
 
-  // Etapa 3 (opcional): se falhar, o destaque sai do mesmo jeito, sem os lados.
-  let lados = null;
-  try {
-    await esperar(65000);
-    console.log('4/4 Como cada lado vê…');
-    lados = await comoCadaLadoVe(analise, fontesUsadas, escolha.palavras || [], { sistema: REGRAS });
-    console.log(`  Lados: ${lados.lados.map((l) => l.lado).join(' | ') || 'nenhum'}`);
-  } catch (erro) {
-    console.log(`  Como cada lado vê ficou de fora: ${erro.message}`);
-  }
+  // O selo final: a origem que a IA achou entra na conta, e o título de relato diz quem contou
+  checagem = refinarNivel(checagem, destaque.materias, analise.origem);
+  analise.titulo = atribuirTitulo(analise.titulo, checagem);
+  console.log(`  Selo: ${checagem.nivel}${checagem.quem ? ` (${checagem.quem})` : ''}${checagem.nega ? `; ${checagem.nega} nega` : ''}`);
 
   const edicao = {
     status: 'ok',
