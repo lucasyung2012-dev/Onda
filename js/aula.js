@@ -101,11 +101,16 @@ function colar(data) {
 const numeroDe = (data, temas) => { const datas = [...new Set([...temas.map((x) => x.data), data])].sort(); return datas.indexOf(data) + 1; };
 const curto = (titulo) => String(titulo).split(/\s*[:–—]\s+/)[0];
 
+/** Desenho da figurinha, pelo nome curto do tema ("Sistema de saúde" não é engrenagem). */
+const desenhoDoTema = (titulo, caixa) => desenhosDe(curto(titulo), 1, { caderno: caixa, evitar: caixa === 'tecnologia' ? [] : ['gear', 'television'] })[0];
+
 function figurinha({ data, titulo, imagem, caixa }, temas, classe = '') {
-  const [desenho] = desenhosDe(titulo, 1, { caderno: caixa });
-  return `<div class="figurinha ${classe}" style="--cor:${caixaDe(caixa)[3]}">
+  const desenho = desenhoDoTema(titulo, caixa);
+  // Mapas e gráficos (SVG da Wikipédia) ficam ilegíveis cortados: aí o desenho ocupa a figurinha
+  const foto = imagem && !/\.svg/i.test(imagem) ? imagem : '';
+  return `<div class="figurinha ${classe}${foto ? '' : ' so-desenho'}" style="--cor:${caixaDe(caixa)[3]}">
     <span class="fig-num">${numeroDe(data, temas)}</span>
-    <div class="fig-foto">${imagem ? `<img src="${esc(imagem)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</div>
+    <div class="fig-foto">${foto ? `<img src="${esc(foto)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('.figurinha').classList.add('so-desenho');this.remove()">` : ''}</div>
     ${recorte(desenho, 'fig-desenho')}<strong>${esc(curto(titulo))}</strong></div>`;
 }
 
@@ -113,13 +118,22 @@ export function telaAlbum(temas = []) {
   const en = emIngles();
   const tem = new Set(coladas());
   const quantas = temas.filter((x) => tem.has(x.data)).length;
+  const paginas = caixinhas(temas).map(([c, lista]) => [c, [...lista].sort((x, y) => x.data.localeCompare(y.data)), lista.filter((x) => tem.has(x.data)).length]);
+  const proxima = temas.find((x) => !tem.has(x.data)); // a mais nova que falta
   return `<div class="tela tela-album">
     <button class="voltar-texto" type="button" data-voltar><span class="icone i-voltar" aria-hidden="true"></span>${t('Voltar')}</button>
-    <h1>${en ? 'Sticker album' : 'Álbum de figurinhas'}</h1>
-    <p class="album-conta"><strong>${quantas}</strong> ${en ? `of ${temas.length} stuck` : `de ${temas.length} coladas`}</p>
-    <p class="subtitulo">${en ? 'Finish a lesson to win its sticker. Tap an empty spot to start that lesson.' : 'Termine uma aula para ganhar a figurinha dela. Toque num espaço vazio para começar aquela aula.'}</p>
-    ${caixinhas(temas).map(([c, lista]) => `<section class="album-pagina" style="--cor:${caixaDe(c)[3]}"><h2>${esc(nomeCaixa(c))}<span>${lista.filter((x) => tem.has(x.data)).length}/${lista.length}</span></h2>
-      <div class="album-grade">${lista.map((x) => `<a href="#tema/${esc(x.data)}">${tem.has(x.data) ? figurinha({ ...x, caixa: c }, temas) : `<div class="fig-vaga"><span>${numeroDe(x.data, temas)}</span><strong>${esc(curto(x.titulo))}</strong></div>`}</a>`).join('')}</div></section>`).join('')}
+    <header class="album-capa">
+      ${recorte('globe-showing-americas')}${recorte('star')}
+      <h1>${en ? 'Sticker album' : 'Álbum de figurinhas'}</h1>
+      <p class="album-conta"><strong>${quantas}</strong> ${en ? `of ${temas.length} stuck` : `de ${temas.length} coladas`}</p>
+      <div class="album-barra" aria-hidden="true"><i style="width:${temas.length ? (quantas / temas.length) * 100 : 0}%"></i></div>
+      <p>${en ? 'Finish a lesson to win its sticker. Tap an empty spot to start that lesson.' : 'Termine uma aula para ganhar a figurinha dela. Toque num espaço vazio para começar aquela aula.'}</p>
+      ${proxima ? `<a class="tecla" href="#tema/${esc(proxima.data)}">${en ? 'Win no.' : 'Ganhar a nº'} ${numeroDe(proxima.data, temas)}: ${esc(curto(proxima.titulo))}</a>` : ''}
+    </header>
+    <nav class="album-indice" aria-label="${en ? 'Album pages' : 'Páginas do álbum'}">${paginas.map(([c, lista, n]) => `<button type="button" data-album="${c}" style="--cor:${caixaDe(c)[3]}">${recorte(desenhosDe('', 1, { caderno: c })[0])}<span>${esc(nomeCaixa(c))}</span><small>${n}/${lista.length}</small></button>`).join('')}</nav>
+    ${paginas.map(([c, lista, n]) => `<section class="album-pagina" id="album-${c}" style="--cor:${caixaDe(c)[3]}">
+      <header>${recorte(desenhosDe('', 1, { caderno: c })[0])}<h2>${esc(nomeCaixa(c))}</h2><span>${n === lista.length ? (en ? 'Complete!' : 'Completa!') : `${n} ${en ? 'of' : 'de'} ${lista.length}`}</span></header>
+      <div class="album-grade">${lista.map((x) => `<a href="#tema/${esc(x.data)}">${tem.has(x.data) ? figurinha({ ...x, caixa: c }, temas) : `<div class="fig-vaga">${recorte(desenhoDoTema(x.titulo, c))}<span>${numeroDe(x.data, temas)}</span><strong>${esc(curto(x.titulo))}</strong></div>`}</a>`).join('')}</div></section>`).join('')}
   </div>`;
 }
 

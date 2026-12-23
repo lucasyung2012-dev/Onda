@@ -709,8 +709,6 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
     </a>` : '';
 
   // 3. Também hoje: 4 manchetes, sem repetir as de cima nem as dos cadernos de baixo
-  const outros = AREAS_JORNAL.filter((a) => a !== 'geopolitica');
-  const favoritos = [...gostos.filter((g) => outros.includes(g)), ...outros].filter((a, i, l) => l.indexOf(a) === i && (cadernos[a] || []).length && a !== dc?.area).slice(0, 4);
   const tambem = (analise?.tambemImporta || []).slice(0, 4);
   const hojeHtml = tambem.length ? `
     <section class="parte-inicio">${cabecaSecao(en ? 'Also today' : 'Também hoje')}
@@ -727,11 +725,15 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
       </a>
     </section>` : '';
 
-  // 5. Cadernos: 4 com a manchete (os seus favoritos primeiro) e os outros pelo nome
+  // 5. Cadernos: todos com foto e manchete (os seus favoritos primeiro), sem repetir o que já saiu acima
+  const jaSaiu = new Set([geo?.fatoId, dc?.fatoId, ...tambem.map((x) => x.fatoId)].filter(Boolean));
+  const comNoticia = [...gostos, ...AREAS_JORNAL].filter((a, i, l) => l.indexOf(a) === i && AREAS_JORNAL.includes(a) && (cadernos[a] || []).length);
+  // Um cartão largo a cada quatro pequenos, sem deixar cartão sozinho na linha
+  const total = comNoticia.length;
+  const grande = (i) => (i % 5 === 0 && i !== total - 2) || (total % 5 === 4 && i === total - 1);
   const cadernosHtml = `
     <section class="parte-inicio">${cabecaSecao(en ? 'Sections' : 'Cadernos')}
-      <div class="mosaico">${favoritos.map((a) => { const f = ptPrimeiro(cadernos[a]); return `<a class="mosaico-peca" href="#area/${a}" style="--cor:${caixaDe(a)[3]}">${f.imagem ? `<img src="${esc(f.imagem)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="mosaico-nome">${iconeParte(caixaDe(a)[2], '#fff')}${esc(nomeCaixa(a))}</span><strong>${esc(tituloDe(f))}</strong></a>`; }).join('')}</div>
-      <div class="chips-cadernos">${AREAS_JORNAL.filter((a) => !favoritos.includes(a)).map((a) => `<a href="#area/${a}" style="--cor:${caixaDe(a)[3]}">${esc(nomeCaixa(a))}</a>`).join('')}</div>
+      <div class="mosaico">${comNoticia.map((a, i) => { const novas = cadernos[a].filter((f) => !jaSaiu.has(f.id)); const f = ptPrimeiro(novas.length ? novas : cadernos[a]); return `<a class="mosaico-peca${grande(i) ? ' grande' : ''}" href="#area/${a}" style="--cor:${caixaDe(a)[3]}">${f.imagem ? `<img src="${esc(f.imagem)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="mosaico-nome">${iconeParte(caixaDe(a)[2], '#fff')}${esc(nomeCaixa(a))}</span><strong>${esc(tituloDe(f))}</strong></a>`; }).join('')}</div>
     </section>`;
 
   // 6. O resto, atrás de um toque
@@ -740,11 +742,15 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
     <section class="parte-inicio">${cabecaSecao(en ? 'The world in numbers' : 'O mundo em números', `<a class="link-secao" href="#indicadores">${en ? 'See all' : 'Ver todos'}</a>`)}
       <div class="mares janela" style="${rasgado(8, 10)}">${nums.map((i) => `<a class="mare-cartao ${classeVariacao(i.comparacao)}" href="#indicadores/${esc(i.id)}"><span>${esc(t(i.nome))}</span><strong>${valorFormatado(i, i.ultimo.valor)}</strong>${selo(i.comparacao)}${miniGrafico(i)}</a>`).join('')}</div>
     </section>` : '';
+  // Cartões de papel: fechados, dois por linha; o que abre ocupa a linha inteira
+  const papel = (titulo, previa, corpo, figura, cor, claro = false) => (corpo ? `
+    <details class="papel-mais${claro ? ' claro' : ''}" style="--cor:${cor}"><summary>${recorte(figura)}<strong>${titulo}</strong>${previa ? `<small>${esc(previa)}</small>` : ''}</summary><div class="linha-abre-corpo">${corpo}</div></details>` : '');
+  const lugares = [...new Set(globo.map((p) => lugarCurto(p.lugar)))].slice(0, 3);
   const mais = [
-    linhaAbre(en ? 'It reaches you' : 'Chega em você', en ? 'weather and what touches your day' : 'o tempo e o que toca o seu dia', chegaHtml),
-    linhaAbre(en ? 'Stories that continue' : 'Histórias que continuam', historiasPrevia, historiasHtml),
-    linhaAbre(en ? 'Challenge of the day' : 'Desafio do dia', en ? 'test what you learned' : 'teste o que você aprendeu', desafioHtml),
-    globo.length ? `<a class="linha-link" href="#globo"><span><strong>${en ? 'The world this week' : 'O mundo esta semana'}</strong><small>${globo.slice(0, 4).map((p) => esc(lugarCurto(p.lugar))).join(' · ')}</small></span></a>` : '',
+    papel(en ? 'It reaches you' : 'Chega em você', en ? 'weather and what touches your day' : 'o tempo e o que toca o seu dia', chegaHtml, 'sun', '#FFC93C', true),
+    papel(en ? 'Stories that continue' : 'Histórias que continuam', historiasPrevia, historiasHtml, 'scroll', '#8A3F6B'),
+    papel(en ? 'Challenge of the day' : 'Desafio do dia', en ? 'test what you learned' : 'teste o que você aprendeu', desafioHtml, 'puzzle-piece', '#1B7A4B'),
+    globo.length ? `<a class="papel-mais digital" href="#globo">${recorte('globe-showing-americas')}<strong>${en ? 'The world this week' : 'O mundo esta semana'}</strong><small>${esc(lugares.join(', '))}</small></a>` : '',
   ].join('');
 
   return `
@@ -754,7 +760,7 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
         <div>${destaque}${geopolitica}${trilhaDoDia(passos)}</div>
         <div>${hojeHtml}${temaHtml}${numerosHtml}</div>
         <div>${cadernosHtml}</div>
-        <div>${mais ? `<section class="parte-inicio">${cabecaSecao(en ? 'More' : 'Mais')}${mais}</section>` : ''}</div>
+        <div>${mais ? `<section class="parte-inicio">${cabecaSecao(en ? 'More' : 'Mais')}<div class="papeis-mais">${mais}</div></section>` : ''}</div>
       </div>
       <p class="rodape-assinatura">Onda · ${en ? 'free, no ads' : 'grátis e sem anúncios'}</p>
     </div>`;
@@ -917,6 +923,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
     const blocos = m ? [m[1], m[2], ...resto] : [primeiro, ...resto];
     return comTermos(blocos.filter(Boolean).map((p, i) => `<p${i ? '' : ' class="lide"'}>${comNumeros(esc(p))}</p>`).join(''), campo);
   };
+  const depoisDoLide = (html, extra) => { const i = html.indexOf('</p>') + 4; return extra && i > 3 ? `${html.slice(0, i)}${extra}${html.slice(i)}` : html; };
   const parte = (titulo, corpo, cor, classe = '') => (corpo ? `<section class="parte ${classe}" style="--cor:${cor}"><h2>${titulo}</h2>${corpo}</section>` : '');
 
   const efeito = efeitoNoDia(d.notas?.voce, chega.tipo) || IMPACTO[chega.tipo] || '';
@@ -1022,7 +1029,7 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const obsData = d.dataDoFatoObs ? `<p class="subtitulo">${esc(d.dataDoFatoObs)}</p>` : '';
   const folhas = [
     { nome: en ? 'The facts' : 'O fato', tipo: 'noticia', cor: '#1C6FA8', corpo: [
-      parte(t('O que aconteceu'), d.oQueAconteceu ? `<div class="texto-lido abre">${comLide(d.oQueAconteceu, 'oQueAconteceu')}</div>${numerosHtml}` : '', COR_PARTE.fato),
+      parte(t('O que aconteceu'), d.oQueAconteceu ? `<div class="texto-lido abre">${depoisDoLide(comLide(d.oQueAconteceu, 'oQueAconteceu'), numerosHtml)}</div>` : '', COR_PARTE.fato),
       semLados ? parte(en ? 'Who said what' : 'Quem disse o quê', falasHtml, COR_PARTE.fala) : '',
       obsData || verHtml ? `<div class="parte">${obsData}${verHtml}</div>` : '',
       dc ? mapaHtml : ''] },
@@ -1563,6 +1570,12 @@ function calendario({ mes, dia, diasEdicao, diasMeus, hoje }) {
     </div>`;
 }
 
+/** Foto grande de um recorte; sem foto (ou se ela falhar), fica o desenho do assunto na cor da região. */
+function fotoPapel(item, dados) {
+  const regiao = item.regioes?.[0];
+  return `<span class="papel-foto" style="--cor:${corRegiao(regiao)}">${recorte(desenhosDe(item.titulo || '', 1, { caderno: 'geopolitica' })[0])}${item.imagem ? `<img src="${esc(item.imagem)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span>`;
+}
+
 /** O dia escolhido, compacto: destaque, os 5 fatos e o que você acompanhou. */
 function diaCompacto({ dia, edicao, carregando, meusDoDia, dados }) {
   const titulo = `<h3 class="dia-titulo">${esc(dataPorExtenso(dia))}</h3>`;
@@ -1572,26 +1585,15 @@ function diaCompacto({ dia, edicao, carregando, meusDoDia, dados }) {
   else {
     const d = edicao.destaque;
     corpo = `
-      <a class="linha-compacta destaque-compacto" href="#edicao/${esc(dia)}">
-        <span class="n">★</span>
-        <span><strong>${esc(d.titulo)}</strong><small>${emIngles() ? 'Highlight' : 'Destaque'} · ${esc(efeitoNoDia(d.notas?.voce, d.chegaEmVoce?.tipo))}</small></span>
-        <span class="icone i-seta" aria-hidden="true"></span>
-      </a>
-      ${(edicao.tambemImporta || []).map((t, i) => `
-        <button type="button" class="linha-compacta" data-fato="${esc(t.fatoId)}">
-          <span class="n">${i + 2}</span>
-          <span><strong>${esc(t.tituloPt)}</strong><small>${esc(dados.nomesRegioes[t.regioes[0]] || '')}</small></span>
-          <span class="icone i-seta" aria-hidden="true"></span>
-        </button>`).join('')}`;
+      <a class="noticia-papel grande" href="#edicao/${esc(dia)}">${fotoPapel(d, dados)}
+        <span class="papel-texto"><small>${emIngles() ? 'Geopolitics of the day' : 'Geopolítica do dia'}</small><strong>${esc(d.titulo)}</strong><small>${esc(efeitoNoDia(d.notas?.voce, d.chegaEmVoce?.tipo))}</small></span></a>
+      <div class="papeis-noticia">${(edicao.tambemImporta || []).map((x) => `
+        <button type="button" class="noticia-papel" data-fato="${esc(x.fatoId)}">${fotoPapel({ ...x, titulo: x.tituloPt }, dados)}
+          <span class="papel-texto"><small>${esc(dados.nomesRegioes[x.regioes[0]] || '')}</small><strong>${esc(x.tituloPt)}</strong></span></button>`).join('')}</div>`;
   }
   const meus = meusDoDia.length ? `
-    <p class="rotulo ouro" style="margin:14px 0 6px">${t('Você acompanhou')}</p>
-    ${meusDoDia.map((it) => `
-      <a class="linha-compacta" href="#analise-minha/${esc(it.id)}">
-        <span class="n" style="color:var(--ouro)">☆</span>
-        <span><strong>${esc(it.titulo)}</strong><small>${it.minha?.texto ? 'com a sua análise' : it.minha?.palpite ? 'com o seu palpite' : 'sem análise'}</small></span>
-        <span class="icone i-seta" aria-hidden="true"></span>
-      </a>`).join('')}` : '';
+    <h3 class="grupo-papel">${t('Você acompanhou')}</h3>
+    <div class="papeis-noticia">${meusDoDia.map((it) => linhaMeu(it, dados, 0)).join('')}</div>` : '';
   return `<div class="dia-compacto entrar-lado">${titulo}${corpo}${meus}</div>`;
 }
 
@@ -1657,17 +1659,18 @@ export function botaoAcompanhar(id, ativo, contagem, limite, cheio, guardado = f
   </div>`;
 }
 
-/** Uma notícia guardada: título, resumo e as fontes com link (abre mesmo semanas depois). */
-function linhaGuardada(item, i) {
+/** Uma notícia guardada: foto, título, resumo e as fontes com link (abre mesmo semanas depois). */
+function linhaGuardada(item, dados) {
+  const en = emIngles();
   const fontes = (item.materias || []).slice(0, 4);
   return `
-    <div class="cartao guardada-cartao" style="--i:${Math.min(i, 10)}">
-      <p class="rotulo">${esc(dataCurta(item.data))}${item.origem === 'destaque' ? ` · ${emIngles() ? 'story of the day' : 'destaque'}` : ''}</p>
-      <h3>${esc(item.titulo)}</h3>
+    <article class="noticia-papel grande">${fotoPapel(item, dados)}
+      <div class="papel-texto"><small>${en ? 'Saved on' : 'Guardada em'} ${esc(dataCurta(String(item.guardadaEm || item.data).slice(0, 10)))}${item.origem === 'destaque' ? (en ? ', geopolitics of the day' : ', geopolítica do dia') : ''}</small>
+      <strong>${esc(item.titulo)}</strong>
       ${item.resumo ? `<p>${esc(item.resumo)}</p>` : ''}
-      ${fontes.length ? `<ul class="guardada-fontes">${fontes.map((m) => `<li><a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.fonte)}</a></li>`).join('')}</ul>` : ''}
-      <button class="botao-texto" type="button" data-tirar-guardada="${esc(item.id)}">${emIngles() ? 'Remove' : 'Tirar das guardadas'}</button>
-    </div>`;
+      ${fontes.length ? `<p class="papel-fontes"><small>${en ? 'Read at' : 'Leia em'}</small>${fontes.map((m) => `<a href="${esc(m.link)}" target="_blank" rel="noopener">${esc(m.fonte)}</a>`).join('')}</p>` : ''}
+      <button class="botao-texto" type="button" data-tirar-guardada="${esc(item.id)}">${en ? 'Remove' : 'Tirar das guardadas'}</button></div>
+    </article>`;
 }
 
 // ---------- MEU ONDA ----------
@@ -1678,18 +1681,14 @@ function previa(texto, max = 110) {
   return linha.length > max ? `${linha.slice(0, max - 1)}…` : linha;
 }
 
+/** Uma notícia acompanhada, em recorte. A primeira de cada semana é a grande. */
 function linhaMeu(item, dados, i) {
-  const regiao = item.regioes?.[0];
+  const en = emIngles();
   const m = item.minha || {};
-  const resumo = m.texto ? previa(m.texto) : m.palpite ? `Palpite: ${previa(m.palpite)}` : 'Ainda sem análise';
+  const resumo = m.texto ? previa(m.texto) : m.palpite ? `${en ? 'Your guess' : 'Palpite'}: ${previa(m.palpite)}` : (en ? 'No analysis yet' : 'Ainda sem análise');
   return `
-    <a class="cartao-importa" href="#analise-minha/${esc(item.id)}" style="--i:${Math.min(i, 10)};grid-template-columns:1fr 64px;text-decoration:none;color:inherit">
-      <div>
-        <h3>${esc(item.titulo)}</h3>
-        <p>${m.texto ? '<span class="etiqueta pronta">Salva</span> ' : ''}${esc(resumo)}</p>
-      </div>
-      ${imagem({ url: item.imagem, regiao, nomeRegiao: dados.nomesRegioes[regiao], comCredito: false })}
-    </a>`;
+    <a class="noticia-papel${i ? '' : ' grande'}" href="#analise-minha/${esc(item.id)}">${fotoPapel(item, dados)}
+      <span class="papel-texto"><small>${esc(dataCurta(item.data))}</small><strong>${esc(item.titulo)}</strong><small class="${m.texto ? 'com-analise' : ''}">${m.texto ? '✓ ' : ''}${esc(resumo)}</small></span></a>`;
 }
 
 /** "Esta semana", "Semana passada" ou "16/11 – 22/11" para agrupar as anteriores. */
@@ -1744,16 +1743,16 @@ export function telaMeu({ situacao, nomeConta, hoje, anteriores, todos, limite, 
     const grupos = {};
     for (const it of anteriores) (grupos[nomeDaSemana(it.data, dataHoje)] ||= []).push(it);
     corpo = `
-      <p class="rotulo" style="margin:4px 0 8px">${en ? 'Today' : 'Hoje'} · ${hoje.length}/${limite}</p>
+      <h3 class="grupo-papel">${en ? 'Today' : 'Hoje'}<span>${en ? `${hoje.length} of ${limite}` : `${hoje.length} de ${limite}`}</span></h3>
       ${hoje.length
-        ? `<div class="importa cascata">${hoje.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`
+        ? `<div class="papeis-noticia">${hoje.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`
         : vazioVivo('olho', en ? 'Nothing followed today' : 'Nada acompanhado hoje', en ? 'Open a story and tap ☆ Follow to keep an eye on it.' : 'Abra uma notícia e toque em ☆ Acompanhar para ficar de olho nela.', '#primeira', en ? 'See today\'s stories' : 'Ver as notícias de hoje')}
       ${Object.entries(grupos).map(([semana, lista]) => `
-        <p class="rotulo" style="margin:18px 0 8px">${esc(semana)} · ${lista.length}</p>
-        <div class="importa cascata">${lista.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`).join('')}`;
+        <h3 class="grupo-papel">${esc(semana)}<span>${plural(lista.length, en ? 'story' : 'notícia', en ? 'stories' : 'notícias')}</span></h3>
+        <div class="papeis-noticia">${lista.map((it, i) => linhaMeu(it, dados, i)).join('')}</div>`).join('')}`;
   } else if (abaAtual === 'guardadas') {
     corpo = guardadas.length
-      ? `<div class="guardadas cascata">${guardadas.map((it, i) => linhaGuardada(it, i)).join('')}</div>`
+      ? `<div class="papeis-noticia">${guardadas.map((it) => linhaGuardada(it, dados)).join('')}</div>`
       : vazioVivo('noticia', en ? 'Nothing saved yet' : 'Nada guardado ainda', en ? 'Tap Save on any story to keep it here forever, with no daily limit.' : 'Toque em Guardar em qualquer notícia para ela ficar aqui para sempre, sem limite por dia.', '#primeira', en ? 'See today\'s stories' : 'Ver as notícias de hoje');
   } else {
     corpo = `<p class="subtitulo" style="margin-bottom:12px">${en ? 'Each day keeps the Onda edition and what you followed.' : 'Cada dia guarda sozinho a edição do Onda e o que você acompanhou.'}</p>${historico}`;

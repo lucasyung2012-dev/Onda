@@ -12,14 +12,14 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v83';
+const VERSAO = 'onda-v84';
 
 const ARQUIVOS_DO_APP = [
   './',
   'index.html',
   'css/estilo.css',
   'css/aula.css',
-  'css/recortes.css', 'css/jornal.css', 'css/leitura.css',
+  'css/recortes.css', 'css/jornal.css', 'css/leitura.css', 'css/recortes2.css',
   'js/app.js',
   'js/telas.js',
   'js/util.js',
