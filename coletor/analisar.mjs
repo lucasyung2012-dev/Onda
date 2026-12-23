@@ -27,10 +27,12 @@ import { perguntarIA, temIA } from './ia.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
 import { carregarChecadores, checarFato, passa, refinarNivel, atribuirTitulo, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 import { revisarDestaque, numerosSuspeitos } from './revisor.mjs';
+import { lerMaterias } from './abrir.mjs';
+import { cuidarTexto } from './cuidar.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
-const MAX_MATERIAS = 12;     // quantas matérias do destaque a IA lê
+const MAX_MATERIAS = 8;      // quantas matérias do destaque a IA lê (com o começo do texto, não só o resumo)
 
 const RAIZ = new URL('../', import.meta.url);
 const arquivo = (caminho) => new URL(caminho, RAIZ);
@@ -125,10 +127,12 @@ async function analisar(fato, hojeData) {
   const materias = [];
   for (const m of fato.materias) if (!vistas.has(m.fonte)) { vistas.add(m.fonte); materias.push(m); }
   for (const m of fato.materias) if (materias.length < MAX_MATERIAS && !materias.includes(m)) materias.push(m);
-  const usadas = materias.slice(0, MAX_MATERIAS);
+  // Abre as matérias: o resumo do feed tem só uma ou duas frases
+  const { lidas: usadas, abertas } = await lerMaterias(materias.slice(0, MAX_MATERIAS), { abrir: MAX_MATERIAS });
+  console.log(`  ${usadas.length} matérias (${abertas.filter((x) => x.texto).length} abertas)`);
 
   const texto = usadas.map((m, i) =>
-    `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nResumo: ${m.resumo || '(sem resumo)'}`).join('\n\n');
+    `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nTexto: ${m.resumo || '(sem resumo)'}`).join('\n\n');
 
   const usuario = `Hoje é ${hojeData} (horário de Brasília). Analise o acontecimento abaixo, usando apenas estas matérias:
 
@@ -315,6 +319,8 @@ async function principal() {
     console.log(`  Revisão ficou de fora: ${erro.message}`);
     diagnostico.revisao = erro.message.slice(0, 300); // fica anotado no destaque
   }
+
+  for (const x of cuidarTexto(analise)) console.log(`  Texto: ${x}`);
 
   // O selo final: a origem que a IA achou entra na conta, e o título de relato diz quem contou
   checagem = refinarNivel(checagem, destaque.materias, analise.origem);

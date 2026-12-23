@@ -222,24 +222,16 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: setTimeout(preencherTempo, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globoHtml: telas.secaoGlobo(telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia)), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, edicao: numeroDaEdicao(), aviso: mensagemDeAtraso() });
+    default: setTimeout(preencherTempo, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), historiasPrevia: historiasEmAndamento().map((h) => (emIngles() && h.nomeEn) || h.nome).join(' · '), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso() });
   }
 }
 
 /** O caderno de Geopolítica: o Hoje de sempre (destaque, análise, também importa, tema). */
 function cadernoGeopolitica() {
-  const { dados, analise } = estado;
-  const html = telas.telaHoje(analise, dados, telas.resumoIndicadores(estado.indicadores), estado.tema);
   // Sexta, sábado e domingo: atalho para "Sua semana no Onda"
   const diaSemana = new Date(`${hojeData()}T12:00:00-03:00`).getUTCDay();
-  return [5, 6, 0].includes(diaSemana) ? html.replace('<div class="atalhos cascata"', `${telas.atalhoSemana()}<div class="atalhos cascata"`) : html;
-}
-
-/** Número da edição do jornal: quantos dias de destaque já saíram (contando hoje). */
-function numeroDaEdicao() {
-  const dias = new Set((estado.edicoes?.edicoes || []).map((e) => e.data));
-  if (estado.analise?.dataReferencia) dias.add(estado.analise.dataReferencia);
-  return dias.size || 1;
+  const semana = [5, 6, 0].includes(diaSemana) ? telas.atalhoSemana() : '';
+  return telas.telaHoje(estado.analise, estado.dados, telas.resumoIndicadores(estado.indicadores), semana);
 }
 
 /** Acha um fato nas notícias de hoje (geopolítica), nas manchetes dos cadernos ou nas abas já abertas. */
@@ -300,6 +292,9 @@ function desenhar({ animar = true } = {}) {
 // ---------- Folha da notícia ----------
 
 let folhaAberta = false;
+let antesDaFolha = null; // para onde o foco volta quando a folha fecha
+const focarFolha = () => { conteudo.inert = true; document.querySelector('.topo').inert = true; document.querySelector('.abas').inert = true; folha.querySelector('[data-fechar-folha]').focus({ preventScroll: true }); };
+const soltarFoco = () => { conteudo.inert = false; document.querySelector('.topo').inert = false; document.querySelector('.abas').inert = false; antesDaFolha?.focus?.({ preventScroll: true }); antesDaFolha = null; };
 
 function contextoDoFato(id) {
   // Se o fato está no "Também importa", mostramos o título traduzido e o porquê.
@@ -327,6 +322,7 @@ function abrirFolha(id) {
     folha.classList.add('aberta');
     veu.classList.add('aberto');
   }));
+  if (!folhaAberta) { antesDaFolha = document.activeElement; focarFolha(); }
   if (!folhaAberta) history.pushState({ folha: id }, '', location.href); // "voltar" fecha a folha
   folhaAberta = true;
 }
@@ -338,6 +334,7 @@ function fecharFolha({ veioDoVoltar = false } = {}) {
   folha.classList.remove('aberta', 'arrastando');
   veu.classList.remove('aberto');
   document.body.classList.remove('travado');
+  soltarFoco();
   setTimeout(() => { if (!folhaAberta) { folha.hidden = true; veu.hidden = true; } }, 380);
   if (!veioDoVoltar && history.state?.folha) history.back();
 }

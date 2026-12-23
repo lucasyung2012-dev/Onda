@@ -10,7 +10,7 @@ import { ler } from './config.js';
 
 const EN = {
   // Abas e topo
-  'Hoje': 'Today', 'Jornal': 'Paper', 'Primeira página': 'Front page', 'Em uma frase': 'In one sentence', 'O que aconteceu': 'What happened', 'Temas': 'Topics', 'Explorar': 'Explore', 'Meu Onda': 'My Onda',
+  'Início': 'Home', 'Voltar': 'Back', 'Buscar': 'Search', 'Notícias de hoje': 'Today’s news', 'Arquivo': 'Archive', 'Hoje': 'Today', 'Jornal': 'Paper', 'Primeira página': 'Front page', 'Em uma frase': 'In one sentence', 'O que aconteceu': 'What happened', 'Temas': 'Topics', 'Explorar': 'Explore', 'Meu Onda': 'My Onda',
   'do mundo até você': 'from the world to you', 'Configurações': 'Settings',
   // Hoje
   'Radar de hoje': "Today's radar", 'Destaque do dia': 'Story of the day', 'Como chega em você': 'How it reaches you',

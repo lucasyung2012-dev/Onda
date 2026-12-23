@@ -36,7 +36,7 @@ concurrency:
 jobs:
   coletar:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - name: Baixar o repositório
         uses: actions/checkout@v5
@@ -59,6 +59,16 @@ jobs:
 
       - name: Coletar as notícias
         run: node coletor/coletar.mjs
+
+      # Traduz as manchetes estrangeiras (modelo menor, cada uma só uma vez).
+      # Se falhar, elas ficam na língua original e a coleta segue.
+      - name: Manchetes em português
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          GROQ_MODELO: openai/gpt-oss-20b
+        run: node coletor/manchetes.mjs
 
       # Dólar, euro, petróleo, Selic e inflação. Se falhar, a coleta segue.
       - name: Atualizar os indicadores

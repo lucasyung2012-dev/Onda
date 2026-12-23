@@ -31,6 +31,7 @@
 // =============================================================
 
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { semMarcas } from './cuidar.mjs';
 import { perguntarIA, temIA } from './ia.mjs';
 import * as fila from './fila.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
@@ -239,10 +240,10 @@ ${anteriores.length ? anteriores.map((t) => `${t.data}: ${t.titulo}`).join('\n')
 
 Escreva a abertura da aula. JSON:
 {"titulo": "<nome do tema>", "pergunta": "<a grande pergunta>",
- "emUmaFrase": "<a resposta em uma frase>",
+ "emUmaFrase": "<a resposta em uma frase de até 25 palavras, que um estudante de 13 anos entenda>",
  "paraComecarIdeia": "<a ideia principal da introdução em UMA frase curta, até 140 caracteres>",
  "paraComecar": "<3 a 4 parágrafos separados por \\n\\n que expliquem o assunto do zero, para quem nunca ouviu falar>",
- "glossario": [{"termo": "<termo difícil>", "definicao": "<explicação simples>"}],
+ "glossario": [{"termo": "<termo difícil; os 4 mais necessários primeiro>", "definicao": "<explicação simples, até 18 palavras>"}],
  "fatosRapidos": [{"rotulo": "<ex.: 'Criada em', 'Sede', 'Membros'>", "valor": "<valor curto que está nos textos, ex.: '1949', 'Bruxelas', '32 países'>"}],
  "lugar": "<o lugar mais ligado ao tema para marcar no mapa (ex.: a sede), com o país, ex.: 'Bruxelas, Bélgica'; string vazia se o tema não tiver um lugar>",
  "ligacoes": [{"data": "<data do tema anterior, copiada da lista>", "porque": "<o que os dois temas têm em comum, em 1 frase>"}]}
@@ -282,7 +283,7 @@ Conte como chegamos até aqui. JSON:
 {"historiaIdeia": "<a ideia principal deste capítulo em UMA frase curta, até 140 caracteres>",
  "historia": "<4 a 6 parágrafos separados por \\n\\n, em ordem cronológica, como capítulos de uma história>",
  "linhaDoTempo": [{"quando": "<ano ou data que está nos textos>", "oQue": "<o que aconteceu>", "fonte": <índice [n] do texto>}]}
-Linha do tempo: 6 a 12 marcos, só com datas que aparecem nos textos, um marco por acontecimento (não repita o mesmo fato em duas datas, como "processo de adesão" e "entrada oficial"), escritas em português (ex.: "julho de 1944", "27 de dezembro de 1945").`, 4000, (r) => {
+Linha do tempo: 5 marcos, os que mais mudaram a história, cada um em até 15 palavras, só com datas que aparecem nos textos, um marco por acontecimento (não repita o mesmo fato em duas datas, como "processo de adesão" e "entrada oficial"), escritas em português (ex.: "julho de 1944", "27 de dezembro de 1945").`, 4000, (r) => {
     if (!r.historia) throw new Error('sem história');
     r.linhaDoTempo = (r.linhaDoTempo || []).filter((l) => l.quando && l.oQue).map((l) => ({ ...l, fonte: fonteValida(l.fonte) ? l.fonte : null }));
   }));
@@ -296,11 +297,14 @@ ${material(artigos, PALAVRAS.funcionamento)}
 Explique como o tema funciona por dentro. JSON:
 {"comoFuncionaIdeia": "<a ideia principal deste capítulo em UMA frase curta, até 140 caracteres>",
  "comoFunciona": "<3 a 5 parágrafos separados por \\n\\n: regras, quem decide, quem paga, quem manda, como as peças se encaixam>",
+
+ "exemplo": "<UM exemplo concreto que está nos textos (um caso, um país, uma pessoa pública, um produto) mostrando o tema funcionando, até 45 palavras; vazio se os textos não trazem>",
  "numeros": [{"valor": "<número exatamente como nos textos, com unidade>", "significado": "<o que ele mostra>", "fonte": <índice [n]>}],
  "voceSabia": ["<1 ou 2 curiosidades surpreendentes e verdadeiras que estão nos textos, em 1 frase cada>"]}
-Números: 3 a 6, só os que aparecem nos textos. Prefira os mais recentes; se o número for de um ano específico, diga o ano no "significado" (ex.: "PIB da UE em 2010"). Têm de ser QUANTIDADES que ajudam a entender o tema (valores em dinheiro, porcentagens, número de membros, população, produção...), nunca um ano sozinho.`, 3500, (r) => {
+Números: 3 a 5, os mais importantes primeiro, só os que aparecem nos textos. Prefira os mais recentes; diga sempre o ano no "significado" quando o texto informar (ex.: "PIB da UE em 2010"). Têm de ser QUANTIDADES que ajudam a entender o tema (valores em dinheiro, porcentagens, número de membros, população, produção...), nunca um ano sozinho.`, 3500, (r) => {
     if (!r.comoFunciona) throw new Error('sem funcionamento');
     r.numeros = (r.numeros || []).filter((n) => n.valor && n.significado && fonteValida(n.fonte)).slice(0, 6);
+    r.exemplo = typeof r.exemplo === 'string' ? r.exemplo.trim() : '';
     r.voceSabia = (r.voceSabia || []).filter((v) => typeof v === 'string' && v.trim()).slice(0, 2);
   }));
 
@@ -506,6 +510,10 @@ async function principal() {
     console.log(`  Conferência fora da Wikipedia ficou de fora: ${erro.message}`);
     aula.diagnostico = { ...(aula.diagnostico || {}), fora: erro.message };
   }
+
+  // Marcas de fonte no meio do texto ("(fonte [2])") não vão para o app
+  const limpar = (o) => { for (const [k, v] of Object.entries(o || {})) if (!['link', 'url', 'fontes', 'imagem', 'revisao', 'diagnostico'].includes(k)) { if (typeof v === 'string') o[k] = semMarcas(v); else if (v && typeof v === 'object') limpar(v); } };
+  limpar(aula);
 
   const edicao = {
     status: 'ok',

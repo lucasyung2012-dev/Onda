@@ -306,6 +306,7 @@ export async function revisarTema(aula, textoDasFontes) {
   // 2. A IA revisa o resto (com trechos das fontes que tocam nos mesmos assuntos)
   const partes = [
     ['emUmaFrase', aula.emUmaFrase],
+    ['exemplo', aula.exemplo],
     ...(aula.mitos || []).map((m, i) => [`mitos[${i}].verdade`, m.verdade]),
     ...(aula.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
     ['chegaEmVoce.texto', aula.chegaEmVoce?.texto],

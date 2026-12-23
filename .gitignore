@@ -13,6 +13,7 @@ data/noticias/
 data/app/hoje.json
 data/app/area-*.json
 data/app/capas.json
+data/app/manchetes.json
 data/app/indicadores.json
 data/app/boletim.json
 data/relatorio-coleta.json

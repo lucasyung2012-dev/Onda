@@ -28,6 +28,8 @@ import { perguntarIA, temIA } from './ia.mjs';
 import { revisarCaderno } from './revisor.mjs';
 import { buscarOutrasLinhas } from './linhas.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
+import { lerMaterias } from './abrir.mjs';
+import { cuidarTexto } from './cuidar.mjs';
 import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -54,28 +56,6 @@ const MODELO_MAIOR = 'openai/gpt-oss-120b'; // a análise completa pede o modelo
 const PAUSA = Number(process.env.PAUSA_IA ?? 65000); // limite por minuto do plano gratuito
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const limparHtml = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&quot;|&#34;|&ldquo;|&rdquo;/g, '"')
-  .replace(/&#0?39;|&apos;|&rsquo;|&lsquo;/g, "'").replace(/&amp;/g, '&').replace(/&[a-z]+;|&#\d+;/gi, ' ').replace(/\s+/g, ' ').trim();
-
-/**
- * Abre uma matéria e devolve a foto principal (a do link compartilhado) e o
- * começo do texto. O texto só serve para a IA entender o fato: não é publicado.
- */
-async function abrirMateria(link) {
-  try {
-    const r = await fetch(link, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OndaRadar/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(10000) });
-    if (!r.ok) return { foto: '', texto: '' };
-    const html = (await r.text()).slice(0, 600000);
-    const tag = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image(?::secure_url)?|twitter:image)["'][^>]*>/i);
-    const url = tag && (tag[0].match(/content=["']([^"']+)/i) || [])[1];
-    const limpo = html.replace(/<(script|style|noscript|aside|nav|footer|header|form|figure)\b[\s\S]*?<\/\1>/gi, ' ');
-    const corpo = (limpo.match(/<article\b[\s\S]*?<\/article>/i) || [limpo])[0];
-    const paragrafos = [...corpo.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => limparHtml(m[1]))
-      .filter((p) => p.length >= 80 && !/cookies|newsletter|assine|inscreva-se|todos os direitos|publicidade/i.test(p));
-    return { foto: url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '', texto: [...new Set(paragrafos)].join(' ').slice(0, 1400) };
-  } catch { return { foto: '', texto: '' }; }
-}
-
 /** Próximo caderno do rodízio que ainda não saiu nesta volta e tem notícia boa hoje. */
 function escolherCaderno(indice, porArea) {
   const usados = indice.usados || [];
@@ -87,7 +67,6 @@ function escolherCaderno(indice, porArea) {
   return ordem.find((a) => (porArea[a] || []).length) || null;
 }
 
-const maisLongo = (a, b) => (String(b || '').length > String(a || '').length ? b : a || '');
 const textoDas = (lidas, doDia = lidas.length) => lidas.map((m, i) =>
   `[${i}] ${m.fonteNome} (${m.pais})${i >= doDia ? ' — DE DIAS ANTERIORES, só contexto' : ''} — ${m.publicadoEm || ''}\nTítulo: ${m.titulo}\nTexto: ${m.resumo || '(sem resumo)'}`).join('\n\n');
 
@@ -247,18 +226,15 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     ? await buscarOutrasLinhas(escolha.palavras, { jaUsadas: doFato.map((m) => m.link), dias: 7, maximo: 4, minimo: 2 }).catch(() => []) : [];
 
   // 2. Leitura: abre as matérias (texto para a IA e foto para a capa)
-  const abertas = await Promise.all(materias.slice(0, 6).map((m) => abrirMateria(m.link)));
   // O revisor precisa ler o MESMO que quem escreveu: o texto entra no lugar do resumo
-  const lidas = [...materias.map((m, i) => ({ ...m, resumo: maisLongo(m.resumo, abertas[i]?.texto) })), ...anteriores];
-  const cota = Math.max(350, Math.min(1400, Math.floor(8500 / lidas.length))); // cabe no limite por minuto
-  for (const m of lidas) m.resumo = String(m.resumo || '').slice(0, cota);
-  console.log(`  ${materias.length} matérias (${abertas.filter((x) => x.texto).length} abertas) + ${anteriores.length} de contexto`);
+  const { lidas, abertas } = await lerMaterias([...materias, ...anteriores]);
+  console.log(`  ${materias.length} matérias (${abertas.slice(0, materias.length).filter((x) => x.texto).length} abertas) + ${anteriores.length} de contexto`);
 
   // Fotos: as das próprias matérias (sem repetir), com o crédito do veículo
   const fotos = [...new Map(doFato.filter((m) => m.imagem).map((m) => [m.imagem, { url: m.imagem, credito: m.fonteNome }])).values()].slice(0, 4);
   // Sem foto no feed? Usa a principal de cada matéria aberta (29/11: o foguete saiu sem foto)
   abertas.forEach(({ foto }, i) => {
-    if (foto && fotos.length < 3 && !fotos.some((f) => f.url === foto)) fotos.push({ url: foto, credito: materias[i].fonteNome });
+    if (foto && fotos.length < 3 && !fotos.some((f) => f.url === foto)) fotos.push({ url: foto, credito: lidas[i].fonteNome });
   });
 
   // 3. Análise completa; se falhar, a versão curta
@@ -289,7 +265,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     credito: fotos[0]?.credito || '',
     fotos,
     fontes: fato.fontes,
-    fontesUsadas: lidas.map((m) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(anteriores.includes(m) ? { antes: true } : {}) })),
+    fontesUsadas: lidas.map((m, i) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(i >= materias.length ? { antes: true } : {}) })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
   // 4. Olhares (opcional): só entra se houver mesmo mais de um lado
@@ -312,6 +288,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
   } catch (erro) {
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
   }
+  for (const x of cuidarTexto(edicao)) console.log(`  Texto: ${x}`);
   // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
   const soBrasil = doFato.every((m) => m.pais === 'Brasil');
   const checagem = await checarFato({ materias: doFato, palavras: escolha.palavras, soBrasil }, await carregarChecadores().catch(() => []))
