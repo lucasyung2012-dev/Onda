@@ -1757,8 +1757,7 @@ export function folhaFato(fato, dados, contexto = {}) {
     <p class="folha-meta">${logosFontes(fato.materias.map((m) => m.fonte), dados, fato.fontes)}<span>${tempoRelativo(fato.maisRecente)}</span></p>
     <div class="folha-acoes">${contexto.botao || ''}${botaoOuvir('fato', { pequeno: true })}</div>
     ${contexto.porQueImporta ? `<div class="importa-caixa"><strong>${t('Por que importa')}</strong><p>${esc(contexto.porQueImporta)}</p></div>` : ''}
-    ${resumo ? `<section class="folha-parte"><h3>${en ? 'In short' : 'Em poucas palavras'}</h3><p class="folha-resumo">${esc(resumo)}</p>
-      <small>${en ? 'From' : 'Texto de'} ${esc(de)}${outraLingua ? ', na língua original' : ''}</small></section>` : ''}
+    ${resumo ? `<section class="folha-parte"><h3>${en ? 'In short' : 'Em poucas palavras'}</h3><small>${en ? 'From' : 'Texto de'} ${esc(de)}${outraLingua ? ', na língua original' : ''}</small><p class="folha-resumo"${outraLingua ? ` lang="${esc(fato.resumoIdioma || fato.materias[0]?.idioma || '')}"` : ''}>${esc(resumo)}</p></section>` : ''}
     ${aMais.length ? `<section class="folha-parte"><h3>${en ? 'What others add' : 'O que outros contam'}</h3>
       <div class="outros-contam">${aMais.map((m) => `<a href="${esc(m.link)}" target="_blank" rel="noopener noreferrer"><span>${logoFonte(m.fonte, dados.dominios?.[m.fonte])}<strong>${esc(m.fonte)}</strong></span><p>${esc(resumoLimpo(m.resumo))}</p></a>`).join('')}</div></section>` : ''}
     <div class="etiquetas">${fato.regioes.slice(0, 2).map((r) => etiquetaRegiao(r, dados)).join('')}${etiquetaTema(fato.temas[0], dados)}</div>

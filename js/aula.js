@@ -91,12 +91,16 @@ const ALBUM = 'onda-album';
 /** As datas dos temas que você já colou (as aulas terminadas antes do álbum também contam). */
 export function coladas() {
   try {
-    const lista = new Set(JSON.parse(localStorage.getItem(ALBUM)) || []);
+    const guardada = JSON.parse(localStorage.getItem(ALBUM));
+    if (guardada) return guardada;
+    // Primeira vez: entram as aulas que você já tinha terminado. Depois, só o que você colar.
+    const lista = new Set();
     for (let i = 0; i < localStorage.length; i++) {
       const m = localStorage.key(i).match(/^onda-aula-(\d{4}-\d\d-\d\d)$/);
       const total = m && Number(localStorage.getItem(`onda-aula-total-${m[1]}`));
       if (total && Number(localStorage.getItem(m[0])) >= total - 1) lista.add(m[1]);
     }
+    localStorage.setItem(ALBUM, JSON.stringify([...lista]));
     return [...lista];
   } catch { return []; }
 }
@@ -163,6 +167,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
     ${h(en ? 'The basics' : 'O básico')}
     ${foto(outraFoto(), 'inclinada', 5)}
     <p class="frase-marcada">${marcaTexto(semMarcas(tema.emUmaFrase), termos)}</p>
+    ${tema.paraComecarIdeia ? `<p>${esc(semMarcas(tema.paraComecarIdeia))}</p>` : ''}
     ${tema.paraComecar ? extra(en ? 'Read more' : 'Ler mais', paragrafos(tema.paraComecar)) : ''}
     ${fatos.length ? `<ul class="etiquetas-papel">${fatos.map((f, i) => `<li style="--i:${i}">${recorte(des(`${f.valor} ${f.rotulo}`)[0])}<div><small>${esc(f.rotulo)}</small><strong>${esc(f.valor)}</strong>${marcaFora(f.checagem)}</div></li>`).join('')}</ul>` : ''}
     ${tema.holograma ? extra(en ? 'On the map' : 'No mapa', holograma(tema.holograma)) : ''}
@@ -185,8 +190,9 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
     const partes = tema.comoFunciona.split(/\n+/).map((x) => semMarcas(x).trim()).filter(Boolean);
     slide('funciona', en ? 'How it works' : 'Como funciona', 'empurra', `
       ${h(en ? 'How it works' : 'Como funciona')}
+      ${tema.comoFuncionaIdeia ? `<p class="ideia-aula">${esc(semMarcas(tema.comoFuncionaIdeia))}</p>` : ''}
       <div class="gibi">${partes.map((x, i) => `<figure class="quadro q${i % 4}"><div class="cena">${des(x, 3).map((d, k) => recorte(d, `c${k}`)).join('')}<b>${i + 1}</b></div><figcaption>${esc(x)}</figcaption></figure>`).join('')}</div>
-      ${extra(en ? 'A real example' : 'Um exemplo de verdade', tema.exemplo ? `<p>${esc(semMarcas(tema.exemplo))}</p>` : '')}
+      ${tema.exemplo ? `<div class="exemplo"><h3>${en ? 'A real example' : 'Um exemplo de verdade'}</h3><p>${esc(semMarcas(tema.exemplo))}</p></div>` : ''}
       ${extra(en ? 'Who is who' : 'Quem é quem', (tema.atores || []).map((x) => `<p><strong>${esc(x.nome)}</strong><br>${esc(semMarcas(x.quer))}</p>`).join(''))}`);
   }
 
@@ -205,6 +211,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
     const datas = tema.linhaDoTempo || [];
     slide('historia', en ? 'How we got here' : 'Como chegamos aqui', 'rola', `
       ${h(en ? 'How we got here' : 'Como chegamos aqui')}
+      ${tema.historiaIdeia ? `<p class="ideia-aula">${esc(semMarcas(tema.historiaIdeia))}</p>` : ''}
       ${datas.length ? `<div class="filme">
         ${datas.map((l, i) => `<div class="troca" data-r-i="${i}"${i ? ' hidden' : ''}>${recorte(des(l.oQue)[0], 'g')}<strong class="ano-grande">${esc(l.quando)}</strong><p>${esc(semMarcas(l.oQue))}</p>${marcaFora(l.checagem)}</div>`).join('')}
         ${datas.length > 1 ? `<label class="regua-tempo"><span class="so-leitor">${en ? 'Drag through time' : 'Arraste no tempo'}</span><input type="range" min="0" max="${datas.length - 1}" step="1" value="0" data-r-tempo aria-valuetext="${esc(datas[0].quando)}"><span aria-hidden="true"><b>${esc(datas[0].quando)}</b><em>${en ? 'drag' : 'arraste'}</em><b>${esc(datas.at(-1).quando)}</b></span></label>` : ''}</div>` : ''}
@@ -228,7 +235,7 @@ export function telaAula(tema, temasAnteriores = [], { lidas = [] } = {}) {
     slide('mitos', en ? 'Tear up the myth' : 'Rasgue o mito', 'cai', `
       ${h(en ? 'Tear up the myth' : 'Rasgue o mito')}
       <div class="papeis-mito">${tema.mitos.map((m, i) => { const frase = `<span>${esc(semMarcas(m.mito))}</span>`; return `
-        <div class="papel-mito" style="--g:${[-1.2, 0.9, -0.6][i % 3]}deg"><div class="verdade" aria-live="polite"><s>${esc(semMarcas(m.mito))}</s><b>${en ? 'Actually' : 'Na verdade'}</b><p>${esc(semMarcas(m.verdade))}</p></div>
+        <div class="papel-mito" style="--g:${[-1.2, 0.9, -0.6][i % 3]}deg"><div class="verdade" tabindex="-1"><s>${esc(semMarcas(m.mito))}</s><b>${en ? 'Actually' : 'Na verdade'}</b><p>${esc(semMarcas(m.verdade))}</p></div>
           <button type="button" class="mentira" data-r="rasgar"><span class="so-leitor">${en ? 'Myth: ' : 'Mito: '}</span><span class="metade a">${frase}</span><span class="metade b" aria-hidden="true">${frase}</span></button></div>`; }).join('')}</div>`);
   }
 
@@ -328,7 +335,7 @@ const TOQUES = {
     }, menosMovimento() ? 0 : 260);
   },
   trocar(b) { som(b.closest('.s-numeros') ? 'ficha' : 'pagina'); trocar(b.closest('.cartao-aula'), Number(b.dataset.i)); },
-  rasgar(b) { const m = b.closest('.papel-mito'); if (m.classList.contains('rasgado')) return; m.classList.add('rasgado'); b.disabled = true; som('rasgo'); },
+  rasgar(b) { const m = b.closest('.papel-mito'); if (m.classList.contains('rasgado')) return; m.classList.add('rasgado'); m.querySelector('.verdade').focus({ preventScroll: true }); b.disabled = true; som('rasgo'); },
   colar(b) {
     const premio = b.closest('.cartao-aula').querySelector('.premio');
     colar(premio.dataset.rTema);

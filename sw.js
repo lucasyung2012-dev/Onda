@@ -12,7 +12,7 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v74';
+const VERSAO = 'onda-v75';
 
 const ARQUIVOS_DO_APP = [
   './',
@@ -47,6 +47,9 @@ const ARQUIVOS_DO_APP = [
   'assets/icones/icone-192.png',
   'assets/icones/icone-512.png',
   'assets/icones/apple-touch-icon.png',
+  // Desenhos e sons da aula: funcionam sem internet
+  ...('airplane anatomical-heart baby balance-scale ballot-box-with-ballot bank bar-chart bitcoin bomb bone books brain bullseye bust-in-silhouette busts-in-silhouette calendar camera castle chains chart-decreasing chart-increasing check-mark-button church clapper-board classical-building coin cow credit-card crossed-swords crown currency-exchange deciduous-tree dna dove drop-of-blood droplet drum egg electric-plug eyes factory fire flag-brazil flag-china flag-european-union flag-france flag-germany flag-india flag-japan flag-russia flag-ukraine flag-united-kingdom flag-united-states gear globe-showing-americas graduation-cap guitar handshake headphone herb high-voltage hospital hot-beverage hourglass-not-done house iceberg judge key laptop leopard light-bulb locked locomotive lungs magnifying-glass-tilted-left man-scientist mantelpiece-clock microbe microscope military-helmet mobile-phone mobile-phone-with-arrow money-bag musical-notes newspaper office-building oil-drum old-man package party-popper people-hugging performing-arts petri-dish pill police-officer prohibited puzzle-piece racing-car radioactive rat receipt recycling-symbol red-question-mark robot rocket satellite satellite-antenna scroll seedling sheaf-of-rice shield ship shopping-cart soccer-ball speech-balloon sports-medal star stethoscope sun syringe television test-tube thermometer trophy tropical-fish united-nations video-game warning water-wave wind-face woman woman-health-worker woman-technologist world-map').split(' ').map((n) => `assets/desenhos/${n}.svg`),
+  ...('abre-1 amassa-1 amassa-2 carimbo-1 carimbo-2 carimbo-3 carta-1 carta-2 carta-3 carta-4 carta-5 cola-1 cola-2 cola-3 dado-1 dado-2 dado-3 embaralha-1 ficha-1 ficha-2 ficha-3 jornal-1 jornal-2 leque-1 leque-2 mar-1 mar-2 moeda-1 moeda-2 pagina-1 pagina-2 pagina-3 passos-1 premio-1 premio-2 rasgo-1 rasgo-2 rasgo-3 tique-1 tique-2').split(' ').map((n) => `assets/sons/${n}.mp3`),
 ];
 
 // Instalação: guarda os arquivos do app.

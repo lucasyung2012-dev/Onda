@@ -63,7 +63,9 @@ export async function completar(fatos, porId, abrir = abrirMateria) {
   await Promise.all(Array.from({ length: JUNTAS }, async () => {
     for (let n = fila.shift(); n; n = fila.shift()) {
       const { foto, descricao, texto } = await abrir(n.link);
-      n.completada = true;
+      // Página fora do ar: tenta de novo nas próximas coletas (até 3 vezes)
+      n.tentativas = (n.tentativas || 0) + 1;
+      if (foto || descricao || texto || n.tentativas >= 3) n.completada = true;
       const resumo = [descricao, texto].find((x) => resumoServe(x, n.titulo));
       if (!resumoServe(n.resumo, n.titulo) && resumo) { n.resumo = cortarNaFrase(resumo); mudou++; }
       if (!n.imagem && foto) { n.imagem = foto; n.imagemCredito = n.fonteNome; mudou++; }

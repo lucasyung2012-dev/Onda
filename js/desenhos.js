@@ -8,9 +8,9 @@
 
 const PALAVRAS = {
   'dna': 'dna gene genes genetic genom crispr cromoss hereditar',
-  'microbe': 'celula celulas celular bacteria virus micro patogen infec dst',
+  'microbe': 'bacteria virus micro patogen infec dst',
   'microscope': 'pesquis laborator cientif cientist estudo ensaio experiment biolog tecido',
-  'petri-dish': 'cultivo cultura cultivad embriao embriona',
+  'petri-dish': 'celula celulas celular cultivo cultura cultivad embriao embriona',
   'test-tube': 'teste quimic amostra compost reagent',
   'syringe': 'vacina injec dose terapia aplicac transplant',
   'pill': 'remedio medicament farmac droga tratament comprimid',

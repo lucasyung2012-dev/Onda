@@ -90,3 +90,11 @@ h1, h2, h3, .topo-mar h1, .capa h2, .cartaz-texto strong, .mosaico-peca > strong
 /* A capa vira foto impressa: borda de papel e cantos retos */
 .heroi .heroi-capa, .cartao-lado, .mare-cartao, .trinta, .figura-fala, .balao, .lados article { border-radius: 4px !important; }
 .heroi .heroi-capa { box-shadow: 0 3px 4px rgba(10, 20, 30, 0.3) !important; }
+
+@media (min-width: 768px) { .cartazes { grid-template-columns: minmax(0, 1fr); margin: 0; padding: 8px 4px 14px; } .cartaz-texto strong { overflow-wrap: anywhere; } }
+/* iPad: a coluna da esquerda continua embaixo, sem esperar a da direita */
+@media (min-width: 768px) {
+  .inicio-grade { grid-template-rows: auto auto 1fr; }
+  .inicio-grade > :nth-child(1) { grid-area: 1 / 1; } .inicio-grade > :nth-child(2) { grid-area: 1 / 2 / 4 / 3; }
+  .inicio-grade > :nth-child(3) { grid-area: 2 / 1; } .inicio-grade > :nth-child(4) { grid-area: 3 / 1; }
+}

@@ -126,7 +126,7 @@ async function gravar(roteiro, nome) {
   let voz = '';
   if (process.env.KOKORO) {
     await writeFile(texto, roteiro, 'utf8');
-    const k = spawnSync(process.env.PYTHON || 'python3', [caminho('coletor/voz.py'), texto, wav, VOZES[nome]], { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 15 * 60 * 1000 });
+    const k = spawnSync(process.env.PYTHON || 'python3', [caminho('coletor/voz.py'), texto, wav, VOZES[nome]], { encoding: 'utf8', maxBuffer: 1 << 26, timeout: 5 * 60 * 1000 });
     await rm(texto, { force: true });
     if (k.status === 0) voz = VOZES[nome];
     else console.log(`  Kokoro falhou, vai o Piper: ${(k.stderr || k.error?.message || '').slice(-300)}`);
