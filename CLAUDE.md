@@ -12,7 +12,7 @@ Jornal pessoal no celular e no iPad (PWA em português, com versão em inglês).
 ## Estrutura
 - `index.html`, `js/`, `css/`, `sw.js`: o app. `js/app.js` cuida de rotas e toques, `js/telas.js` do HTML, `js/aula.js` das aulas, `js/meus.js` dos dados de quem usa.
 - CSS em camadas, a última vence: `estilo`, `aula`, `recortes`, `jornal`, `leitura`, `recortes2` (ordem do `index.html`).
-- `coletor/`: os robôs. `coletar` (notícias), `caderno` (seção certa, sem IA), `analisar` (geopolítica), `destaque-caderno`, `tema`, `desafio`, `revisor` e `travas` (conferência), `cofre` (cadeado).
+- `coletor/`: os robôs. `coletar` (notícias), `caderno` (confere a seção de cada notícia, sem IA), `analisar` (geopolítica), `destaque-caderno`, `tema`, `desafio`, `revisor` e `travas` (conferência), `cofre` (cadeado).
 - `.github/workflows/`: `coletar` a cada 3 h, `analisar` de manhã, `publicar` a cada push na `main`.
 - `worker/`: Cloudflare (login do Google e despertador do robô). `docs/`: visão e guia do Google Drive.
 - `teste/`: o teste rápido e a edição inventada.

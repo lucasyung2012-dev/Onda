@@ -56,6 +56,11 @@ async function regras() {
   caso('economia', 'Partido escolhe candidato', 'https://exemplo.com.br/politica/x/', 'brasil');
   caso('tecnologia', 'Celular cai de preço em até 12x sem juros', 'https://exemplo.com.br/x/', 'fora');
   caso('tecnologia', 'Montadora derruba preços de carro elétrico', 'https://exemplo.com.br/x/', 'tecnologia');
+  caso('brasil', 'Empresa lança foguete', 'https://www.poder360.com.br/poder-tech/x/', 'ciencia');
+  caso('brasil', 'Bolsa cai no fim do dia', 'https://www.poder360.com.br/poder-economia/x/', 'economia');
+  caso('brasil', 'Lula recebe presidente francês', 'https://www.poder360.com.br/poder-internacional/x/', 'brasil');
+  caso('tecnologia', 'Console sai do ar', 'https://canaltech.com.br/games/x/', 'games');
+  caso('cultura', 'Museu abre mostra', 'https://www.estadao.com.br/cultura/artes/x/', 'cultura');
   const { chavesDaSenha, trancar, destrancar } = await import('../coletor/cofre.mjs');
   const chaves = chavesDaSenha('senha de teste');
   const texto = Buffer.from('segredo de teste');

@@ -370,7 +370,7 @@ async function principal() {
     f.area = certo.area;
     if (certo.duvida) f.duvida = true;
   }
-  if (mudancas.length) console.log(`Notícias que mudaram de caderno: ${mudancas.length}\n  ${mudancas.slice(0, 40).join('\n  ')}`);
+  if (mudancas.length) console.log(`Notícias que mudaram de caderno: ${mudancas.length}\n  ${mudancas.slice(0, 150).join('\n  ')}`);
 
   // Resumo e foto que faltam nas notícias mais vistas de cada caderno (sem IA)
   try {
