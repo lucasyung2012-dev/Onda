@@ -200,3 +200,41 @@ article.noticia-papel { cursor: default; }
   .pagina-destaque .capa-leitura:not(:has(.capa-leitura-foto)) .capa-leitura-texto { grid-column: 1 / -1; padding-left: 76px !important; }
 }
 .semana-gotas i b { display: block; rotate: -45deg; font: 800 17px/1 var(--fonte, sans-serif); }
+
+/* v89: o globo de girar no Início e, no iPad, colunas que terminam juntas (sem buraco) */
+.janela-globo { display: grid; gap: 12px; align-content: center; justify-items: center; margin-top: 4px; padding: 26px 16px 28px; }
+.janela-globo p { justify-self: start; margin: 0; font-size: 15px; color: #B9DAD9; }
+.janela-globo .globo-caixa { width: 100%; }
+.janela-globo #globo { max-width: 330px; touch-action: pan-y; }
+.janela-globo .globo-dias button { background: rgba(111, 243, 228, 0.12); border-color: rgba(111, 243, 228, 0.4); color: #DDFBF6; }
+.janela-globo .globo-dias button.ativo { background: #FFC93C; border-color: transparent; color: #15222E; }
+.janela-globo #globo-cartao { width: 100%; }
+.janela-globo .globo-cartao { background: rgba(4, 19, 29, 0.72); border-color: rgba(111, 243, 228, 0.35); border-radius: 4px; color: #fff; }
+.janela-globo .globo-cartao small { color: #FFC93C; } .janela-globo .globo-cartao > span:last-child { color: #6FF3E4; }
+@media (max-width: 767px) {
+  .inicio-grade { display: flex; flex-direction: column; }
+  .inicio-grade > .coluna { display: contents; }
+  .inicio-grade .parte-hoje { order: 1; } .inicio-grade .parte-tema { order: 2; } .inicio-grade .parte-numeros { order: 3; }
+  .inicio-grade .parte-globo { order: 4; } .inicio-grade > .linha-toda { order: 5; }
+}
+@media (min-width: 768px) {
+  .inicio-grade { align-items: stretch; }
+  .inicio-grade > .coluna { display: flex; flex-direction: column; min-width: 0; }
+  .inicio-grade > .linha-toda { grid-column: 1 / -1; }
+  .parte-globo, .parte-numeros { flex: 1 0 auto; display: flex; flex-direction: column; }
+  .parte-globo .janela-globo, .parte-numeros .mares { flex: 1 0 auto; }
+  .inicio-grade .mosaico { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; }
+  .inicio-grade .mosaico-peca.grande { grid-column: auto; }
+  .inicio-grade .mosaico-peca.largo { grid-column: span 2; }
+  .inicio-grade .mosaico-peca > img, .inicio-grade .mosaico-peca.grande > img { height: 150px; }
+  .inicio-grade .papeis-mais { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+  .inicio-grade .papeis-mais:not(:has([open])) > :last-child:nth-child(odd) { grid-column: auto; }
+}
+@media (min-width: 768px) { .parte-numeros .mares.janela { margin-left: 0; margin-right: 0; padding-left: 20px; padding-right: 20px; } }
+.janela-globo .globo-pais { fill: #1F8C8A; stroke: #0A3A44; } .janela-globo .globo-grade { stroke: rgba(111, 243, 228, 0.28); }
+/* Cadernos no iPad: manchete na largura toda e as notícias em duas colunas que terminam juntas */
+@media (min-width: 768px) {
+  .caderno-grade { display: block; }
+  .caderno-grade .linhas-noticias { columns: 2; column-gap: 34px; }
+  .caderno-grade .linhas-noticias > li { break-inside: avoid; }
+}

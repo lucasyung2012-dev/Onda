@@ -69,25 +69,41 @@ export async function montarGlobo(svgEl, pontos, aoEscolher) {
   }
   // Gira sozinho (mais devagar se o aparelho pede menos movimento)
   const devagar = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let viagem = null;
+  const controle = { visivel: true };
   let girando = !devagar; let ultimo = performance.now(); let pausa = null;
   const relogio = d3.timer((agora) => {
-    if (girando) { const r = proj.rotate(); proj.rotate([r[0] + (agora - ultimo) * 0.006, r[1]]); desenhar(); }
+    if (girando && controle.visivel) { const r = proj.rotate(); proj.rotate([r[0] + (agora - ultimo) * 0.006, r[1]]); desenhar(); }
     ultimo = agora;
   });
   const voltarAGirar = (ms) => { clearTimeout(pausa); if (!devagar) pausa = setTimeout(() => { girando = true; }, ms); };
-  svg.call(d3.drag()
-    .on('start', () => { girando = false; clearTimeout(pausa); })
-    .on('drag', (e) => { const r = proj.rotate(); proj.rotate([r[0] + e.dx * 0.4, Math.max(-75, Math.min(75, r[1] - e.dy * 0.4))]); desenhar(); })
-    .on('end', () => voltarAGirar(3000)));
+  // Arrastar gira. No Início (touch-action: pan-y), o dedo para cima e para baixo continua rolando a página.
+  let dedo = null;
+  svgEl.onpointerdown = (e) => { dedo = { x: e.clientX, y: e.clientY, id: e.pointerId, moveu: false }; };
+  svgEl.onpointermove = (e) => {
+    if (!dedo || e.pointerId !== dedo.id) return;
+    const dx = e.clientX - dedo.x; const dy = e.clientY - dedo.y;
+    if (!dedo.moveu) {
+      if (Math.hypot(dx, dy) < 5) return;
+      dedo.moveu = true; girando = false; clearTimeout(pausa); viagem?.stop();
+      svgEl.setPointerCapture(e.pointerId);
+    }
+    dedo.x = e.clientX; dedo.y = e.clientY;
+    const r = proj.rotate();
+    proj.rotate([r[0] + dx * 0.4, Math.max(-75, Math.min(75, r[1] - dy * 0.4))]); desenhar();
+  };
+  svgEl.onpointerup = svgEl.onpointercancel = () => { if (dedo?.moveu) voltarAGirar(3000); dedo = null; };
 
   function escolher(p) {
     girando = false;
     const interp = d3.interpolate(proj.rotate(), [-p.lon, -p.lat * 0.8]);
-    d3.transition().duration(devagar ? 0 : 900).tween('girar', () => (t) => { proj.rotate(interp(t)); desenhar(); });
+    viagem?.stop();
+    const tempo = devagar ? 1 : 900;
+    viagem = d3.timer((ms) => { const t = Math.min(1, ms / tempo); proj.rotate(interp(d3.easeCubicInOut(t))); desenhar(); if (t === 1) viagem.stop(); });
     grupos.classed('escolhido', (x) => x === p);
     aoEscolher?.(p);
     voltarAGirar(7000);
   }
   desenhar();
-  return { escolher, parar: () => { relogio.stop(); clearTimeout(pausa); } };
+  return Object.assign(controle, { escolher, parar: () => { relogio.stop(); viagem?.stop(); clearTimeout(pausa); } });
 }

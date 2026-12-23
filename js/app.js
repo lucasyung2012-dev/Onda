@@ -225,7 +225,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: setTimeout(preencherTempo, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), historiasPrevia: historiasEmAndamento().map((h) => (emIngles() && h.nomeEn) || h.nome).join(' · '), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso(), passos: passosDoDia() });
+    default: setTimeout(() => { preencherTempo(); iniciarGlobo(); }, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), historiasPrevia: historiasEmAndamento().map((h) => (emIngles() && h.nomeEn) || h.nome).join(' · '), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso(), passos: passosDoDia() });
   }
 }
 
@@ -533,7 +533,18 @@ function responderDesafio(i) {
 /** Desenha o globo depois que a tela entra (o d3 e o mapa só baixam aqui). */
 function iniciarGlobo() {
   const svg = document.getElementById('globo');
+  estado.globo?.parar(); estado.globo = null; olhoGlobo?.disconnect();
   if (!svg) return;
+  // No Início, o planeta só é baixado quando está chegando na tela, e para de girar quando sai dela
+  olhoGlobo = new IntersectionObserver((v) => {
+    const perto = v.at(-1).isIntersecting;
+    if (perto && !svg.dataset.pronto) { svg.dataset.pronto = '1'; montarGloboEm(svg); }
+    if (estado.globo) estado.globo.visivel = perto;
+  }, { rootMargin: '300px' });
+  olhoGlobo.observe(svg);
+}
+let olhoGlobo = null;
+function montarGloboEm(svg) {
   const pontos = telas.pontosDoGlobo(estado.edicoes?.edicoes, estado.dados?.dataReferencia);
   import('./globo.js')
     .then(({ montarGlobo }) => montarGlobo(svg, pontos, (p) => {
@@ -541,7 +552,7 @@ function iniciarGlobo() {
       if (caixa) caixa.innerHTML = telas.cartaoGlobo(p);
       document.querySelectorAll('[data-globo-dia]').forEach((b) => b.classList.toggle('ativo', pontos[Number(b.dataset.globoDia)] === p));
     }))
-    .then((g) => { estado.globo = g; estado.globoPontos = pontos; })
+    .then((g) => { if (!svg.isConnected) { g.parar(); return; } estado.globo = g; estado.globoPontos = pontos; })
     .catch(() => { svg.innerHTML = '<text x="180" y="185" text-anchor="middle" class="globo-carregando">Sem conexão para desenhar o planeta.</text>'; });
 }
 

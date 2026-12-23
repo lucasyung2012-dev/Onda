@@ -713,14 +713,14 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   // 3. Também hoje: 4 manchetes, sem repetir as de cima nem as dos cadernos de baixo
   const tambem = (analise?.tambemImporta || []).slice(0, 4);
   const hojeHtml = tambem.length ? `
-    <section class="parte-inicio">${cabecaSecao(en ? 'Also today' : 'Também hoje')}
+    <section class="parte-inicio parte-hoje">${cabecaSecao(en ? 'Also today' : 'Também hoje')}
       <div class="cartazes">${tambem.map((x) => `<button type="button" class="cartaz" data-fato="${esc(x.fatoId)}"><span class="linha-foto" style="--cor:${caixaDe('geopolitica')[3]}">${iconeParte('mapa', '#fff')}${x.imagem ? `<img src="${esc(x.imagem)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}</span><span class="cartaz-texto"><small>${esc(dados.nomesRegioes[x.regioes?.[0]] || '')}</small><strong>${esc(x.tituloPt)}</strong>${x.porQueImporta ? `<span>${esc(x.porQueImporta)}</span>` : ''}</span></button>`).join('')}</div>
     </section>` : '';
 
   // 4. Tema do dia
   const temaOk = tema?.status === 'ok';
   const temaHtml = temaOk ? `
-    <section class="parte-inicio">${cabecaSecao(t('Tema do dia'), `<a class="link-secao" href="#temas">${en ? 'All topics' : 'Todos os temas'}</a>`)}
+    <section class="parte-inicio parte-tema">${cabecaSecao(t('Tema do dia'), `<a class="link-secao" href="#temas">${en ? 'All topics' : 'Todos os temas'}</a>`)}
       <a class="cartao-lado" href="#tema/${esc(tema.dataReferencia)}">
         <span><strong>${esc(tema.titulo)}</strong><small>${esc(tema.pergunta)}</small><small class="tempo-aula">${en ? 'Lesson' : 'Aula'} · ${tamanhoDaAula(tema).minutos} min</small></span>
         ${tema.imagem?.url ? `<img src="${esc(tema.imagem.url)}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}
@@ -732,37 +732,37 @@ export function telaPrimeiraPagina(analise, dados, { capas = null, destaqueCader
   const comNoticia = [...gostos, ...AREAS_JORNAL].filter((a, i, l) => l.indexOf(a) === i && AREAS_JORNAL.includes(a) && (cadernos[a] || []).length);
   // Um cartão largo a cada quatro pequenos, sem deixar cartão sozinho na linha
   const total = comNoticia.length;
+  // No iPad são quatro por linha: alguns largos completam a conta, para a última linha nunca ficar com buraco
+  const largos = [0, 5, 6, 11].slice(0, total < 4 ? 0 : (4 - (total % 4)) % 4 || (total >= 12 ? 4 : 0));
   const grande = (i) => (i % 5 === 0 && i !== total - 2) || (total % 5 === 4 && i === total - 1);
   const cadernosHtml = `
     <section class="parte-inicio">${cabecaSecao(en ? 'Sections' : 'Cadernos')}
-      <div class="mosaico">${comNoticia.map((a, i) => { const novas = cadernos[a].filter((f) => !jaSaiu.has(f.id)); const f = ptPrimeiro(novas.length ? novas : cadernos[a]); return `<a class="mosaico-peca${grande(i) ? ' grande' : ''}" href="#area/${a}" style="--cor:${caixaDe(a)[3]}">${f.imagem ? `<img src="${esc(f.imagem)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="mosaico-nome">${iconeParte(caixaDe(a)[2], '#fff')}${esc(nomeCaixa(a))}</span><strong>${esc(tituloDe(f))}</strong></a>`; }).join('')}</div>
+      <div class="mosaico">${comNoticia.map((a, i) => { const novas = cadernos[a].filter((f) => !jaSaiu.has(f.id)); const f = ptPrimeiro(novas.length ? novas : cadernos[a]); return `<a class="mosaico-peca${grande(i) ? ' grande' : ''}${largos.includes(i) ? ' largo' : ''}" href="#area/${a}" style="--cor:${caixaDe(a)[3]}">${f.imagem ? `<img src="${esc(f.imagem)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()">` : ''}<span class="mosaico-nome">${iconeParte(caixaDe(a)[2], '#fff')}${esc(nomeCaixa(a))}</span><strong>${esc(tituloDe(f))}</strong></a>`; }).join('')}</div>
     </section>`;
 
   // 6. O resto, atrás de um toque
   const nums = ['dolar', 'gasolina-sp', 'ipca', 'euro', 'selic', 'petroleo'].map((id) => (indicadores?.indicadores || []).find((i) => i.id === id)).filter(Boolean);
   const numerosHtml = nums.length ? `
-    <section class="parte-inicio">${cabecaSecao(en ? 'The world in numbers' : 'O mundo em números', `<a class="link-secao" href="#indicadores">${en ? 'See all' : 'Ver todos'}</a>`)}
+    <section class="parte-inicio parte-numeros">${cabecaSecao(en ? 'The world in numbers' : 'O mundo em números', `<a class="link-secao" href="#indicadores">${en ? 'See all' : 'Ver todos'}</a>`)}
       <div class="mares janela" style="${rasgado(8, 10)}">${nums.map((i) => `<a class="mare-cartao ${classeVariacao(i.comparacao)}" href="#indicadores/${esc(i.id)}"><span>${esc(t(i.nome))}</span><strong>${valorFormatado(i, i.ultimo.valor)}</strong>${selo(i.comparacao)}${miniGrafico(i)}</a>`).join('')}</div>
     </section>` : '';
   // Cartões de papel: fechados, dois por linha; o que abre ocupa a linha inteira
   const papel = (titulo, previa, corpo, figura, cor, claro = false) => (corpo ? `
     <details class="papel-mais${claro ? ' claro' : ''}" style="--cor:${cor}"><summary>${recorte(figura)}<strong>${titulo}</strong>${previa ? `<small>${esc(previa)}</small>` : ''}</summary><div class="linha-abre-corpo">${corpo}</div></details>` : '');
-  const lugares = [...new Set(globo.map((p) => lugarCurto(p.lugar)))].slice(0, 3);
   const mais = [
     papel(en ? 'It reaches you' : 'Chega em você', en ? 'weather and what touches your day' : 'o tempo e o que toca o seu dia', chegaHtml, 'sun', '#FFC93C', true),
     papel(en ? 'Stories that continue' : 'Histórias que continuam', historiasPrevia, historiasHtml, 'scroll', '#8A3F6B'),
     papel(en ? 'Challenge of the day' : 'Desafio do dia', en ? 'test what you learned' : 'teste o que você aprendeu', desafioHtml, 'puzzle-piece', '#1B7A4B'),
-    globo.length ? `<a class="papel-mais digital" href="#globo">${recorte('globe-showing-americas')}<strong>${en ? 'The world this week' : 'O mundo esta semana'}</strong><small>${esc(lugares.join(', '))}</small></a>` : '',
   ].join('');
 
   return `
     <div class="tela inicio">
       ${topo}
       <div class="inicio-grade">
-        <div>${destaque}${geopolitica}${trilhaDoDia(passos)}</div>
-        <div>${hojeHtml}${temaHtml}${numerosHtml}</div>
-        <div>${cadernosHtml}</div>
-        <div>${mais ? `<section class="parte-inicio">${cabecaSecao(en ? 'More' : 'Mais')}<div class="papeis-mais">${mais}</div></section>` : ''}</div>
+        <div class="coluna"><div>${destaque}${geopolitica}${trilhaDoDia(passos)}</div>${temaHtml}${secaoGlobo(globo)}</div>
+        <div class="coluna">${hojeHtml}${numerosHtml}</div>
+        <div class="linha-toda">${cadernosHtml}</div>
+        <div class="linha-toda">${mais ? `<section class="parte-inicio">${cabecaSecao(en ? 'More' : 'Mais')}<div class="papeis-mais">${mais}</div></section>` : ''}</div>
       </div>
       <p class="rodape-assinatura">Onda · ${en ? 'free, no ads' : 'grátis e sem anúncios'}</p>
     </div>`;
@@ -2468,18 +2468,22 @@ export function pontosDoGlobo(edicoes, hoje) {
     .map((e) => ({ data: e.data, lat: e.lat, lon: e.lon, lugar: e.lugar, titulo: e.titulo, imagem: e.imagem, hoje: e.data === hoje }));
 }
 
-/** Cartão da primeira página que leva ao globo. */
+/** O planeta de girar, os botões dos dias e o cartão do ponto (Início e tela do globo). */
+function corpoGlobo(pontos, escolhido = null) {
+  const en = emIngles();
+  return `<div class="globo-caixa"><svg id="globo" viewBox="0 0 360 360" role="img" aria-label="${en ? 'Globe with this week’s stories' : 'Globo com os destaques da semana'}"><text x="180" y="185" text-anchor="middle" class="globo-carregando">${en ? 'Loading the planet…' : 'Carregando o planeta…'}</text></svg></div>
+      <div class="globo-dias">${pontos.map((p, i) => `<button type="button" data-globo-dia="${i}">${p.data.split('-').reverse().slice(0, 2).join('/')}</button>`).join('')}</div>
+      <div id="globo-cartao">${cartaoGlobo(escolhido)}</div>`;
+}
+
+/** Início: o globo já na tela, para girar ali mesmo. */
 export function secaoGlobo(pontos) {
   if (!pontos?.length) return '';
   const en = emIngles();
   return `
-    <section class="secao-jornal">
-      ${tituloSecao(en ? 'Spin it' : 'Gire', en ? 'The world this week' : 'O mundo esta semana')}
-      <a class="globo-capa" href="#globo">
-        <span class="globo-capa-bola" aria-hidden="true"></span>
-        <span class="globo-capa-texto"><strong>${en ? `${pontos.length} stories lit up on the planet` : `${pontos.length} destaques acesos no planeta`}</strong><small>${pontos.slice(0, 4).map((p) => esc(lugarCurto(p.lugar))).join(' · ')}</small></span>
-        <span aria-hidden="true">›</span>
-      </a>
+    <section class="parte-inicio parte-globo">${cabecaSecao(en ? 'The world this week' : 'O mundo esta semana', `<a class="link-secao" href="#globo">${en ? 'Full screen' : 'Tela cheia'}</a>`)}
+      <div class="janela janela-globo" style="${rasgado(6, 10)}"><p>${en ? 'Drag to spin. Tap a lit point to see what happened there.' : 'Arraste para girar. Toque num ponto aceso para ver o que aconteceu ali.'}</p>
+      ${corpoGlobo(pontos, pontos[0])}</div>
     </section>`;
 }
 
@@ -2505,9 +2509,7 @@ export function telaGlobo(pontos) {
       ${voltar}
       <h1 class="titulo-tela">${en ? 'The world this week' : 'O mundo esta semana'}</h1>
       <p class="subtitulo">${en ? 'Red = today; yellow = earlier this week. Drag to spin.' : 'Vermelho = hoje; amarelo = dias anteriores. Arraste para girar.'}</p>
-      <div class="globo-caixa"><svg id="globo" viewBox="0 0 360 360" role="img" aria-label="${en ? 'Globe with this week’s stories' : 'Globo com os destaques da semana'}"><text x="180" y="185" text-anchor="middle" class="globo-carregando">${en ? 'Loading the planet…' : 'Carregando o planeta…'}</text></svg></div>
-      <div class="globo-dias">${pontos.map((p, i) => `<button type="button" data-globo-dia="${i}">${p.data.split('-').reverse().slice(0, 2).join('/')}</button>`).join('')}</div>
-      <div id="globo-cartao">${cartaoGlobo(null)}</div>
+      ${corpoGlobo(pontos)}
     </section>`;
 }
 
