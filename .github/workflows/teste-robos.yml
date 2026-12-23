@@ -1,6 +1,4 @@
-# TEMPORÁRIO: um teste dos robôs com a IA de verdade, sem publicar nada.
-# Só lê o repositório, não recebe as chaves da fila nem dos avisos, e o
-# resultado sai trancado (só quem fez o teste abre). Apagar depois de usar.
+# TEMPORÁRIO: mostra no registro o resultado do teste, ainda trancado. Não usa IA nem publica.
 name: Teste dos robôs (não publica)
 
 on:
@@ -10,80 +8,18 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
-  teste:
+  mostrar:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
-    env:
-      REFAZER_DESTAQUE: sim
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-node@v5
-        with:
-          node-version: '24'
-      - run: bash .github/dados.sh baixar
-      - name: Abrir o cofre
-        env:
-          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
-          ONDA_SENHA_ANTIGA: ${{ secrets.ONDA_SENHA_ANTIGA }}
-        run: node coletor/cofre.mjs abrir
-      - run: node coletor/montar-app.mjs
-        continue-on-error: true
-      - run: node coletor/coletar.mjs
-      - name: Geopolítica
-        if: always()
-        continue-on-error: true
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: node coletor/analisar.mjs
-      - name: Destaque do caderno
-        continue-on-error: true
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GROQ_MODELO: openai/gpt-oss-20b
-          REFAZER: sim
-        run: sleep 65; node coletor/destaque-caderno.mjs
-      - name: Aula
-        continue-on-error: true
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-        run: sleep 65; node coletor/tema.mjs
-      - name: Manchetes
-        continue-on-error: true
-        env:
-          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          GROQ_MODELO: openai/gpt-oss-20b
-        run: node coletor/manchetes.mjs
-      - name: Trancar o resultado
-        if: always()
-        run: |
-          cat > pub.pem <<'FIM'
-          -----BEGIN PUBLIC KEY-----
-          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAntwnrER9Bx1lebzy+rAo
-          tzm+brCmBHLEw1hC8FBQ5FvN+cjyMBnRw7zM+RLqF/36zTjBcx3KBjd/z98kFOHN
-          Y7uSc8FXivGoDMwsqO1SyEubUYBLM3YAGnA6TvUFU06ac9TZNsM1hx/fFu1C4PPs
-          mj6dB2ZF+z1DhyIPsYy6Q4hXOiR+/apaqfwHOtorxkeSFi99PY9vhpRJUGm5E2PF
-          B5ZK2pVRHX4xdfOfQvMQfsPnf7kDo0OX95EBikujm4RcbbK02rIBgmc2eVX3PXST
-          JwMuvoiVsRNGQXtqjYONVeG2JA1vJJfykUuGyGr0NNs8JUNM9RLw0gbOoBBRogE6
-          TJA93gOQZXmig57zGf0tAydeBhueaNOsmxL1RymkNMnS2gGsqtsezlLaIwBgRKDm
-          9Z7QtnegffARx0W6Fh7aGTlofeX00353Pe8M1sePv/OR7wmnBBHD3Cciv50b40HN
-          uJ76ESJGE0XTq5zS+AmYB7QJXppOZgdAhK5XMqAOFkRnAgMBAAE=
-          -----END PUBLIC KEY-----
-          FIM
-          tar czf r.tgz --exclude='data/app/audio' data/app
-          openssl rand -hex 32 > k
-          openssl enc -aes-256-cbc -pbkdf2 -in r.tgz -out r.enc -pass file:k
-          openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k -out k.enc
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - uses: actions/download-artifact@v4
         with:
           name: teste
-          path: |
-            r.enc
-            k.enc
-          retention-days: 3
+          run-id: 51228637177
+          github-token: ${{ github.token }}
+      - run: |
+          base64 -w 4000 k.enc | sed 's/^/K:/'
+          base64 -w 4000 r.enc | sed 's/^/R:/'
