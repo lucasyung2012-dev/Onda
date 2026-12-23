@@ -320,3 +320,24 @@ a.desafio-proxima { display: grid; place-items: center; text-decoration: none; }
 @media (max-width: 350px) { .jogo-placar { flex-wrap: wrap; } .desafio-semana { flex-basis: 100%; } .dia-horas li:nth-child(n + 7) { display: none; } .dia-horas { grid-template-columns: repeat(6, minmax(0, 1fr)); } }
 @media (min-width: 768px) and (max-width: 999px) { .jogo-placar { flex-wrap: wrap; } .jogo .desafio-semana { flex-basis: 100%; } }
 .painel-dia:has(.dia-sem-cidade) { align-content: space-evenly; }
+
+/* ---------- v91: consertos do avaliador ---------- */
+.janela-globo, .jogo { grid-template-columns: minmax(0, 1fr); }
+#globo .globo-marca { fill: #FFD166; stroke: #04141F; stroke-width: 2.5; } #globo .globo-onda { stroke: #FFD166; } #globo .hoje .globo-marca { fill: #FF9478; } #globo .hoje .globo-onda { stroke: #FF9478; } #globo .escolhido .globo-marca { fill: #fff; stroke-width: 3.5; }
+.desafio-explica { scroll-margin: 90px 0 170px; } .desafio-explica:focus { outline: none; } .parte-desafio { scroll-margin-top: 76px; }
+.fio-capa { padding-top: 48px; }
+.dia-sem-cidade .ceu { width: 104px; height: 104px; } .dia-sem-cidade strong { margin-bottom: 6px; font-size: 32px; }
+@media (max-width: 767px) {
+  /* No celular: o seu dia e o desafio logo depois das notícias; as janelas digitais não ficam coladas */
+  .inicio-grade > .dupla { order: 2; } .inicio-grade .parte-tema { order: 3; } .inicio-grade .parte-numeros { order: 6; } .inicio-grade > .linha-toda:has(.parte-historias) { order: 7; }
+  .inicio-grade .mosaico-peca > img { height: 78px; } .inicio-grade .mosaico-peca.grande > img { height: 126px; }
+  .fios { grid-auto-flow: column; grid-auto-columns: 86%; gap: 18px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; margin: 0 calc(-1 * var(--margem)); padding: 10px var(--margem) 8px; scroll-padding-inline: var(--margem); }
+  .fios:has(> :only-child) { grid-auto-columns: 100%; } .fio { scroll-snap-align: start; }
+}
+@media (min-width: 768px) and (max-width: 999px) { .dia-sem-cidade { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; } .dia-sem-cidade select { width: 100%; } .dia-sem-cidade .ceu { width: 150px; height: 150px; } }
+@media (max-width: 767px) { :root[data-letra="gg"] .jogo > .desafio-figura { width: 58px; height: 58px; } :root[data-letra="gg"] .jogo h3 { margin-top: 14px; padding-right: 0; } }
+@media (max-width: 350px) {
+  .janela-globo .globo-cartao { grid-template-columns: 56px minmax(0, 1fr) auto; gap: 8px; padding: 10px; } .janela-globo .globo-cartao img { width: 56px; height: 56px; }
+  .globo-cartao > *, .jogo-fim > p { min-width: 0; overflow-wrap: anywhere; } .jogo-fim .recorte { width: 72px; height: 72px; } .jogo-fim strong { font-size: 48px; }
+  :root[data-letra="gg"] .jogo-fim { flex-wrap: wrap; }
+}

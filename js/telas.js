@@ -2484,8 +2484,8 @@ export function pontosDoGlobo(edicoes, hoje) {
 /** O planeta de girar, os botões dos dias e o cartão do ponto (Início e tela do globo). */
 function corpoGlobo(pontos, escolhido = null) {
   const en = emIngles();
-  return `<div class="globo-caixa"><svg id="globo" viewBox="0 0 360 360" role="img" aria-label="${en ? 'Globe with this week’s stories' : 'Globo com os destaques da semana'}"><text x="180" y="185" text-anchor="middle" class="globo-carregando">${en ? 'Loading the planet…' : 'Carregando o planeta…'}</text></svg></div>
-      <div class="globo-dias">${pontos.map((p, i) => `<button type="button" data-globo-dia="${i}">${p.data.split('-').reverse().slice(0, 2).join('/')}</button>`).join('')}</div>
+  return `<div class="globo-caixa"><svg id="globo" viewBox="0 0 360 360" role="group" aria-label="${en ? 'Globe with this week’s stories' : 'Globo com os destaques da semana'}"><text x="180" y="185" text-anchor="middle" class="globo-carregando">${en ? 'Loading the planet…' : 'Carregando o planeta…'}</text></svg></div>
+      <div class="globo-dias">${pontos.map((p, i) => `<button type="button" data-globo-dia="${i}">${p.hoje ? (en ? 'Today' : 'Hoje') : p.data.split('-').reverse().slice(0, 2).join('/')}</button>`).join('')}</div>
       ${pontos.length > 1 ? `<button type="button" class="globo-passeio" data-globo-passeio>${en ? 'Tour the week' : 'Passear pela semana'}</button>` : ''}
       <div id="globo-cartao" aria-live="polite">${cartaoGlobo(escolhido)}</div>`;
 }
@@ -2572,18 +2572,26 @@ function opcoesDesafio(desafio, q, n, resposta) {
 /** Os últimos 7 dias do desafio: quantas acertou em cada um. */
 const semanaDesafio = (p) => `<ol class="desafio-semana">${(p.semana || []).map((d) => { const nome = new Date(`${d.data}T12:00:00Z`).toLocaleDateString(emIngles() ? 'en-US' : 'pt-BR', { weekday: 'long', timeZone: 'UTC' }); return `<li class="${d.jogou ? (d.perfeito ? 'cheio' : 'jogou') : ''}${d.data === p.data ? ' hoje' : ''}"><i aria-hidden="true">${d.jogou ? d.acertos : ''}</i><span aria-hidden="true">${nome.slice(0, 3)}</span><span class="so-leitor">${nome}: ${d.jogou ? (emIngles() ? `${d.acertos} right` : `${d.acertos} certas`) : (emIngles() ? 'not played' : 'não jogou')}</span></li>`; }).join('')}</ol>`;
 
-export function secaoDesafio(desafio, p) {
+/** O carimbo, a explicação e o botão de seguir, depois da resposta. */
+function explicaDesafio(q, resposta, ultima) {
+  const en = emIngles();
+  const certo = resposta === q.certa;
+  return `<div class="desafio-explica" role="status" tabindex="-1"><strong class="${certo ? 'sim' : 'nao'}">${certo ? (en ? 'Right!' : 'Acertou!') : (en ? 'Almost' : 'Quase')}</strong><p>${esc(q.explicacao)}</p><a href="${esc(q.link)}">${en ? 'Read the story' : 'Ler a matéria'}</a></div>
+          <button type="button" class="desafio-proxima" data-desafio-proxima>${ultima ? (en ? 'See result' : 'Ver resultado') : (en ? 'Next' : 'Próxima')}</button>`;
+}
+
+export function secaoDesafio(desafio, p, { verExplicacao = null } = {}) {
   if (!desafio?.perguntas?.length || desafio.dataReferencia !== p.data) return '';
   const en = emIngles();
   const total = desafio.perguntas.length;
   const resp = p.hoje?.respostas || [];
-  const n = resp.length;
+  const n = verExplicacao ?? resp.length;
   const feito = n >= total;
   const q = feito ? null : { ...desafio.perguntas[n], ...((en && desafio.perguntas[n].en) || {}) };
   const placar = `<div class="jogo-placar">${recorte('fire', p.sequencia ? '' : 'apagado')}<p><strong>${p.sequencia}</strong>${en ? 'day streak' : p.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</p>${semanaDesafio(p)}</div>`;
   const corpo = feito
     ? `<div class="jogo-fim">${recorte(p.hoje.acertos === total ? 'trophy' : 'party-popper')}<p><strong>${p.hoje.acertos}/${total}</strong>${p.hoje.acertos === total ? (en ? 'Perfect! See you tomorrow.' : 'Perfeito! Até amanhã.') : (en ? 'Done for today. More tomorrow.' : 'Feito por hoje. Amanhã tem mais.')}</p></div><a class="desafio-proxima" href="#desafio">${en ? 'Review the answers' : 'Rever as respostas'}</a>`
-    : `${recorte(desenhosDe(`${q.pergunta} ${q.opcoes.join(' ')}`)[0], 'desafio-figura')}<p class="jogo-qual">${en ? `Question ${n + 1} of ${total}` : `Pergunta ${n + 1} de ${total}`}</p><h3>${esc(q.pergunta)}</h3><div class="desafio-opcoes">${opcoesDesafio(desafio, q, n)}</div>`;
+    : `${recorte(desenhosDe(`${q.pergunta} ${q.opcoes.join(' ')}`)[0], 'desafio-figura')}<p class="jogo-qual">${en ? `Question ${n + 1} of ${total}` : `Pergunta ${n + 1} de ${total}`}</p><h3>${esc(q.pergunta)}</h3><div class="desafio-opcoes">${opcoesDesafio(desafio, q, n, resp[n])}</div>${resp[n] === undefined ? '' : explicaDesafio(q, resp[n], n + 1 >= total)}`;
   return `
     <section class="parte-inicio parte-desafio">${cabecaSecao(en ? 'Challenge of the day' : 'Desafio do dia', `<a class="link-secao" href="#desafio">${en ? 'Bets and achievements' : 'Apostas e conquistas'}</a>`)}
       <div class="jogo cor-${n % 3}">${corpo}${placar}</div>
@@ -2609,7 +2617,6 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
     const q = qs[atual];
     const respondida = resp.length > atual;
     const opcoes = opcoesDesafio(desafio, q, atual, respondida ? resp[atual] : undefined);
-    const proxima = atual + 1 < qs.length ? (en ? 'Next' : 'Próxima') : (en ? 'See result' : 'Ver resultado');
     corpo = `
       <div class="desafio-pergunta cor-${atual % 3}">
         <ol class="desafio-passos">${passos}</ol>
@@ -2617,9 +2624,7 @@ export function telaDesafio(desafio, p, { verExplicacao = null } = {}) {
         <p class="desafio-caderno">${esc(q.caderno)}</p>
         <h2>${esc(q.pergunta)}</h2>
         <div class="desafio-opcoes">${opcoes}</div>
-        ${respondida ? `
-          <div class="desafio-explica" role="status"><strong class="${resp[atual] === q.certa ? 'sim' : 'nao'}">${resp[atual] === q.certa ? (en ? 'Right!' : 'Acertou!') : (en ? 'Almost' : 'Quase')}</strong><p>${esc(q.explicacao)}</p><a href="${esc(q.link)}">${en ? 'Read the story' : 'Ler a matéria'}</a></div>
-          <button type="button" class="desafio-proxima" data-desafio-proxima>${proxima}</button>` : ''}
+        ${respondida ? explicaDesafio(q, resp[atual], atual + 1 >= qs.length) : ''}
       </div>`;
   } else {
     const a = p.hoje.acertos;
@@ -2769,7 +2774,7 @@ export function secaoHistorias(lista) {
             ${novos ? `<span class="fio-novo">${novos} ${en ? 'new' : novos > 1 ? 'novos' : 'novo'}</span>` : h.seguindo ? `<span class="fio-novo segue">${en ? 'Following' : 'Seguindo'}</span>` : ''}
             <h3>${esc(nomeH(h))}</h3></a>
           <ol>${antes > 0 ? `<li class="fio-antes"><a href="#historia/${esc(h.id)}">${en ? `${antes} earlier, since ${dataDiaMes(h.capitulos[0].data)}` : `Mais ${antes} antes, desde ${dataDiaMes(h.capitulos[0].data)}`}</a></li>` : ''}
-            ${mostra.map((c) => `<li class="${c === ultimo ? 'ultimo' : ''}"><a href="#edicao/${esc(c.data)}"><small>${dataDiaMes(c.data)}${c === ultimo ? (en ? ' · latest' : ' · o mais recente') : ''}</small><strong>${esc(tituloC(c))}</strong>${c === ultimo && porqueC(c) && (en || !pareceIngles(porqueC(c))) ? `<span>${esc(porqueC(c))}</span>` : ''}</a></li>`).join('')}</ol>
+            ${mostra.map((c) => `<li class="${c === ultimo ? 'ultimo' : ''}"><a href="#edicao/${esc(c.data)}"><small>${dataDiaMes(c.data)}${c === ultimo ? (en ? ' · last chapter' : ' · último capítulo') : ''}</small><strong>${esc(tituloC(c))}</strong>${c === ultimo && porqueC(c) && (en || !pareceIngles(porqueC(c))) ? `<span>${esc(porqueC(c))}</span>` : ''}</a></li>`).join('')}</ol>
         </article>`;
       }).join('')}</div>
     </section>`;

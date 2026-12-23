@@ -121,7 +121,9 @@ Regras:
 - 4 opções curtas (até 60 caracteres), uma só certa, as erradas plausíveis mas claramente erradas para quem leu.
 - Escreva "segundo o jornal X" (com o NOME do jornal) só quando UM jornal sozinho conta o fato. Se várias fontes contam, não use "segundo" (02/12: "Segundo o jornal, …, segundo Kim").
 - As 4 opções não podem se sobrepor: nenhuma pode estar contida em outra nem ser "meio certa" (02/12: "refrigerantes e salgadinhos" contra "refrigerantes, salgadinhos e biscoitos").
-- Explicação de 1 ou 2 frases, que ensina algo.
+- Prefira perguntar a causa, o efeito, quem decide ou o que muda. Evite perguntar siglas e nomes de leis em inglês: decorar nome não é entender a notícia.
+- Se o texto diz que algo tem vários nomes, partes ou autores, não ponha outro deles como opção errada (22/12: um pacote de leis com vários nomes tinha duas respostas possíveis).
+- Explicação de 1 ou 2 frases, que ensina algo: diga o porquê. Não escreva "o texto menciona" nem "segundo o texto".
 ${acompanhar ? `
 E uma APOSTA da semana, sobre o destaque, a partir de "o que acompanhar": ${acompanhar}
 - Pergunta de SIM ou NÃO, sobre algo que pode acontecer até ${dataBR(somarDias(hoje, 7))} e que sairia nas notícias. Termine com "até ${dataBR(somarDias(hoje, 7)).slice(0, 5)}?".

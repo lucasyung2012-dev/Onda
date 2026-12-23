@@ -324,6 +324,19 @@ function observarLeitura() {
   reverFim = () => { olho.unobserve(fim); olho.observe(fim); };
 }
 
+// "Voltar" devolve a pessoa ao ponto em que estava. Cada parada do histórico ganha um número
+// (history.state.tela), e a posição da rolagem fica guardada nele.
+history.scrollRestoration = 'manual';
+const posicoes = new Map();
+let paradaAtual = ''; let enderecoDesenhado = null;
+function qualParada() {
+  if (history.state?.tela) return history.state.tela;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  history.replaceState({ ...history.state, tela: id }, '');
+  return id;
+}
+window.addEventListener('scroll', () => { if (location.hash === enderecoDesenhado) posicoes.set(paradaAtual, window.scrollY); }, { passive: true });
+
 /** Desenha a tela do endereço atual, com transição suave. */
 function desenhar({ animar = true } = {}) {
   if (!estado.dados) return;
@@ -333,13 +346,18 @@ function desenhar({ animar = true } = {}) {
   // Abriu Temas ou Meu Onda? Busca na nuvem o que mudou (ex.: o robô tirou um tema da fila).
   if (['temas', 'meu'].includes(rota.tela) && nuvem.conectado()) meus.sincronizar();
 
+  const parada = qualParada();
   const trocar = () => {
+    const altura = posicoes.get(parada) || 0;
+    enderecoDesenhado = null;
     conteudo.innerHTML = htmlDaRota(rota);
+    tempoGuardado(); // já com a altura certa, para o "voltar" cair no lugar
     iniciarAula();
     observarLeitura();
     // No painel de indicadores, rola até o indicador tocado no Hoje
     const foco = rota.tela === 'indicadores' && rota.partes[1] && document.getElementById(`ind-${rota.partes[1]}`);
-    if (foco) foco.scrollIntoView(); else window.scrollTo(0, 0);
+    if (foco && !altura) foco.scrollIntoView(); else window.scrollTo(0, altura);
+    paradaAtual = parada; enderecoDesenhado = location.hash;
   };
   if (animar) setTimeout(() => contar(conteudo), 60);
   // "View Transitions": o navegador anima a troca entre a tela velha e a nova.
@@ -385,7 +403,7 @@ function abrirFolha(id) {
     veu.classList.add('aberto');
   }));
   if (!folhaAberta) { antesDaFolha = document.activeElement; focarFolha(); }
-  if (!folhaAberta) history.pushState({ folha: id }, '', location.href); // "voltar" fecha a folha
+  if (!folhaAberta) history.pushState({ folha: id, tela: paradaAtual }, '', location.href); // "voltar" fecha a folha
   folhaAberta = true;
 }
 
@@ -526,9 +544,14 @@ function responderDesafio(i) {
   if (i === d.perguntas[n].certa) hoje.acertos++;
   if (hoje.respostas.length === d.perguntas.length && hoje.acertos === d.perguntas.length) hoje.perfeito = true;
   meus.gravarDesafioDia(data, hoje);
-  estado.desafioVer = n; // mostra a explicação da pergunta que acabou de responder
-  if (rotaAtual().tela === 'desafio') conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
-  else location.hash = '#desafio'; // respondeu no Início: continua na tela do desafio, já com a explicação
+  // Mostra o carimbo e a explicação ali mesmo, no Início ou na tela do desafio
+  const noInicio = conteudo.querySelector('.parte-desafio');
+  estado.desafioVer = noInicio ? null : n;
+  if (noInicio) noInicio.outerHTML = telas.secaoDesafio(d, progressoDesafio(), { verExplicacao: n });
+  else conteudo.innerHTML = telas.telaDesafio(d, progressoDesafio(), { verExplicacao: n });
+  const explica = conteudo.querySelector('.desafio-explica');
+  explica?.focus({ preventScroll: true });
+  explica?.scrollIntoView({ block: 'nearest', behavior: config.menosMovimento() ? 'auto' : 'smooth' });
   som(i === d.perguntas[n].certa ? 'carimbo' : 'amassa');
 }
 
@@ -578,7 +601,15 @@ function itensChegaEmVoce() {
 }
 
 /** Busca o tempo de hoje da sua cidade (Open-Meteo: gratuito, sem chave) e põe na faixa. */
+let ultimoTempo = null;
+function tempoGuardado() {
+  const alvo = document.getElementById('tempo-cidade');
+  const vale = alvo && ultimoTempo?.cidade === alvo.dataset.cidade && ultimoTempo.en === emIngles() && Date.now() - ultimoTempo.quando < 20 * 60000;
+  if (vale) alvo.innerHTML = ultimoTempo.html;
+  return vale;
+}
 function preencherTempo() {
+  if (tempoGuardado()) return;
   const caixa = document.getElementById('tempo-cidade');
   if (!caixa) return;
   const cidade = caixa.dataset.cidade;
@@ -586,7 +617,7 @@ function preencherTempo() {
   if (!c) return;
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${c[1]}&longitude=${c[2]}&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,weather_code&timezone=auto&forecast_days=2&current=temperature_2m,weather_code&hourly=temperature_2m,precipitation_probability`;
   fetch(url).then((r) => r.json())
-    .then((r) => { const html = telas.painelTempo(cidade, r); const alvo = document.getElementById('tempo-cidade'); if (!html) throw new Error('sem tempo'); if (alvo) alvo.innerHTML = html; })
+    .then((r) => { const html = telas.painelTempo(cidade, r); const alvo = document.getElementById('tempo-cidade'); if (!html) throw new Error('sem tempo'); ultimoTempo = { cidade, html, en: emIngles(), quando: Date.now() }; if (alvo?.dataset.cidade === cidade) alvo.innerHTML = html; })
     .catch(() => { const alvo = document.querySelector('#tempo-cidade .dia-carregando'); if (alvo) alvo.textContent = emIngles() ? `${cidade}: no weather right now.` : `${cidade}: não deu para ver o tempo agora.`; });
 }
 
@@ -1469,9 +1500,11 @@ document.addEventListener('click', (e) => {
   else if (alvo.dataset.desafioOp !== undefined) responderDesafio(Number(alvo.dataset.desafioOp));
   else if (alvo.hasAttribute('data-desafio-proxima')) {
     estado.desafioVer = null;
-    conteudo.innerHTML = telas.telaDesafio(estado.desafio, progressoDesafio());
+    const noInicio = alvo.closest('.parte-desafio');
+    if (noInicio) noInicio.outerHTML = telas.secaoDesafio(estado.desafio, progressoDesafio());
+    else conteudo.innerHTML = telas.telaDesafio(estado.desafio, progressoDesafio());
     som('pagina');
-    document.querySelector('.desafio-pergunta, .desafio-fim')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    document.querySelector('.parte-desafio, .desafio-pergunta, .desafio-fim')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } else if (alvo.dataset.aposta) {
     const [id, voto] = alvo.dataset.aposta.split('|');
     meus.votar(id, voto);
