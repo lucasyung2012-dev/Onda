@@ -22,7 +22,7 @@ const FORTE = new RegExp(`\\b(?:${[
   'mercados?', 'markets?', 'precos?', 'prices?', 'pricing', 'custos?', 'costs?', 'tarif\\w*', 'tariffs?', 'impostos?', 'tributar\\w*', 'taxes', 'tax', 'fiscal', 'superavit', 'deficit', 'orcamento', 'budget', 'divida\\w*', 'debts?', 'credito', 'loans?', 'emprestimos?', 'financ\\w*', 'mortgages?',
   'salarios?', 'wages?', 'empregos?', 'desemprego', 'jobs', 'unemployment', 'trabalhador(?:es)?', 'workers', 'demiss\\w*', 'layoffs?', 'aposentador\\w*', 'previdencia', 'inss', 'fgts', 'consignado',
   'vendas?', 'sales', 'varejo', 'retail\\w*', 'consumidor(?:es)?', 'consumers?', 'exporta\\w*', 'exports?', 'importac\\w*', 'imports?', 'comercio', 'trade', 'industria\\w*', 'agronegocio', 'safras?',
-  'empresas?', 'compan(?:y|ies)', 'recuperacao judicial', 'falencia', 'bankruptcy', 'lucros?', 'profits?', 'prejuizos?', 'receitas?', 'revenue', 'earnings', 'fusao', 'mergers?', 'takeover', 'aquisic\\w*', 'startups?', 'bilionari\\w*', 'billionaires?',
+  'empresas?', 'marcas?', 'parcerias?', 'brands?', 'compan(?:y|ies)', 'recuperacao judicial', 'falencia', 'bankruptcy', 'lucros?', 'profits?', 'prejuizos?', 'receitas?', 'revenue', 'earnings', 'fusao', 'mergers?', 'takeover', 'aquisic\\w*', 'startups?', 'bilionari\\w*', 'billionaires?',
   'petrobras', 'opep', 'opec', 'petroleo', 'oil', 'combustive(?:l|is)', 'gasolina', 'diesel', 'conta de luz', 'fazenda', 'turis(?:mo|tas)', 'planejamento financeiro',
 ].join('|')})\\b|r\\$|us\\$|\\bbi(?:lhoes|lhao|llion)?\\b|\\$\\d`);
 // No resumo, só as que não aparecem por acaso
@@ -30,12 +30,13 @@ const NO_RESUMO = /\b(?:economi(?:a|as|co|ca|cos|cas|sta|stas)|inflac\w*|inflati
 
 // Assuntos com caderno próprio
 const ASSUNTOS = [
-  ['ciencia', /\b(?:foguetes?|rockets?|starship|spacecraft|nasa|satelites?|satellites?|astronaut\w*|telescopi\w*|dinossauros?|fosse?is)\b/],
+  ['ciencia', /\b(?:foguetes?|rockets?|starship|spacecraft|nasa|satelites?|satellites?|astronaut\w*|superlua|eclipses?|meteoros?|telescopi\w*|dinossauros?|fosse?is)\b/],
   ['saude', /\b(?:vacinas?|vaccines?|cancer|anvisa|dengue|virus|hospita(?:l|is)|doencas?)\b/],
   ['tecnologia', /\b(?:ia|ai|inteligencia artificial|artificial intelligence|chatgpt|whatsapp|instagram|rede social|smartphones?|celulares|iphone|android|data centers?)\b/],
   ['esporte', /\b(?:futebol|football|soccer|campeonato|copa do mundo|world cup|brasileirao|libertadores|nba|nfl|formula 1)\b/],
   ['brasil', /\b(?:stf|supremo|tse|congresso|senado|camara|deputad\w*|senador\w*|governador\w*|prefeit\w*|eleic\w*|partidos?|policia federal|pf|recorde de calor|chuvas?|temporal)\b/],
 ];
+const MUNDO = /\b(?:trump|putin|zelensk\w*|xi jinping|netanyahu|israel|gaza|palestin\w*|iran|ucrania|ukraine|russia|otan|nato|onu|casa branca|white house|kremlin)\b/;
 // A seção do veículo, escrita no link (só links brasileiros)
 const SECOES = { politica: 'brasil', brasil: 'brasil', tecnologia: 'tecnologia', tecnosfera: 'tecnologia', esportes: 'esporte', esporte: 'esporte', saude: 'saude', ciencia: 'ciencia', educacao: 'educacao', cultura: 'cultura' };
 const BRASILEIRO = /(?:\.com\.br|globo\.com|\.gov\.br)\//;
@@ -53,6 +54,9 @@ export function cadernoCerto(area, titulo, materias) {
   const resumo = materias.map((m) => limpo(m.resumo)).join(' ');
   if (NO_RESUMO.test(resumo)) return { area };
   const coluna = links.some((l) => /\/colunas\/|\/blogs?\//.test(l));
+  // O céu e a política de fora vêm antes da seção do link (23/12: "Trump e novo líder de Israel" ia para Brasil)
+  if (ASSUNTOS[0][1].test(t)) return { area: 'ciencia' };
+  if ((MUNDO.test(t) || /Irã(?!\p{L})/u.test(titulo)) && !/\b(?:brasil\w*|brazil\w*|lula|bolsonaro)\b/.test(t)) return { area: 'geopolitica' };
   for (const l of links) {
     if (!BRASILEIRO.test(l)) continue;
     const secao = l.split('?')[0].split('/').map((p) => SECOES[p]).find(Boolean);
