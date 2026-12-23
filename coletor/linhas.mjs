@@ -26,8 +26,10 @@ const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  */
 export function doMesmoAssunto(noticias, palavras, titulos) {
   const tem = (texto, p) => new RegExp(`(^|[^a-z0-9])${escaparRegex(p)}([^a-z0-9]|$)`).test(semAcento(texto));
-  // "Diego Maradona" também vale como "Maradona": conta cada nome com maiúscula
-  const nomes = [...new Set((palavras || []).flatMap((p) => String(p).match(/\p{Lu}[\p{L}\d-]{2,}/gu) || []).map(semAcento))];
+  // "Diego Maradona" também vale como "Maradona". Nome é o que vem com maiúscula na
+  // palavra ou no meio de um título (a IA às vezes escreve "maradona")
+  const deTitulos = new Set(titulos.flatMap((t) => String(t).match(/(?<=[\p{L}\d,:]\s)\p{Lu}[\p{L}\d-]{2,}/gu) || []).map(semAcento));
+  const nomes = [...new Set((palavras || []).flatMap((p) => String(p).match(/[\p{L}\d-]{3,}/gu) || []).filter((p) => /^\p{Lu}/u.test(p) || deTitulos.has(semAcento(p))).map(semAcento))];
   const vezes = nomes.map((p) => [p, titulos.filter((t) => tem(t, p)).length]);
   const mais = Math.max(0, ...vezes.map(([, n]) => n));
   if (mais < 2) return noticias; // sem um nome que se repita, não há como cobrar
@@ -36,18 +38,21 @@ export function doMesmoAssunto(noticias, palavras, titulos) {
 }
 
 /**
- * As matérias do grupo que falam mesmo do fato escolhido: citam pelo menos duas
- * palavras dele, uma delas própria do assunto. 23/12: o grupo tinha uma matéria
+ * As matérias que falam mesmo do fato escolhido: pelo menos duas palavras dele, e
+ * uma palavra própria do assunto no TÍTULO (ou três no texto). 23/12: o grupo tinha uma matéria
  * sobre chips e cinco sobre o Irã, e o destaque saiu com as duas notícias misturadas.
  */
 export function soDoFato(materias, palavras) {
   const raiz = (p) => p.replace(/coes$/, 'cao').replace(/s$/, ''); // exportações = exportação, chips = chip
   const termos = [...new Set((palavras || []).flatMap((p) => semAcento(p).split(/[^a-z0-9]+/)).filter((p) => p.length >= 3).map(raiz))];
   const fortes = termos.filter((p) => !FRACAS.has(p) && !FRACAS.has(`${p}s`));
-  if (fortes.length < 2) return materias;
+  if (!fortes.length) { console.log('  Filtro do assunto: sem palavra própria, nada foi separado'); return materias; }
+  const palavrasDe = (t) => new Set(semAcento(t).split(/[^a-z0-9]+/).map(raiz));
   return materias.filter((m) => {
-    const texto = new Set(semAcento(`${m.titulo} ${m.resumo || ''}`).split(/[^a-z0-9]+/).map(raiz));
-    return fortes.some((p) => texto.has(p)) && termos.filter((p) => texto.has(p)).length >= 2;
+    const titulo = palavrasDe(m.titulo);
+    const texto = palavrasDe(`${m.titulo} ${m.resumo || ''}`);
+    const noTexto = fortes.filter((p) => texto.has(p)).length;
+    return (fortes.some((p) => titulo.has(p)) || noTexto >= 3) && termos.filter((p) => texto.has(p)).length >= Math.min(2, termos.length);
   });
 }
 
@@ -59,9 +64,10 @@ export function soDoFato(materias, palavras) {
  *   paisesVistos  países que já estão na análise (dá preferência a outros)
  *   dias          quantos dias para trás olhar (máx. 7, o que a coleta guarda)
  *   minimo        quantas palavras a notícia precisa conter para valer
+ *   mesmoFato     só as que passam no filtro do assunto (soDoFato)
  */
 export async function buscarOutrasLinhas(palavras, {
-  jaUsadas = [], fontesVistas = [], paisesVistos = [], maximo = 12, dias = 7, minimo = 1,
+  jaUsadas = [], fontesVistas = [], paisesVistos = [], maximo = 12, dias = 7, minimo = 1, mesmoFato = false,
 } = {}) {
   const limpas = [...new Set((palavras || []).map((p) => semAcento(p).trim()).filter((p) => p.length >= 3))];
   if (!limpas.length) return [];
@@ -80,6 +86,7 @@ export async function buscarOutrasLinhas(palavras, {
       if (pontos >= minimo) { vistos.add(n.link); achadas.push({ ...n, pontos }); }
     }
   }
+  if (mesmoFato) achadas.splice(0, achadas.length, ...soDoFato(achadas, palavras));
   achadas.sort((a, b) => b.pontos - a.pontos || (b.publicadoEm || '').localeCompare(a.publicadoEm || ''));
 
   // Variedade: uma notícia por fonte; na 1ª rodada, só países ainda não vistos.

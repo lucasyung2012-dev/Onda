@@ -114,6 +114,9 @@ Cuidados:
 - Frases de até 25 palavras. Nada de "podendo", "levanta questões", "reforça o peso".
 - Pessoas: use o termo que vale para TODAS ("seis profissionais de saúde", e não "seis médicos", se há enfermeiros no grupo).
 - Crime, pena e decisão: o nome exato que as matérias dão à decisão final, não o da acusação. Se muda de uma pessoa para outra, ou se as matérias divergem, diga isso.
+- Detalhe que ensina: diga o que cada um fez, por que a decisão foi essa, o que diz o outro lado e qual é o próximo passo, sempre que as matérias contarem. O mais surpreendente vai em "oQueAconteceu", nunca só no fim.
+- "dataDoFato" e "quando" são o dia em que ACONTECEU, não o dia em que a matéria saiu.
+- "disse" sempre inteiro em português, sem pedaço em outra língua.
 - Depois de citar alguns nomes com seus números, não os conte de novo em "os demais".
 - Efeito futuro ou em outros países só com "pode", e só se uma matéria falar nele.
 - Fale com o leitor como "você", nunca "o estudante".

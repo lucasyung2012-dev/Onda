@@ -11,14 +11,14 @@ import { buscarOutrasLinhas } from './linhas.mjs';
 // OUTROS países e linhas editoriais (buscadas nos últimos 3 dias) e pede à
 // IA para mostrar como cada lado conta a história. Sem dar razão a ninguém.
 
-const NAO_E_LADO = /^\s*(?:cobertura|debate|consequ[êe]ncias?|opini[ãa]o|repercuss[ãa]o|impactos?|an[áa]lises?|contexto|foco|vis[ãa]o (?:geral|factual)|relatos?|fatos?|detalhes|cr[íi]ticas?|quest[ãa]o|quest[õo]es)(?=\s|$)/iu;
+const NAO_E_LADO = /^\s*(?:cobertura|debate|consequ[êe]ncias?|opini[ãa]o|repercuss[ãa]o|impactos?|an[áa]lises?|contexto|foco|vis[ãa]o (?:geral|factual)|relatos?|fatos?|detalhes|cr[íi]ticas?|responsabilidade|efeitos?|seguran[çc]a|quest[ãa]o|quest[õo]es)(?=\s|$)/iu;
 
 export async function comoCadaLadoVe(analise, fontesUsadas, palavras, { sistema, caderno = '', modeloGroq = '' } = {}) {
   const outras = await buscarOutrasLinhas(palavras, {
     jaUsadas: fontesUsadas.map((f) => f.link),
     fontesVistas: fontesUsadas.map((f) => f.id),
     paisesVistos: fontesUsadas.map((f) => f.pais),
-    dias: 3, maximo: 8, minimo: palavras.length >= 4 ? 2 : 1,
+    dias: 3, maximo: 8, minimo: palavras.length >= 4 ? 2 : 1, mesmoFato: true,
   });
   console.log(`  Outros olhares achados: ${outras.length} (${outras.map((n) => `${n.fonteNome}/${n.pais}`).join(', ') || 'nenhum'})`);
   const todas = [
@@ -35,7 +35,7 @@ Matérias sobre ele, de vários países e linhas editoriais:
 ${texto}
 
 Mostre COMO CADA LADO VÊ este acontecimento. JSON:
-{"lados": [{"lado": "<quem é esse olhar, em até 5 palavras, ex.: 'Rússia', 'EUA e aliados', 'Imprensa da Ásia'>",
+{"lados": [{"lado": "<quem é esse olhar, em até 5 palavras, ex.: 'Rússia', 'EUA e aliados', 'Governo do Brasil'>",
    "comoConta": "<como esse lado conta o fato, em 1 ou 2 frases>",
    "destaca": "<o que esse lado enfatiza>",
    "deixaDeFora": "<algo importante que os outros contam e que não aparece nos TRECHOS deste lado; string vazia se os trechos forem curtos demais para saber>",

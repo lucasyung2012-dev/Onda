@@ -16,7 +16,10 @@
 import { perguntarIA } from './ia.mjs';
 import { itensParaConfirmar, PEDIDO_CONFIRMAR, conferirComplemento } from './complemento.mjs';
 
-const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado'];
+const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado', 'outro_fato', 'rotulo_errado'];
+
+const NOME_ROTULO = { fato: 'fato', declaracao: 'declaração', alegacao: 'alegação', nao_confirmado: 'não confirmado', analise: 'análise' };
+const ROTULOS = Object.keys(NOME_ROTULO);
 
 /** Os números de um texto (ex.: "400", "2,5", "1949"), sem pontuação. */
 const numeros = (texto) => [...new Set((String(texto || '').match(/\d+(?:[.,]\d+)?/g) || []).filter((n) => n.length >= 2 || Number(n) >= 10))];
@@ -40,7 +43,7 @@ function pegar(obj, caminho) {
  * `listas` diz quais campos são listas de itens que podem sair inteiros
  * (ex.: afirmacoes, cadeia) e qual o campo de texto de cada item.
  */
-function aplicar(obj, problemas, listas) {
+function aplicar(obj, problemas, listas, materias = null) {
   const feitos = [];
   const remover = {}; // campo -> índices a tirar (tirados no fim, para não bagunçar os índices)
   for (const p of problemas) {
@@ -62,6 +65,15 @@ function aplicar(obj, problemas, listas) {
       // Troca só o trecho, se ele estiver no texto; senão, o texto todo
       const sem = (s) => s.replace(/^\(\w+\)\s*/, ''); // "(fato) ..." vira "..."
       const novo = depois ? (antes && atual.includes(sem(antes)) ? atual.replace(sem(antes), sem(depois)) : sem(depois)) : '';
+      if (p.tipo === 'rotulo_errado') {
+        // Só o rótulo muda. "Fato" continua pedindo matérias de dois países
+        const certo = String(p.rotulo || '').trim();
+        const paises = new Set((item.fontes || []).map((k) => materias?.[k]?.pais).filter(Boolean));
+        if (campo !== 'afirmacoes' || !ROTULOS.includes(certo) || certo === item.tipo || (certo === 'fato' && paises.size < 2)) continue;
+        feitos.push({ onde, tipo: p.tipo, explicacao: p.explicacao || '', antes: `${item.texto} (${NOME_ROTULO[item.tipo] || item.tipo})`, depois: `${item.texto} (${NOME_ROTULO[certo]})` });
+        item.tipo = certo;
+        continue;
+      }
       if (p.tipo === 'implausivel' && campo === 'afirmacoes') {
         item.tipo = 'nao_confirmado'; // tem fonte mas parece estranho: fica, marcado
       } else if (novo === atual) {
@@ -127,7 +139,11 @@ Confira com atenção especial (erros reais de 29/11):
 - ATRIBUIÇÃO: se o fato vem da reportagem de UM veículo ("segundo o Washington Post", "fontes anônimas disseram ao jornal X"), o texto, e o título também, tem de dizer "diz o X" ou "segundo o X". Afirmado como fato comprovado = "exagero", com a correção já atribuída.
 - SITUAÇÃO DE LEI OU PROJETO: "apresentada", "aprovada", "sancionada", "em vigor" têm de ser exatamente o que as fontes dizem. Trocar uma pela outra = "numero_errado".
 - PERGUNTA JÁ RESPONDIDA: se "oQueNaoSabemos" diz que falta saber algo que uma fonte (ou outra parte do texto) responde = "contradicao", com correção vazia.
-- DOIS FATOS MISTURADOS: frase sobre outro acontecimento, que não é o do título (ex.: título sobre chips, frase sobre uma reunião a respeito do Irã) = "sem_fonte", com correção vazia.
+- DOIS FATOS MISTURADOS: frase sobre outro acontecimento, que não é o do título (ex.: título sobre chips, frase sobre uma reunião a respeito do Irã) = "outro_fato", com correção vazia.
+- RÓTULO DA AFIRMAÇÃO: o que vem entre parênteses em "afirmacoes" (fato, declaracao, alegacao, nao_confirmado, analise) está errado? = "rotulo_errado", com o certo em "rotulo". Relato de terceiros ("reportedly", "teria dito") não é "declaracao".
+- DATA DO FATO: "dataDoFato" e "fatosRapidos.quando" são o dia em que aconteceu, não o dia da publicação. Se uma fonte mostra outra data = "numero_errado" (em "dataDoFato", no formato AAAA-MM-DD); se nenhuma sustenta, correção vazia. Vale para TODAS as partes que citam a data.
+- GUERRA QUE JÁ EXISTE: "further" ou "new military action" quer dizer que já houve ataques; tratar a guerra como hipótese = "numero_errado".
+- ALCANCE INVENTADO: efeito em outros países ou no futuro que nenhuma fonte cita (ex.: "influencia protocolos na América Latina") = "exagero", com correção vazia.
 - GRUPO DE PESSOAS: "seis médicos" quando há enfermeiros ou psicólogos no grupo = "numero_errado"; use o termo que vale para todos.
 - CRIME E PENA: o crime da acusação não é o da condenação, e pode mudar de pessoa para pessoa. Se as fontes não dizem que vale para todos, ou divergem, é "exagero" ou "contradicao".
 - FAIXA QUE CONTA DUAS VEZES: "Fulano, 10 anos; os demais, de 3 a 10" quando os 10 são só do Fulano = "contradicao".
@@ -135,7 +151,7 @@ Confira com atenção especial (erros reais de 29/11):
 ${extra}
 Responda em JSON:
 {"conferidas": <quantas afirmações você conferiu no total>,
- "problemas": [{"onde": "<o endereço exato, ex.: oQueAconteceu, afirmacoes[2], cadeia[3]>", "trecho": "<o trecho EXATO, copiado do texto, que tem o problema>", "tipo": "<um de: ${TIPOS.join(', ')}>", "explicacao": "<1 frase: o que está errado>", "correcao": "<o trecho corrigido, fiel às fontes; ou string vazia para tirar o trecho>"}]}
+ "problemas": [{"onde": "<o endereço exato, ex.: oQueAconteceu, afirmacoes[2], cadeia[3]>", "trecho": "<o trecho EXATO, copiado do texto, que tem o problema>", "tipo": "<um de: ${TIPOS.join(', ')}>", "explicacao": "<1 frase: o que está errado>", "correcao": "<o trecho corrigido, fiel às fontes; ou string vazia para tirar o trecho>", "rotulo": "<só em rotulo_errado: ${ROTULOS.join(', ')}>"}]}
 Se estiver tudo certo, "problemas": []. Nunca acrescente fatos novos na correção: só corrija, suavize ("pode", "segundo X") ou tire.`;
 
 // Partes que nunca somem: se o revisor quiser tirar, entra um texto neutro.
@@ -187,7 +203,10 @@ function numerosPendentes(alvo, feitos) {
 }
 
 /** "Como cada lado vê" também passa pelo revisor (até 23/12 era escrito depois dele). */
-const partesDosLados = (cl) => (cl?.lados || []).flatMap((l, i) => [[`lados[${i}].comoConta`, l.comoConta], [`lados[${i}].destaca`, l.destaca], [`lados[${i}].deixaDeFora`, l.deixaDeFora]]);
+const partesDosLados = (cl) => (!cl?.lados?.length ? [] : ['ondeConcordam', 'ondeDivergem', 'faltaOlhar'].map((k) => [`comoCadaLadoVe.${k}`, cl[k]])).concat((cl?.lados || []).flatMap((l, i) => [[`lados[${i}].comoConta`, l.comoConta], [`lados[${i}].destaca`, l.destaca], [`lados[${i}].deixaDeFora`, l.deixaDeFora]]));
+/** A data do fato e o porquê das notas (23/12: a data errada saiu do texto e ficou na ficha). */
+const partesDaFicha = (x) => [['dataDoFato', x.dataDoFato], ['fatosRapidos.quando', x.fatosRapidos?.quando], ...Object.entries(x.notas || {}).map(([k, n]) => [`notas.${k}.porque`, n?.porque])];
+const diaDe = (m) => (m.publicadoEm ? `; publicada em ${String(m.publicadoEm).slice(0, 10)}` : '');
 async function comLados(alvo, revisao) {
   const cl = alvo.comoCadaLadoVe;
   if (!cl?.lados?.length) return revisao();
@@ -212,7 +231,8 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
   // e corrigida pela metade ficava no ar (avaliação de 23/12).
   if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias, problemas: resposta.problemas });
   const doTexto = materias ? problemas.filter((p) => !/^\[?(?:seta|sinais|termos|linhaDoTempo|perguntas|trocas)\b/.test(p.onde)) : problemas;
-  const feitos = aplicar(alvo, doTexto, listas);
+  const feitos = aplicar(alvo, doTexto, listas, materias);
+  if ('dataDoFato' in alvo && !/^\d{4}-\d{2}-\d{2}$/.test(alvo.dataDoFato || '')) alvo.dataDoFato = null;
   const pendentes = numerosPendentes(alvo, feitos);
   return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), ...(pendentes.length ? { pendentes } : {}), em: new Date().toISOString() };
 }
@@ -238,7 +258,7 @@ export function trechoPara(resumo, texto, { comeco = 350, extra = 500 } = {}) {
 
 export async function revisarDestaque(analise, usadas) {
   const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto), ...itensParaConfirmar(analise).map(([, v]) => v)].join(' ');
-  const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : ''}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
+  const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : diaDe(m)}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
   const partes = [
     ['titulo', analise.titulo],
     ['oQueAconteceu', analise.oQueAconteceu],
@@ -252,6 +272,7 @@ export async function revisarDestaque(analise, usadas) {
     ['contexto', analise.contexto],
     ['oQueNaoSabemos', analise.oQueNaoSabemos],
     ...partesDosLados(analise.comoCadaLadoVe),
+    ...partesDaFicha(analise),
   ].filter(([, v]) => v);
   const todoTexto = partes.map(([, v]) => v).join(' ');
   const suspeitos = numerosSuspeitos(todoTexto, fontes);
@@ -269,7 +290,8 @@ export async function revisarDestaque(analise, usadas) {
  * está nas matérias sai. Depois a IA revisa o resto.
  */
 export async function revisarCaderno(edicao, materias) {
-  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : ''}): ${m.titulo}. ${(m.resumo || '').slice(0, 1400)}`).join('\n');
+  const nosso = [edicao.titulo, edicao.oQueAconteceu, edicao.contexto, edicao.porQueImporta, edicao.oQueNaoSabemos, ...(edicao.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...(edicao.afirmacoes || []).map((a) => a.texto)].join(' ');
+  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : diaDe(m)}): ${m.titulo}. ${trechoPara(m.resumo, nosso, { comeco: 800, extra: 700 })}`).join('\n');
   const veiculos = [...new Set(materias.map((m) => String(m.fonteNome || '').split(' · ')[0]))].filter(Boolean);
   const feitos = [];
   edicao.pontos = (edicao.pontos || []).filter((p) => {
@@ -298,6 +320,7 @@ export async function revisarCaderno(edicao, materias) {
     ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
     ...partesDosLados(edicao.comoCadaLadoVe),
+    ...partesDaFicha(edicao),
   ].filter(([, v]) => v);
   const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
   // 02/12: com só os resumos das matérias, o revisor apagou o objetivo de uma lei e trocou

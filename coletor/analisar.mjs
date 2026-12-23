@@ -55,7 +55,8 @@ Regras que nunca podem ser quebradas:
 - Use SOMENTE as informações das matérias fornecidas. Não invente fatos, números, datas, citações ou fontes.
 - Atribuição: fato que vem da reportagem de UM veículo ("segundo o Washington Post", "fontes disseram ao jornal X") sai sempre atribuído, no título e no texto ("diz o X", "segundo o X"), nunca como fato comprovado. A situação de uma lei ou projeto (apresentado, aprovado, sancionado, em vigor) é exatamente a que as fontes dizem. Nunca acrescente competição, vaga, edição, ano ou evento futuro que as fontes não citem.
 - Não confunda declaração oficial com fato comprovado. Não apresente previsão como certeza.
-- Etapa certa: "bill" é PROJETO de lei; só escreva "lei" se as matérias dizem que foi sancionada ou assinada. "House" é a Câmara, "Senate" é o Senado, "Congress" são os dois: diga qual aprovou e o que falta (ex.: a assinatura do presidente).
+- Etapa certa: "bill" é PROJETO de lei; só escreva "lei" se as matérias dizem que foi sancionada ou assinada. "House" é a Câmara, "Senate" é o Senado, "Congress" são os dois: diga qual aprovou e o que falta (ex.: a assinatura do presidente). Se só o Congresso aprovou, não escreva "EUA aprovam".
+- "Reportedly", "sources say" = relato de terceiros: escreva "teria dito, segundo o X", nunca como declaração oficial. "Further" ou "new military action" = a guerra JÁ existe: não a trate como hipótese.
 - Gravidade não é o mesmo que importância histórica; repercussão na mídia não é relevância estratégica.
 - Não exagere o impacto no Brasil. Se não há impacto relevante no dia a dia, diga isso.
 - O número de veículos que publicaram NÃO é critério de importância.
@@ -132,7 +133,7 @@ async function analisar(fato, hojeData, palavras = []) {
   for (const m of fato.materias) if (materias.length < MAX_MATERIAS && !materias.includes(m)) materias.push(m);
   // Duas vagas para o que o grupo costuma deixar de fora (23/12): a ligação com o Brasil e em que pé a história está
   if (palavras.length >= 2) {
-    const perto = await buscarOutrasLinhas(palavras, { jaUsadas: fato.materias.map((m) => m.link), dias: 3, maximo: 40, minimo: 2 }).catch(() => []);
+    const perto = await buscarOutrasLinhas(palavras, { jaUsadas: fato.materias.map((m) => m.link), dias: 3, maximo: 40, minimo: 2, mesmoFato: true }).catch(() => []);
     const brasil = perto.find((m) => /\bbras(?:il|ileir[oa]s?)\b|\bbrazil(?:ian)?\b/i.test(m.titulo));
     const decisao = perto.find((m) => m !== brasil && /\b(?:veto|assinar?|sancion\w+|sign(?:s|ing)?|unsure|decid\w+|undecided|next|pr[oó]xim\w+|falta)\b/i.test(m.titulo));
     const extras = [brasil, decisao].filter(Boolean);
@@ -144,7 +145,7 @@ async function analisar(fato, hojeData, palavras = []) {
   console.log(`  ${usadas.length} matérias (${abertas.filter((x) => x.texto).length} abertas)`);
 
   // Em que pé a história está: só os títulos mais novos sobre o mesmo assunto
-  const recentes = palavras.length >= 2 ? await buscarOutrasLinhas(palavras, { jaUsadas: usadas.map((m) => m.link), dias: 2, maximo: 8, minimo: 2 }).catch(() => []) : [];
+  const recentes = palavras.length >= 2 ? await buscarOutrasLinhas(palavras, { jaUsadas: usadas.map((m) => m.link), dias: 2, maximo: 8, minimo: 2, mesmoFato: true }).catch(() => []) : [];
   const texto = usadas.map((m, i) =>
     `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nTexto: ${m.resumo || '(sem resumo)'}`).join('\n\n');
 
@@ -185,6 +186,8 @@ Cuidados (erros que já aconteceram):
 - Frases de até 25 palavras. Todo lugar ou nome citado em "emUmaFrase" precisa ser explicado em "oQueAconteceu". Nada de "podendo", "levanta questões", "evidencia a escalada", "no cenário internacional".
 - Se um jornal apurou e os outros repetem, o título diz quem ("..., diz o Washington Post").
 - "numeros": até 4, só os que ajudam a entender; "valor" sempre tem algarismo ("unanimidade" não é número); lista vazia se não houver.
+- Detalhe que ensina: diga o que exatamente muda, o que já valia antes, quem ganha ou perde e qual é o próximo passo, sempre que as matérias contarem.
+- "dataDoFato" e "quando" são o dia em que ACONTECEU, não o dia em que a matéria saiu; se as matérias não dizem, null e "sem data clara".
 - UM fato só: se as matérias trazem dois acontecimentos diferentes, conte apenas o principal. O título nunca junta dois assuntos com ponto e vírgula.
 - "quemDisse": "disse" sempre em português; fala em outra língua é traduzida inteira, sem deixar pedaço em inglês nem aspas dentro.
 - "fato" só quando pelo menos DUAS matérias de fontes diferentes dizem a mesma coisa. Com uma fonte só, use "nao_confirmado".
@@ -297,8 +300,8 @@ async function principal() {
     const certas = soDoFato(f.materias, c.palavras);
     if (!certas.length || certas.length === f.materias.length) continue;
     console.log(`  "${c.tituloPt}": ${f.materias.length - certas.length} matérias eram de outro assunto`);
-    const mais = await buscarOutrasLinhas(c.palavras, { jaUsadas: f.materias.map((m) => m.link), fontesVistas: certas.map((m) => m.fonte), dias: 2, maximo: 8, minimo: 2 }).catch(() => []);
-    lista[c.indice] = { ...f, materias: [...certas, ...soDoFato(mais, c.palavras)].slice(0, 12) };
+    const mais = await buscarOutrasLinhas(c.palavras, { jaUsadas: f.materias.map((m) => m.link), fontesVistas: certas.map((m) => m.fonte), dias: 2, maximo: 8, minimo: 2, mesmoFato: true }).catch(() => []);
+    lista[c.indice] = { ...f, materias: [...certas, ...mais].slice(0, 12) };
   }
   let escolha = null;
   let checagem = null;
@@ -327,7 +330,7 @@ async function principal() {
   try {
     const limite = Date.now() - 24 * 3600e3;
     if ((escolha.palavras || []).length >= 2) {
-      anteriores = (await buscarOutrasLinhas(escolha.palavras, { jaUsadas: [...destaque.materias, ...usadas].map((m) => m.link), dias: 7, maximo: 20, minimo: 2 }).catch(() => []))
+      anteriores = (await buscarOutrasLinhas(escolha.palavras, { jaUsadas: [...destaque.materias, ...usadas].map((m) => m.link), dias: 7, maximo: 20, minimo: 2, mesmoFato: true }).catch(() => []))
         .filter((m) => Date.parse(m.publicadoEm) < limite).slice(0, 4).map((m) => ({ ...m, antes: true }));
     }
     await esperar(65000);
