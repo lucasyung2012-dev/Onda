@@ -11,6 +11,8 @@ import { buscarOutrasLinhas } from './linhas.mjs';
 // OUTROS países e linhas editoriais (buscadas nos últimos 3 dias) e pede à
 // IA para mostrar como cada lado conta a história. Sem dar razão a ninguém.
 
+const NAO_E_LADO = /^\s*(?:cobertura|debate|consequ[êe]ncias?|opini[ãa]o|repercuss[ãa]o|impactos?|an[áa]lises?|contexto|foco|vis[ãa]o (?:geral|factual)|relatos?|fatos?|detalhes|cr[íi]ticas?|quest[ãa]o|quest[õo]es)(?=\s|$)/iu;
+
 export async function comoCadaLadoVe(analise, fontesUsadas, palavras, { sistema, caderno = '', modeloGroq = '' } = {}) {
   const outras = await buscarOutrasLinhas(palavras, {
     jaUsadas: fontesUsadas.map((f) => f.link),
@@ -64,6 +66,8 @@ Regras:
       r.lados = (Array.isArray(r.lados) ? r.lados : [])
         .map((l) => ({ ...l, fontes: [...new Set((l.fontes || []).filter(ok))] }))
         .filter((l) => l.lado && l.comoConta && l.fontes.length)
+        // Um assunto não é um lado (23/12: "Cobertura factual judicial", "Consequências imediatas da sentença")
+        .filter((l) => !NAO_E_LADO.test(l.lado))
         .slice(0, 6);
       if (r.lados.length < 2) r.lados = []; // um lado só não é comparação
     },
@@ -74,7 +78,7 @@ Regras:
       lado: l.lado, comoConta: l.comoConta, destaca: l.destaca || '',
       // Sem nenhum trecho lido (só título), não dá para dizer o que faltou
       deixaDeFora: l.fontes.some((i) => (todas[i].resumo || '').length >= 120) ? l.deixaDeFora || '' : '',
-      fontes: l.fontes.map((i) => ({ fonte: todas[i].fonte, pais: todas[i].pais, visao: todas[i].visao, estatal: todas[i].estatal, link: todas[i].link })),
+      fontes: l.fontes.map((i) => ({ fonte: todas[i].fonte, pais: todas[i].pais, visao: todas[i].visao, estatal: todas[i].estatal, titulo: todas[i].titulo, link: todas[i].link })),
     })),
     ondeConcordam: resposta.lados.length ? resposta.ondeConcordam || '' : '',
     ondeDivergem: resposta.lados.length ? resposta.ondeDivergem || '' : '',

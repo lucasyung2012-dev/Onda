@@ -26,7 +26,7 @@
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { perguntarIA, temIA } from './ia.mjs';
 import { revisarCaderno } from './revisor.mjs';
-import { buscarOutrasLinhas } from './linhas.mjs';
+import { buscarOutrasLinhas, doMesmoAssunto } from './linhas.mjs';
 import { comoCadaLadoVe } from './lados.mjs';
 import { lerMaterias } from './abrir.mjs';
 import { cuidarTexto } from './cuidar.mjs';
@@ -107,11 +107,16 @@ JSON (todos os campos):
  "notas": {"geral": {"nota": <0-10>, "porque": "<1 frase>"}, "mundo": {"nota": <0-10>, "porque": "<1 frase>"}, "voce": {"nota": <0-10>, "porque": "<1 frase>"}},
  "afirmacoes": [{"tipo": "<um de: ${TIPOS_AFIRMACAO.join(', ')}>", "texto": "<afirmação curta>", "fontes": [<índices>]}],
  "dataDoFato": "<AAAA-MM-DD ou null>",
- "oQueNaoSabemos": "<o que as matérias ainda não respondem, até 30 palavras>",
- "oQueAcompanhar": ["<2 a 4 coisas para observar; datas só se estiverem nas matérias>"]}
+ "oQueNaoSabemos": "<o que NENHUMA das matérias responde, até 30 palavras; confira todas antes; vazio se não houver>",
+ "oQueAcompanhar": ["<2 a 4 coisas para observar, cada uma uma frase completa, com verbo; datas só se estiverem nas matérias>"]}
 Cuidados:
 - Cada parte traz informação NOVA: não repita a mesma frase em partes diferentes.
 - Frases de até 25 palavras. Nada de "podendo", "levanta questões", "reforça o peso".
+- Pessoas: use o termo que vale para TODAS ("seis profissionais de saúde", e não "seis médicos", se há enfermeiros no grupo).
+- Crime, pena e decisão: o nome exato que as matérias dão à decisão final, não o da acusação. Se muda de uma pessoa para outra, ou se as matérias divergem, diga isso.
+- Depois de citar alguns nomes com seus números, não os conte de novo em "os demais".
+- Efeito futuro ou em outros países só com "pode", e só se uma matéria falar nele.
+- Fale com o leitor como "você", nunca "o estudante".
 - "numeros": até 4; "quemDisse": até 4; "cadeia": 3 a 5; "afirmacoes": 4 a 8. Sem dado nas matérias, devolva lista vazia em "numeros" e "quemDisse".
 - "fato" só com DOIS veículos diferentes dizendo o mesmo; com um só, "nao_confirmado".
 - Matéria de dias anteriores é contexto: não conte como se fosse de hoje.
@@ -223,8 +228,13 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
   const primeiras = doFato.filter((m, i) => doFato.findIndex((x) => veiculoDe(x) === veiculoDe(m)) === i);
   const materias = [...primeiras, ...doFato.filter((m) => !primeiras.includes(m))].slice(0, 8);
   // Notícias dos últimos dias sobre o mesmo assunto: dão o contexto (o que veio antes)
-  const anteriores = escolha.palavras.length >= 2
-    ? await buscarOutrasLinhas(escolha.palavras, { jaUsadas: doFato.map((m) => m.link), dias: 7, maximo: 4, minimo: 2 }).catch(() => []) : [];
+  const achadas = escolha.palavras.length >= 2
+    ? await buscarOutrasLinhas(escolha.palavras, { jaUsadas: doFato.map((m) => m.link), dias: 7, maximo: 8, minimo: 2 }).catch(() => []) : [];
+  const doAssunto = doMesmoAssunto(achadas, escolha.palavras, doFato.map((m) => m.titulo)).slice(0, 4);
+  // Notícia das últimas 30 horas é do dia, não "de dias anteriores"
+  const recente = (m) => agora - new Date(m.publicadoEm || 0) < 30 * 3600e3;
+  materias.push(...doAssunto.filter(recente));
+  const anteriores = doAssunto.filter((m) => !recente(m));
 
   // 2. Leitura: abre as matérias (texto para a IA e foto para a capa)
   // O revisor precisa ler o MESMO que quem escreveu: o texto entra no lugar do resumo

@@ -120,6 +120,10 @@ Aponte só problemas REAIS:
 Confira com atenção especial (erros reais de 29/11):
 - ATRIBUIÇÃO: se o fato vem da reportagem de UM veículo ("segundo o Washington Post", "fontes anônimas disseram ao jornal X"), o texto, e o título também, tem de dizer "diz o X" ou "segundo o X". Afirmado como fato comprovado = "exagero", com a correção já atribuída.
 - SITUAÇÃO DE LEI OU PROJETO: "apresentada", "aprovada", "sancionada", "em vigor" têm de ser exatamente o que as fontes dizem. Trocar uma pela outra = "numero_errado".
+- PERGUNTA JÁ RESPONDIDA: se "oQueNaoSabemos" diz que falta saber algo que uma fonte (ou outra parte do texto) responde = "contradicao", com correção vazia.
+- GRUPO DE PESSOAS: "seis médicos" quando há enfermeiros ou psicólogos no grupo = "numero_errado"; use o termo que vale para todos.
+- CRIME E PENA: o crime da acusação não é o da condenação, e pode mudar de pessoa para pessoa. Se as fontes não dizem que vale para todos, ou divergem, é "exagero" ou "contradicao".
+- FAIXA QUE CONTA DUAS VEZES: "Fulano, 10 anos; os demais, de 3 a 10" quando os 10 são só do Fulano = "contradicao".
 - FUTURO INVENTADO: competição, vaga, edição, ano ou evento futuro que as fontes não citam (ex.: "classificado para o Mundial de 2029") = "sem_fonte", com correção vazia.
 ${extra}
 Responda em JSON:
@@ -239,6 +243,7 @@ export async function revisarDestaque(analise, usadas) {
     ...analise.afirmacoes.map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(analise.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
     ['contexto', analise.contexto],
+    ['oQueNaoSabemos', analise.oQueNaoSabemos],
     ...partesDosLados(analise.comoCadaLadoVe),
   ].filter(([, v]) => v);
   const todoTexto = partes.map(([, v]) => v).join(' ');
@@ -280,6 +285,8 @@ export async function revisarCaderno(edicao, materias) {
     // As partes da ficha completa (23/12)
     ...Object.entries(edicao.emTrintaSegundos || {}).map(([k, v]) => [`emTrintaSegundos.${k}`, v]),
     ['contexto', edicao.contexto],
+    ['oQueNaoSabemos', edicao.oQueNaoSabemos],
+    ...(edicao.oQueAcompanhar || []).map((x, i) => [`oQueAcompanhar[${i}]`, x]),
     ...(edicao.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
     ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),

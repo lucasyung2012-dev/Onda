@@ -176,7 +176,7 @@ Responda neste formato JSON (todos os campos são obrigatórios):
  "chegaEmVoce": {"tipo": "<um de: ${TIPOS_IMPACTO.join(', ')}>", "texto": "<como isso pode afetar o dia a dia no Brasil/São Paulo: preços, combustível, dólar, empregos, tecnologia...; até 40 palavras; 'não muda o seu dia' é uma boa resposta; 'direto' só para dinheiro, escola, saúde, transporte ou lei que valha aqui>"},
  "notas": {"geral": {"nota": <0-10>, "porque": "<1 frase>"}, "mundo": {"nota": <0-10>, "porque": "<1 frase>"}, "voce": {"nota": <0-10>, "porque": "<1 frase>"}},
  "afirmacoes": [{"tipo": "<um de: ${TIPOS_AFIRMACAO.join(', ')}>", "texto": "<afirmação curta>", "fontes": [<índices das matérias que sustentam>]}],
- "oQueNaoSabemos": "<o que ainda não está claro, até 30 palavras>",
+ "oQueNaoSabemos": "<o que NENHUMA das matérias responde, até 30 palavras; confira todas antes>",
  "oQueAcompanhar": ["<o que observar nos próximos dias>"]
 }
 A "cadeia" deve ter de 3 a 6 passos, do fato até o Brasil/você. A cadeia, "chegaEmVoce" e "emUmaFrase" precisam ser coerentes entre si. Efeito que as matérias não confirmam (ex.: alta de preço) deve ser descrito como risco potencial, com "pode", nunca como fato. Em "afirmacoes", coloque de 4 a 8 itens.

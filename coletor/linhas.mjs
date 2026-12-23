@@ -19,6 +19,22 @@ export const semAcento = (t) => (t || '').toLowerCase().normalize('NFD').replace
 const escaparRegex = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
+ * Só as notícias que falam do MESMO assunto: têm de citar um dos nomes próprios
+ * que se repetem nos títulos do fato. 23/12: "condenado" e "prisão" trouxeram o
+ * caso Luigi Mangione para o contexto da morte de Maradona.
+ */
+export function doMesmoAssunto(noticias, palavras, titulos) {
+  const tem = (texto, p) => new RegExp(`(^|[^a-z0-9])${escaparRegex(p)}([^a-z0-9]|$)`).test(semAcento(texto));
+  // "Diego Maradona" também vale como "Maradona": conta cada nome com maiúscula
+  const nomes = [...new Set((palavras || []).flatMap((p) => String(p).match(/\p{Lu}[\p{L}\d-]{2,}/gu) || []).map(semAcento))];
+  const vezes = nomes.map((p) => [p, titulos.filter((t) => tem(t, p)).length]);
+  const mais = Math.max(0, ...vezes.map(([, n]) => n));
+  if (mais < 2) return noticias; // sem um nome que se repita, não há como cobrar
+  const nucleo = vezes.filter(([, n]) => n >= Math.max(2, mais * 0.6)).map(([p]) => p);
+  return noticias.filter((n) => nucleo.some((p) => tem(`${n.titulo} ${n.resumo || ''}`, p)));
+}
+
+/**
  * Procura notícias sobre o assunto (pelas palavras) vindas de outras linhas.
  *   palavras      nomes e termos do assunto, em português e inglês
  *   jaUsadas      links que já estão na análise (não repete)

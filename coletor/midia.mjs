@@ -250,14 +250,16 @@ function fotosDasPaginas(paginas, fotos, vistas, quantas) {
 
 /**
  * A foto precisa falar do termo buscado: pelo menos uma palavra dele (4+ letras)
- * no nome do arquivo ou na legenda. 29/11: a busca por "Irã" trouxe o
+ * no nome do arquivo ou na legenda; duas, se o termo tiver mais de uma (23/12:
+ * "Tribunal de San Isidro" trouxe a prefeitura de San Isidro nas Filipinas). 29/11: a busca por "Irã" trouxe o
  * apresentador Ira Flatow; "Estados Unidos", um lago no Alasca.
  */
 function falaDoTermo(foto, termo) {
   // Legenda em outra escrita (chinês, russo, árabe…) quase sempre é de outro país (29/11: protesto em Taiwan na Reforma Tributária)
   if (/[Ѐ-ӿ؀-ۿ֐-׿฀-๿぀-ヿ㐀-鿿가-힯]/.test(foto.legenda || '')) return false;
   const texto = ` ${semAcento(`${foto.link} ${foto.legenda}`).replace(/[^a-z0-9]+/g, ' ')} `;
-  return semAcento(termo).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !VAZIAS.has(w)).some((w) => texto.includes(` ${w}`));
+  const palavras = [...new Set(semAcento(termo).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !VAZIAS.has(w)))];
+  return palavras.length > 0 && palavras.filter((w) => texto.includes(` ${w}`)).length >= Math.min(2, palavras.length);
 }
 
 /** A foto principal de uma matéria: a do link compartilhado (og:image ou twitter:image). */
@@ -285,6 +287,17 @@ async function fotosDasMaterias(fontes, quantas = 4, ja = []) {
   }
   return fotos;
 }
+
+/** Lugar sozinho não serve de busca: há "San Isidro" em dez países. Vai junto com o país. */
+const semLugarSolto = (termos, lugar) => {
+  const [cidade, ...resto] = String(lugar || '').replace(/\(.*?\)/g, '').split(',').map((x) => x.trim());
+  const pais = resto.at(-1) || '';
+  const doLugar = new Set(semAcento(lugar).split(/[^a-z0-9]+/));
+  return termos.filter(Boolean).flatMap((t) => {
+    const soLugar = semAcento(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 3).every((w) => doLugar.has(w));
+    return !soLugar ? [t] : cidade && pais ? [`${cidade} ${pais}`] : [];
+  });
+};
 
 async function fotosCommons(termos, quantas = 6) {
   const fotos = [];
@@ -370,7 +383,7 @@ async function principal() {
     d.midia = { videos: await escolherVideos(palavras, ['geral'], { nucleo }), fotos: [], em: new Date().toISOString() };
     // Fotos: primeiro as das próprias matérias (são da notícia de hoje), depois o Commons
     const dasMaterias = await fotosDasMaterias(d.fontesUsadas, 4, [d.imagem]);
-    d.midia.fotos = [...dasMaterias, ...(await fotosCommons(termosFoto, 6 - dasMaterias.length))];
+    d.midia.fotos = [...dasMaterias, ...(await fotosCommons(semLugarSolto(termosFoto, d.lugar), 6 - dasMaterias.length))];
     console.log(`  ${d.midia.videos.length} vídeo(s), ${d.midia.fotos.length} foto(s)`);
     await salvar(analise.caminho, analise.dia);
   }
@@ -389,7 +402,7 @@ async function principal() {
     const assuntoC = nucleo.filter((w) => /^[a-z]{5,}$/.test(w) && !semAcento(ondeC).includes(w)).slice(0, 2).join(' ');
     const compostos = (c.palavras || []).filter((p) => p.trim().includes(' '));
     const termosC = [...compostos, ondeC && assuntoC ? `${ondeC} ${assuntoC}` : '', assuntoC, ...(c.palavras || []).filter((p) => !compostos.includes(p))];
-    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons(termosC, 5), em: new Date().toISOString() };
+    c.midia = { videos: await escolherVideos(palavras, [c.area, 'geral'], { nucleo }), fotos: await fotosCommons(semLugarSolto(termosC, c.lugar || c.fatosRapidos?.onde), Math.max(0, 5 - (c.fotos || []).length)), em: new Date().toISOString() };
     console.log(`  ${c.midia.videos.length} vídeo(s), ${c.midia.fotos.length} foto(s)`);
     await salvar(caderno.caminho, caderno.dia);
   }

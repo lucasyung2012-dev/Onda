@@ -143,3 +143,34 @@ article.noticia-papel { cursor: default; }
   :root[data-letra="gg"] .album-pagina > header h2 { font-size: 22px; }
 }
 @media (max-width: 340px) { :root[data-letra="gg"] .tela-album .album-capa h1 { padding-right: 0; font-size: 36px; } :root[data-letra="gg"] .album-capa > .recorte { display: none; } }
+
+/* v86: o que os prints do iPhone mostraram (23/12) */
+/* O iOS embaça uma faixa logo abaixo do relógio: o nome fica numa linha só, mais embaixo */
+@media (display-mode: standalone) {
+  .topo { align-items: flex-end; padding-bottom: 8px; }
+  .marca > span { display: flex; align-items: baseline; gap: 8px; }
+  .marca { align-items: flex-end; min-width: 0; } .marca img { width: 28px; height: 28px; }
+  .marca small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .topo-acoes { flex: none; } .marca strong { flex: none; }
+  :root[data-letra="gg"] .marca small { display: none; }
+}
+/* O texto que rola não aparece mais na fresta entre o topo e as abas */
+.pags { box-shadow: 0 -8px 0 var(--fundo); }
+.pagina-destaque .pag .barra-legenda b { color: var(--texto); } .um-so { --c: var(--p-azul); }
+.fato-versao.nao_confirmado small:first-child { color: var(--texto-2); }
+/* Vídeo: o título sai de cima da imagem; no pequeno, o play fica do lado */
+.video-leve.grande { aspect-ratio: auto; container-type: inline-size; background: #15222E; }
+.video-leve.grande img { aspect-ratio: 16 / 9; height: auto; }
+.video-leve.grande::after { display: none; }
+.video-leve.grande .play { top: 28.1cqw; }
+.video-leve.grande .video-info { position: static; padding: 12px 14px 14px; }
+.video-leve:not(.grande) { display: grid; grid-template-columns: 132px minmax(0, 1fr); height: auto; min-height: 88px; background: #15222E; }
+.video-leve:not(.grande)::after { display: none; }
+.video-leve:not(.grande) img { position: absolute; left: 0; top: 0; width: 132px; height: 100%; }
+.video-leve:not(.grande) .play { left: 66px; }
+.video-leve:not(.grande) .video-info { grid-column: 2; position: static; align-content: center; padding: 10px 12px; }
+.video-info strong { -webkit-line-clamp: 3; }
+.bloco-midia .galeria, .linha-abre-corpo .galeria { margin-top: 16px; scroll-padding: 0 var(--margem); }
+.galeria figcaption { font-size: 13px; overflow-wrap: anywhere; }
+.galeria .legenda { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.fontes-fim details ul { padding: 0; margin: 0; list-style: none; }

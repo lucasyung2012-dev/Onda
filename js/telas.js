@@ -24,7 +24,7 @@ export const IMPACTO = traduzido({
   direto: 'Impacto direto', indireto: 'Impacto indireto', risco: 'Risco potencial', nenhum: 'Sem impacto imediato',
 });
 const AFIRMACAO = traduzido({
-  fato: 'Mais de um veículo conta', declaracao: 'Declaração oficial', alegacao: 'Alegação', nao_confirmado: 'Não confirmado', analise: 'Análise',
+  fato: 'Mais de um veículo conta', declaracao: 'Declaração oficial', alegacao: 'Alegação', nao_confirmado: 'Não confirmado', um_so: 'Só um veículo conta', analise: 'Análise',
 });
 // ---------- Peças para deixar a leitura leve ----------
 
@@ -320,7 +320,7 @@ const linhaAbre = (titulo, previa, corpo) => (corpo ? `
   <details class="linha-abre"><summary><span><strong>${titulo}</strong>${previa ? `<small>${esc(previa)}</small>` : ''}</span></summary><div class="linha-abre-corpo">${corpo}</div></details>` : '');
 
 /** O texto só repete o efeito ("não muda o seu dia")? Então aparece uma vez só. */
-const soOEfeito = (x) => /^(?:n[ãa]o muda o seu dia|it does not change your day)\.?$/i.test(String(x || '').trim());
+const soOEfeito = (x) => /^(?:n[ãa]o muda o seu dia(?: a dia)?|it does not change your (?:day|daily life))\.?$/i.test(String(x || '').trim());
 
 /** O efeito no seu dia, em palavras (o número fica em "Ver as notas"). */
 export function efeitoNoDia(nota, tipo = '') {
@@ -387,9 +387,11 @@ function iconeTema(id, tamanho = 54) {
 function logoFonte(nome, dominio) {
   const iniciais = nome.replace(/^The /, '').split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
   const img = dominio
-    ? `<img src="https://icons.duckduckgo.com/ip3/${esc(dominio)}.ico" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">`
+    ? `<img src="https://www.google.com/s2/favicons?domain=${esc(dominio)}&sz=64" alt="" loading="lazy" referrerpolicy="no-referrer" onload="if(this.naturalWidth<24)this.remove()" onerror="this.remove()">`
     : '';
-  return `<span class="logo-fonte"><span>${esc(iniciais)}</span>${img}</span>`;
+  // Sem ícone, as iniciais numa cor que é sempre a mesma para cada jornal
+  const cor = ['#13628A', '#A34A00', '#6A4BB0', '#1E6B49', '#A3304F', '#0A5F6B'][[...nome].reduce((s, c) => s + c.charCodeAt(0), 0) % 6];
+  return `<span class="logo-fonte" style="background:${cor};color:#fff"><span>${esc(iniciais)}</span>${img}</span>`;
 }
 
 // ---------- Peças reaproveitadas ----------
@@ -558,7 +560,7 @@ export function videoLeve(v, { grande = false } = {}) {
     <button class="video-leve${grande ? ' grande' : ''}" type="button" data-video="${esc(v.id)}" aria-label="${en ? 'Play video' : 'Ver o vídeo'}: ${esc(v.titulo)}">
       <img src="https://i.ytimg.com/vi/${esc(v.id)}/hqdefault.jpg" alt="" loading="lazy" referrerpolicy="no-referrer">
       <span class="play" aria-hidden="true"></span>
-      <span class="video-info"><strong>${esc(v.titulo)}</strong><small>${esc(v.canal)}${v.publicado ? ` · ${tempoRelativo(v.publicado)}` : ''}</small></span>
+      <span class="video-info"><strong>${esc(String(v.titulo).replace(/\s+\|\s+[^|]*$/, ''))}</strong><small>${esc(v.canal)}${v.publicado ? ` · ${tempoRelativo(v.publicado)}` : ''}</small></span>
     </button>`;
 }
 
@@ -574,7 +576,7 @@ export function blocoMidia(midia, fotosDasMaterias = [], { cor = 'var(--acento)'
       ${videos.map((v, i) => videoLeve(v, { grande: i === 0 })).join('')}
       ${fotos.length ? `<div class="galeria">${fotos.map((f) => `
         <figure><button type="button" class="foto-botao" data-foto="${esc(f.url)}" data-legenda="${esc(f.legenda || '')}" data-credito="${esc(f.credito || '')}"><img src="${esc(f.url)}" alt="${esc(f.legenda || '')}" loading="lazy" referrerpolicy="no-referrer" onerror="this.closest('figure').remove()"></button>
-          <figcaption>${f.legenda ? `${esc(f.legenda)} · ` : ''}${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.credito)}</a>` : esc(f.credito || '')}</figcaption></figure>`).join('')}</div>` : ''}
+          <figcaption>${f.legenda ? `<span class="legenda">${esc(f.legenda.replace(/\s*(?:in context at\s*)?(?:https?:\/\/|www\.)\S+/gi, ''))}</span>` : ''}${f.link ? `<a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${esc(f.credito)}</a>` : esc(f.credito || '')}</figcaption></figure>`).join('')}</div>` : ''}
     </section>`;
 }
 
@@ -960,7 +962,9 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   const lados = cl?.lados?.length ? `
     ${cl.lados.length > 1 ? `<div class="placar-lados" aria-hidden="true">${cl.lados.map((l, i) => `<span class="lado-${i % 4}" style="flex:${quantos(l) || 1}">${quantos(l)}</span>`).join('')}</div><p class="placar-legenda">${en ? 'Outlets telling each side' : 'Quantos veículos contam cada lado'}</p>` : ''}
     <div class="lados">${cl.lados.map((l, i) => {
-      const [figura] = desenhosDe(`${l.lado} ${l.comoConta}`, 1, { evitar: figurasUsadas });
+      // O nome do jornal não escolhe o desenho ("RFI Brasil" punha a bandeira, "Gazeta Esportiva" a medalha)
+      const semJornais = l.fontes.reduce((s, f) => s.split(f.fonte).join(' '), `${l.lado}. ${l.comoConta}`);
+      const [figura] = desenhosDe(semJornais, 1, { evitar: figurasUsadas });
       figurasUsadas.push(figura);
       return `
       <details name="lados" class="lado lado-${i % 4}"${i ? '' : ' open'}>
@@ -976,8 +980,10 @@ export function telaAnalise(analise, dados, opcoes = {}) {
       ${cl.faltaOlhar ? `<p class="subtitulo">${en ? 'Missing view' : 'Olhar que falta'}: ${esc(cl.faltaOlhar)}</p>` : ''}` : '';
 
   // Para aprofundar: tudo o que abre com um toque
-  const conta = (tipos) => afirmacoes.filter((a) => tipos.includes(a.tipo)).length;
-  const previaFatos = [plural(conta(['fato']), en ? 'fact' : 'fato', en ? 'facts' : 'fatos'), plural(conta(['alegacao', 'declaracao']), en ? 'claim' : 'versão', en ? 'claims' : 'versões'),
+  // "Não confirmado" com um veículo só quer dizer isso mesmo: um veículo conta
+  const tipoDe = (a) => (a.tipo === 'nao_confirmado' && (a.fontes || []).length === 1 ? 'um_so' : a.tipo);
+  const conta = (tipos) => afirmacoes.filter((a) => tipos.includes(tipoDe(a))).length;
+  const previaFatos = [plural(conta(['fato']), en ? 'fact' : 'fato', en ? 'facts' : 'fatos'), conta(['um_so']) ? `${conta(['um_so'])} ${en ? 'from one outlet' : 'de um veículo só'}` : '', plural(conta(['alegacao', 'declaracao']), en ? 'claim' : 'versão', en ? 'claims' : 'versões'),
     plural(conta(['nao_confirmado']), en ? 'unconfirmed' : 'não confirmado', en ? 'unconfirmed' : 'não confirmados'), plural(conta(['analise']), en ? 'analysis' : 'análise', en ? 'analyses' : 'análises')].filter(Boolean).join(', ');
   const falas = d.quemDisse || [];
   const fotosDaPagina = new Set([...(dc?.fotos || []), ...(d.midia?.fotos || [])].map((f) => f.url)).size;
@@ -997,22 +1003,25 @@ export function telaAnalise(analise, dados, opcoes = {}) {
   // Cada sinal: "se isto acontecer" e, embaixo, o que quer dizer (com a seta da tensão na geopolítica)
   const SETA_SINAL = { sobe: ['▲', en ? 'Tension up' : 'Tensão sobe'], desce: ['▼', en ? 'Tension down' : 'Tensão desce'] };
   const acompanharHtml = d.sinais?.length ? `<ul class="de-olho com-sinal">${d.sinais.map((x) => `<li class="${esc(x.direcao || '')}"><strong>${esc(x.se)}</strong>${x.entao ? `<span>${esc(x.entao)}</span>` : ''}${SETA_SINAL[x.direcao] ? `<em><i aria-hidden="true">${SETA_SINAL[x.direcao][0]}</i> ${SETA_SINAL[x.direcao][1]}</em>` : ''}</li>`).join('')}</ul>`
-    : d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-  const grupos = [['fato', conta(['fato']), en ? 'Facts' : 'Fatos'], ['versao', conta(['alegacao', 'declaracao']), en ? 'Claims' : 'Versões'], ['falta', conta(['nao_confirmado']), en ? 'Unconfirmed' : 'Não confirmado'], ['analise', conta(['analise']), en ? 'Analysis' : 'Análise']].filter((g) => g[1]);
+    : d.oQueAcompanhar?.length ? `<ul class="de-olho">${d.oQueAcompanhar.map((x) => `<li>${esc(String(x).replace(/^\p{Ll}/u, (c) => c.toUpperCase()))}</li>`).join('')}</ul>` : '';
+  const grupos = [['fato', conta(['fato']), en ? 'Facts' : 'Fatos'], ['versao', conta(['alegacao', 'declaracao']), en ? 'Claims' : 'Versões'], ['um-so', conta(['um_so']), en ? 'One outlet' : 'Um veículo só'], ['falta', conta(['nao_confirmado']), en ? 'Unconfirmed' : 'Não confirmado'], ['analise', conta(['analise']), en ? 'Analysis' : 'Análise']].filter((g) => g[1]);
   const barraFatos = grupos.length ? `<div class="barra-fatos" aria-hidden="true">${grupos.map(([c, n]) => `<i class="${c}" style="flex:${n}"></i>`).join('')}</div><p class="barra-legenda">${grupos.map(([c, n, nome]) => `<span class="${c}">${nome} <b>${n}</b></span>`).join('')}</p>` : '';
   const fatosHtml = linhaAbre(en ? 'Facts and claims' : 'Fatos e versões', previaFatos, !afirmacoes.length ? '' : barraFatos + afirmacoes.map((a) => `
-      <div class="fato-versao ${a.tipo}"><small>${esc(AFIRMACAO[a.tipo] || '')}</small><p>${esc(a.texto)}</p>${a.fontes?.length ? `<small class="de-onde">${esc(nomesDas(a.fontes))}</small>` : ''}</div>`).join(''));
+      <div class="fato-versao ${a.tipo}"><small>${esc(AFIRMACAO[tipoDe(a)] || '')}</small><p>${esc(a.texto)}</p>${a.fontes?.length ? `<small class="de-onde">${esc(nomesDas(a.fontes))}</small>` : ''}</div>`).join(''));
   const verHtml = [
     linhaAbre(en ? 'Photos and video' : 'Fotos e vídeo', [plural(fotosDaPagina, en ? 'photo' : 'foto', en ? 'photos' : 'fotos'), plural(videos, en ? 'video' : 'vídeo', en ? 'videos' : 'vídeos')].filter(Boolean).join(', '), blocoMidia(d.midia, dc?.fotos || [], { semTitulo: true })),
   ].join('');
 
   const continuarHtml = opcoes.passos ? continuar(opcoes.passos, dc ? 'destaque' : 'geo') : '';
   const lista = (l) => `<ul>${l.map((f) => `
-    <li><a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${logoFonte(f.fonte, dados.dominios?.[f.fonte])}<span><strong>${esc(f.fonte)}</strong><span>${esc(f.titulo)}</span>${f.pais || f.estatal ? `<small>${esc([f.pais, f.estatal && (en ? 'state media' : 'estatal')].filter(Boolean).join(', '))}</small>` : ''}</span></a></li>`).join('')}</ul>`;
+    <li><a href="${esc(f.link)}" target="_blank" rel="noopener noreferrer">${logoFonte(f.fonte, dados.dominios?.[f.fonte])}<span><strong>${esc(f.fonte)}</strong>${f.titulo ? `<span>${esc(f.titulo)}</span>` : ''}${f.pais || f.estatal ? `<small>${esc([f.pais, f.estatal && (en ? 'state media' : 'estatal')].filter(Boolean).join(', '))}</small>` : ''}</span></a></li>`).join('')}</ul>`;
   const doDia = fontes.filter((f) => !f.antes); const antes = fontes.filter((f) => f.antes);
+  // As matérias lidas só para comparar os lados também são fontes: ficam à vista
+  const jaNaLista = new Set(fontes.map((f) => f.link));
+  const dosLados = [...new Map((cl?.lados || []).flatMap((l) => l.fontes).filter((f) => f.link && !jaNaLista.has(f.link)).map((f) => [f.link, f])).values()];
   const origem = `
     ${blocoSelo(d.checagem, d.revisao)}
-    ${linhaAbre(t('Fontes'), contagemFontes(fontes), `<div class="fontes-fim">${lista(doDia)}${antes.length ? gaveta(en ? 'From earlier days, for context' : 'De dias anteriores, para o contexto', lista(antes)) : ''}</div>`)}`;
+    ${linhaAbre(t('Fontes'), contagemFontes(fontes), `<div class="fontes-fim">${lista(doDia)}${antes.length ? gaveta(en ? 'From earlier days, for context' : 'De dias anteriores, para o contexto', lista(antes)) : ''}${dosLados.length ? gaveta(en ? 'Read only to compare the sides' : 'Lidas só para comparar os lados', lista(dosLados)) : ''}</div>`)}`;
 
   // Quatro folhas, cada uma com o seu formato: notícia, pergunta e resposta, debate e radar
   const semLados = !lados;
