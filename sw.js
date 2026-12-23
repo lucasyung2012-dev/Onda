@@ -12,12 +12,14 @@
 // aparelhos baixarem a versão nova.
 // =============================================================
 
-const VERSAO = 'onda-v72';
+const VERSAO = 'onda-v73';
 
 const ARQUIVOS_DO_APP = [
   './',
   'index.html',
   'css/estilo.css',
+  'css/aula.css',
+  'css/recortes.css',
   'js/app.js',
   'js/telas.js',
   'js/util.js',
@@ -35,6 +37,9 @@ const ARQUIVOS_DO_APP = [
   'js/globo.js',
   'js/pergunte.js',
   'js/ondas.js',
+  'js/aula.js',
+  'js/desenhos.js',
+  'assets/fontes/archivo.woff2',
   'js/cofre.js',
   'manifest.webmanifest',
   'assets/logo/onda.svg',

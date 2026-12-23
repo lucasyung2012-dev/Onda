@@ -20,7 +20,8 @@ import { abrirCompartilhar } from './compartilhar.js';
 import { abrirPergunte, temChaveGroq, salvarChaveGroq, apagarChaveGroq } from './pergunte.js';
 import * as cofre from './cofre.js';
 import { dataCurta, semAcento } from './util.js';
-import { som, anel, passarOnda, respingo, contar, calarQuando } from './ondas.js';
+import { som, aquecer, contar, calarQuando } from './ondas.js';
+import { telaAula, telaAlbum, carimbar, coladas } from './aula.js';
 import { carregarIndicadores, EXPLICACOES, explicacoesNoIdioma } from './indicadores.js';
 import { t, emIngles, REGIOES_EN, TEMAS_EN } from './textos.js';
 
@@ -155,7 +156,7 @@ function rotaAtual() {
 function abaDaTela(tela) {
   if (['analise', 'edicoes', 'edicao', 'indicadores'].includes(tela)) return 'hoje';
   if (tela === 'robo') return 'meu';
-  if (tela === 'tema') return 'temas';
+  if (tela === 'tema' || tela === 'album') return 'temas';
   if (['area', 'destaque', 'explorar'].includes(tela)) return 'hoje';
   if (tela === 'analise-minha' || tela === 'semana') return 'meu';
   return ['hoje', 'temas', 'explorar', 'meu'].includes(tela) ? tela : 'hoje';
@@ -173,10 +174,11 @@ function htmlDaRota({ tela, partes }) {
     case 'tema': {
       // #tema/DATA = aula em cartões; #tema/DATA/texto = tudo numa página só
       const anteriores = estado.temas?.temas || [];
-      const montar = (t) => ((estado.temaAberto = t), partes[2] === 'texto' ? telas.telaTema(t, anteriores) : telas.telaAula(t, anteriores, { lidas: lerLidas() }));
+      const montar = (t) => ((estado.temaAberto = t), partes[2] === 'texto' ? telas.telaTema(t, anteriores) : telaAula(t, anteriores, { lidas: lerLidas() }));
       if (estado.tema?.dataReferencia === partes[1]) return montar(estado.tema);
       return carregarDepois('temas', partes[1], montar);
     }
+    case 'album': return telaAlbum(estado.temas?.temas || []);
     case 'meu': return htmlMeu();
     case 'indicadores': {
       if (!partes[1]) return telas.telaIndicadores(estado.indicadores, estado.grupoInd);
@@ -319,7 +321,7 @@ function desenhar({ animar = true } = {}) {
     const foco = rota.tela === 'indicadores' && rota.partes[1] && document.getElementById(`ind-${rota.partes[1]}`);
     if (foco) foco.scrollIntoView(); else window.scrollTo(0, 0);
   };
-  if (animar) { som('onda'); setTimeout(() => contar(conteudo), 60); }
+  if (animar) setTimeout(() => contar(conteudo), 60);
   // "View Transitions": o navegador anima a troca entre a tela velha e a nova.
   if (animar && document.startViewTransition && !config.menosMovimento() && !document.hidden) {
     const transicao = document.startViewTransition(trocar);
@@ -822,7 +824,6 @@ function mostrarPonto(e) {
   dica.style.left = `${Math.min(r.width - 60, Math.max(60, fracao * r.width))}px`;
 }
 document.addEventListener('pointerdown', mostrarPonto);
-document.addEventListener('click', anel);
 document.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.target.closest('.grafico-interativo')) mostrarPonto(e); });
 
 // ---------- Fila de temas sugeridos ----------
@@ -1143,17 +1144,14 @@ function irParaCartao(n, { rolar = true } = {}) {
   aula.querySelectorAll('.cartao-aula').forEach((c) => c.classList.toggle('atual', Number(c.dataset.cartao) === n));
   aula.querySelectorAll('.progresso-aula i').forEach((b, i) => b.classList.toggle('feito', i <= n));
   aula.dataset.atual = n;
-  // A maré sobe conforme você avança, e a tela toda pega a cor do slide
-  aula.style.setProperty('--mare', String(n / Math.max(1, total - 1)));
-  document.documentElement.style.setProperty('--cor-slide', aula.querySelector('.cartao-aula.atual')?.style.getPropertyValue('--cor') || '#0A2C47');
+  document.documentElement.dataset.slide = aula.querySelector('.cartao-aula.atual').className.match(/\bs-(\w+)/)?.[1] || 'capa';
   aula.classList.toggle('no-inicio', n === 0);
   aula.classList.toggle('no-fim', n === total - 1);
   try { localStorage.setItem(`onda-aula-${aula.dataset.aula}`, String(n)); } catch { /* sem memória: tudo bem */ }
   if (antes >= 0 && antes !== n) {
     aula.dataset.rumo = n > antes ? 'frente' : 'tras';
-    passarOnda(n > antes ? 1 : -1);
-    som(n === total - 1 ? 'mare' : 'onda');
-    if (n === total - 1) setTimeout(() => respingo(aula.querySelector('.concluida-selo'), 26), 350);
+    aquecer();
+    som(antes === 0 && n === 1 ? 'mar' : 'pagina');
   }
   if (n === total - 1) marcarLida(aula);
   if (rolar) window.scrollTo({ top: 0, behavior: config.menosMovimento() ? 'auto' : 'smooth' });
@@ -1193,14 +1191,17 @@ function opcoesTemas() {
     total = Number(localStorage.getItem(`onda-aula-total-${data}`)) || 0;
   } catch { /* sem memória */ }
   if (total && progresso >= total - 1) progresso = 0; // já terminou: começa de novo
-  return { progresso, total, lidas: lidas.length, seguidos: telas.diasSeguidos(lidas) };
+  const tem = coladas().filter((d) => estado.temas?.temas?.some((x) => x.data === d)).length;
+  const n = estado.temas?.temas?.length || 0;
+  const albumHtml = n ? `<a class="porta-album" href="#album"><span class="pilha" aria-hidden="true"><i></i><i></i><i></i></span><span><strong>${emIngles() ? 'Sticker album' : 'Álbum de figurinhas'}</strong><small>${emIngles() ? `${tem} of ${n} stuck` : `${tem} de ${n} coladas`}</small></span></a>` : '';
+  return { albumHtml, progresso, total, lidas: lidas.length, seguidos: telas.diasSeguidos(lidas) };
 }
 
 // Arrastar o dedo para o lado passa o cartão (menos em cima de listas que deslizam)
 let toque = null;
 document.addEventListener('touchstart', (e) => {
   const dentro = e.target.closest('.trilho-aula');
-  toque = dentro && !e.target.closest('.vertentes, .regua, .holograma, .carrossel, .fatos-rapidos')
+  toque = dentro && !e.target.closest('input, .vertentes, .regua, .holograma, .carrossel, .fatos-rapidos')
     ? { x: e.touches[0].clientX, y: e.touches[0].clientY } : null;
 }, { passive: true });
 document.addEventListener('touchend', (e) => {
@@ -1263,7 +1264,7 @@ document.addEventListener('click', (e) => {
   } else if (alvo.dataset.config) {
     // Configurações: grava, aplica e redesenha a tela
     config.salvar({ [alvo.dataset.config]: alvo.dataset.valor });
-    if (alvo.dataset.config === 'som') som('onda'); // ouve na hora o que ligou
+    if (alvo.dataset.config === 'som') som('mar'); // ouve na hora o que ligou
     if (alvo.dataset.config === 'idioma') {
       aplicarIdiomaNosDados();
       traduzirFixos();
@@ -1304,10 +1305,8 @@ document.addEventListener('click', (e) => {
   } else if ('virar' in alvo.dataset) {
     // Palavra-chave: vira a peça para mostrar o significado
     alvo.setAttribute('aria-expanded', String(alvo.classList.toggle('virada')));
-    som('gota');
   } else if (alvo.dataset.marco) {
     // Linha do tempo: mostra o acontecimento do ano tocado
-    som('gota');
     const cartao = alvo.closest('.paineis');
     cartao.querySelectorAll('.ano').forEach((b) => { b.classList.toggle('ativo', b === alvo); b.setAttribute('aria-pressed', String(b === alvo)); });
     alvo.scrollIntoView({ block: 'nearest', inline: 'center', behavior: config.menosMovimento() ? 'auto' : 'smooth' });
@@ -1333,10 +1332,10 @@ document.addEventListener('click', (e) => {
     quiz.classList.add('respondida');
     const correta = alvo.dataset.correta;
     quiz.querySelectorAll('.quiz-opcao').forEach((b) => { if (b.dataset.resposta === correta) b.classList.add('certa'); });
-    if (alvo.dataset.resposta !== correta) { alvo.classList.add('errada'); som('errado'); } else { som('certo'); respingo(alvo); }
+    if (alvo.dataset.resposta !== correta) alvo.classList.add('errada');
+    if (quiz.closest('.aula-cartoes')) carimbar(quiz, alvo.dataset.resposta === correta);
     quiz.querySelector('.quiz-explicacao').hidden = false;
   } else if (alvo.dataset.lado) {
-    som('gota');
     // Um lado por vez: o botão mostra o cartão dele
     const caixa = alvo.closest('.parte');
     caixa.querySelectorAll('[data-lado]').forEach((b) => b.setAttribute('aria-pressed', String(b === alvo)));

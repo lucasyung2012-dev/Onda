@@ -1,0 +1,92 @@
+/* =============================================================
+   recortes.css — As três abas na mesma linguagem da aula:
+   cartaz de cor chapada, desenho recortado, foto com borda de papel
+   e letra de manchete. Sem degradê, sem cartão igual ao outro.
+   ============================================================= */
+
+:root { --raio: 8px; --raio-p: 6px; }
+h1, h2, h3, .topo-mar h1, .capa h2, .cartaz-texto strong, .mosaico-peca > strong, .cartao-tema strong, .atalho-cor strong, .conquistas strong { font-family: var(--cartaz); font-stretch: 78%; font-weight: 820; letter-spacing: -0.01em; }
+
+/* Topo: cartaz chapado com recortes */
+.topo-mar, .topo-mar.com-cor, .topo-mar[class*="ceu-"] { background: var(--cor); padding-bottom: 58px; }
+.topo-mar.ceu-amanhecer { --cor: #F2849A; } .topo-mar.ceu-dia { --cor: #7CC6E8; } .topo-mar.ceu-entardecer { --cor: #F28C4B; } .topo-mar.ceu-noite { --cor: #1B2A49; }
+.topo-mar.ceu-amanhecer, .topo-mar.ceu-dia, .topo-mar.ceu-entardecer, .topo-mar[style*="FFC93C"] { color: #15222E; }
+.topo-mar:is(.ceu-amanhecer, .ceu-dia, .ceu-entardecer, [style*="FFC93C"]) :is(h1, p) { color: #15222E; }
+.topo-mar h1 { max-width: 62%; font-size: clamp(46px, 14.5vw, 76px); line-height: 0.88; font-stretch: 70%; font-weight: 880; }
+.topo-mar > p { max-width: 60%; }
+.topo-mar .astro { display: none; }
+.topo-mar > .topo-figuras:not(.x):not(.y) { position: absolute; right: 8px; top: 12px; width: 150px; height: 140px; z-index: 1; }
+.topo-figuras .recorte { position: absolute; }
+.topo-figuras .f0 { right: 6px; top: 6px; width: 104px; height: 104px; rotate: 7deg; }
+.topo-figuras .f1 { left: 0; top: 62px; width: 62px; height: 62px; rotate: -12deg; }
+.topo-figuras .f2 { right: 0; top: 92px; width: 50px; height: 50px; rotate: 10deg; }
+
+/* Desenhos no lugar dos ícones de linha */
+.icone-parte.figura { background: none !important; border: 0 !important; border-radius: 0; overflow: visible; backdrop-filter: none; -webkit-backdrop-filter: none; }
+.icone-parte.figura .recorte { width: 100%; height: 100%; }
+.trilha .icone-parte.figura { width: 58px; height: 58px; }
+.trilha a:not(.feito) .recorte { opacity: 0.85; }
+.vazio-vivo .icone-parte.figura { width: 92px; height: 92px; }
+.sem-foto-caderno .icone-parte.figura, .linha-foto .icone-parte.figura { width: 58%; height: 58%; }
+
+/* Fotos como recorte de papel */
+.cartazes { gap: 16px; padding-top: 8px; padding-bottom: 14px; }
+.cartaz { overflow: visible; border-radius: 0; background: #fff; color: #15222E; padding: 9px 9px 0; box-shadow: 0 3px 4px rgba(10, 20, 30, 0.28); }
+.cartaz:nth-child(odd) { rotate: -0.8deg; } .cartaz:nth-child(even) { rotate: 0.9deg; }
+.cartaz .linha-foto { height: 172px; }
+.cartaz-texto { padding: 12px 6px 16px; }
+.cartaz-texto strong { font-size: 23px; line-height: 1.04; color: #15222E; }
+.cartaz-texto small, .cartaz-texto > span { color: #3A4A57; }
+.linha-foto img { border-radius: 0; }
+
+/* Cadernos: cor chapada embaixo, foto em cima */
+.mosaico { gap: 12px; }
+.mosaico-peca, .mosaico-peca:nth-child(n) { min-height: 216px; padding: 0; gap: 0; justify-content: flex-start; border-radius: 0; background: color-mix(in srgb, var(--cor) 74%, #0B1A26); color: #fff; box-shadow: none; }
+.mosaico-peca > img { position: static; width: 100%; height: 104px; }
+.mosaico-peca::after { display: none; }
+.mosaico-nome { order: 2; margin: -20px 0 0 8px; padding: 0; background: none; gap: 5px; font: 800 17px/1 var(--cartaz); font-stretch: 84%; color: #fff; align-items: flex-end; }
+.mosaico-peca:not(:has(img)) .mosaico-nome { margin-top: 12px; }
+.mosaico-nome .icone-parte.figura { width: 42px; height: 42px; }
+.mosaico-peca > strong { order: 3; padding: 8px 10px 12px; font: 600 15px/1.28 var(--cartaz); font-stretch: 94%; letter-spacing: 0; }
+
+/* Temas e Meu Onda */
+.conquistas li, .topo-mar .conquistas li { border-radius: 0; padding: 6px 0 0; background: none; grid-template-columns: auto 1fr; align-items: center; column-gap: 6px; }
+.conquistas .icone-parte.figura { width: 42px; height: 42px; }
+.conquistas strong { font-size: 38px; line-height: 0.9; }
+.conquistas span:last-child { grid-column: 1 / -1; }
+.topo-mar .conquistas :is(strong, span:last-child) { color: inherit; }
+.conquistas .zero strong { opacity: 1; }
+.caixinha-temas .cartao-tema { width: 150px; height: 200px; padding: 6px; border-radius: 6px; background: #fff; border: 0; box-shadow: 0 2px 3px rgba(10, 20, 30, 0.3); }
+.caixinha-temas .cartao-tema:only-child { width: 150px; height: 200px; }
+.caixinha-temas .cartao-tema-img { position: relative; inset: auto; height: 122px; background: var(--cor); }
+.caixinha-temas .cartao-tema-img::after { display: none; }
+.caixinha-temas .cartao-tema-texto { position: static; padding: 7px 3px 0; }
+.caixinha-temas .cartao-tema-texto small { color: #3A4A57; }
+.caixinha-temas .cartao-tema-texto strong { font-size: 17px; line-height: 1.02; color: #15222E; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.atalhos-cor { gap: 12px; }
+.atalho-cor { border-radius: 0; background: color-mix(in srgb, var(--cor) 86%, #0B1A26); min-height: 138px; }
+.atalho-cor .icone-parte.figura { width: 60px; height: 60px; }
+.atalho-cor strong { font-size: 22px; line-height: 1; }
+.vazio-vivo { border-radius: 0; }
+
+/* Capas e faixa dos cadernos */
+.capa, .tema-capa, .aula-capa, .topo-mar ~ * .capa, .linha-foto, .cartao-importa { border-radius: 4px !important; }
+.capa, .tema-capa { box-shadow: 0 3px 4px rgba(10, 20, 30, 0.3); }
+.topo-caderno:not(.topo-simples) { background: color-mix(in srgb, var(--cor-pai, var(--cor, #13628A)) 86%, #0B1A26); }
+.topo-caderno h1 { font-size: clamp(40px, 12vw, 64px); line-height: 0.92; font-stretch: 72%; font-weight: 860; }
+
+/* Botões que afundam, como os da aula */
+.botao.principal { border-radius: 12px; font-family: var(--cartaz); font-weight: 700; box-shadow: 0 4px 0 color-mix(in srgb, var(--acento) 55%, #06141F); transition: transform 0.06s, box-shadow 0.06s; }
+.botao.principal:active { transform: translateY(4px); box-shadow: none; }
+
+@media (min-width: 768px) {
+  .topo-mar > .topo-figuras:not(.x):not(.y) { right: max(24px, calc(50vw - 480px)); transform: scale(1.25); transform-origin: top right; }
+  .mosaico-peca > img { height: 150px; }
+}
+.topo-caderno:not(.topo-simples) :is(p, .volta-primeira) { color: #fff; }
+.topo-caderno:not(.topo-simples) { background: color-mix(in srgb, var(--cor-pai, var(--cor, #13628A)) 70%, #0B1A26); }
+.caixinha-temas .cartao-tema-img { background: color-mix(in srgb, var(--cor) 74%, #0B1A26); }
+.caixinha-temas .cartao-tema-img span { opacity: 1; color: #fff; }
+/* A capa vira foto impressa: borda de papel e cantos retos */
+.heroi .heroi-capa, .cartao-lado, .mare-cartao, .trinta, .figura-fala, .balao, .lados article { border-radius: 4px !important; }
+.heroi .heroi-capa { box-shadow: 0 3px 4px rgba(10, 20, 30, 0.3) !important; }
