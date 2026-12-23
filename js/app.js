@@ -163,7 +163,7 @@ function abaDaTela(tela) {
 function htmlDaRota({ tela, partes }) {
   const { dados, analise } = estado;
   switch (tela) {
-    case 'analise': return telas.telaAnalise(analise, dados, { ...(analise?.destaque ? botoesDoDestaque(analise.destaque.fatoId) : {}), historia: faixaDaHistoria(analise?.dataReferencia) });
+    case 'analise': return telas.telaAnalise(analise, dados, { ...(analise?.destaque ? botoesDoDestaque(analise.destaque.fatoId) : {}), historia: faixaDaHistoria(analise?.dataReferencia), passos: passosDoDia() });
     case 'area': return telaDaArea(partes[1]);
     case 'temas': return telas.telaTemas(estado.tema, estado.temas, htmlFila(), opcoesTemas());
     case 'edicoes': return telas.telaEdicoes(htmlHistorico());
@@ -197,7 +197,7 @@ function htmlDaRota({ tela, partes }) {
       }
       return telas.telaExplorar(dados, estado.explorar.modo, estado.explorar.busca, historicoParaBusca());
     }
-    case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados);
+    case 'destaque': return telas.telaDestaqueCaderno(estado.destaqueCaderno, dados, passosDoDia());
     case 'sobre': return telas.telaSobre(estado.fontes);
     case 'globo': {
       setTimeout(iniciarGlobo, 0); // o desenho entra depois que a tela aparece
@@ -222,7 +222,7 @@ function htmlDaRota({ tela, partes }) {
         .catch(() => { if (location.hash === chave) conteudo.innerHTML = telas.telaBoletim(null); });
       return '<p class="carregando">Carregando…</p>';
     }
-    default: setTimeout(preencherTempo, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), historiasPrevia: historiasEmAndamento().map((h) => (emIngles() && h.nomeEn) || h.nome).join(' · '), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso() });
+    default: setTimeout(preencherTempo, 0); return telas.telaPrimeiraPagina(analise, dados, { capas: estado.capas, historiasHtml: telas.secaoHistorias(historiasEmAndamento()), historiasPrevia: historiasEmAndamento().map((h) => (emIngles() && h.nomeEn) || h.nome).join(' · '), desafioHtml: telas.secaoDesafio(estado.desafio, progressoDesafio()), globo: telas.pontosDoGlobo(estado.edicoes?.edicoes, dados.dataReferencia), gostos: lerLocal(GOSTOS, []), chegaHtml: telas.secaoChegaEmVoce(itensChegaEmVoce(), lerLocal(CIDADE, '')), destaqueCaderno: estado.destaqueCaderno, tema: estado.tema, indicadores: estado.indicadores, temas: estado.temas, aviso: mensagemDeAtraso(), passos: passosDoDia() });
   }
 }
 
@@ -264,6 +264,36 @@ function carregarDepois(pasta, data, montar) {
   return '<p class="carregando">Carregando…</p>';
 }
 
+// ---------- A leitura de hoje: destaque, geopolítica, aula e desafio ----------
+const LIDO_HOJE = 'onda-lido-hoje'; // { data, ids }: só do dia, neste aparelho
+const lidoHoje = () => { const l = lerLocal(LIDO_HOJE, null); return l?.data === estado.dados?.dataReferencia ? l.ids : []; };
+
+function passosDoDia() {
+  const en = emIngles();
+  const lidos = lidoHoje();
+  const { analise, destaqueCaderno: dc, tema, desafio, dados } = estado;
+  const passos = [];
+  if (dc?.status === 'ok') passos.push({ id: 'destaque', nome: en ? 'Story' : 'Destaque', titulo: dc.titulo, href: '#destaque', icone: 'noticia', cor: 'var(--p-azul)' });
+  if (analise?.destaque) passos.push({ id: 'geo', nome: en ? 'Geopolitics' : 'Geopolítica', titulo: analise.destaque.titulo, href: '#analise', icone: 'mapa', cor: 'var(--p-coral)' });
+  if (tema?.status === 'ok') passos.push({ id: 'aula', nome: en ? 'Lesson' : 'Aula', titulo: tema.titulo, href: `#tema/${tema.dataReferencia}`, icone: 'livro', cor: 'var(--p-verde)', feito: lerLidas().includes(dados.dataReferencia) });
+  if (desafio?.perguntas?.length && desafio.dataReferencia === dados.dataReferencia) passos.push({ id: 'desafio', nome: en ? 'Challenge' : 'Desafio', titulo: en ? 'Test what you learned' : 'Teste o que você aprendeu', href: '#desafio', icone: 'controle', cor: 'var(--p-lilas)', feito: (progressoDesafio().hoje?.respostas?.length || 0) >= desafio.perguntas.length });
+  return passos.map((p) => ({ ...p, feito: p.feito ?? lidos.includes(p.id) }));
+}
+
+/** Chegou ao fim da página? Conta como lida. */
+let olheiro = null;
+function observarLeitura() {
+  olheiro?.disconnect();
+  const fim = conteudo.querySelector('[data-lido]');
+  if (!fim || !('IntersectionObserver' in window)) return;
+  olheiro = new IntersectionObserver((vistos) => {
+    if (!vistos.some((v) => v.isIntersecting)) return;
+    olheiro.disconnect();
+    gravarLocal(LIDO_HOJE, { data: estado.dados.dataReferencia, ids: [...new Set([...lidoHoje(), fim.dataset.lido])] });
+  });
+  olheiro.observe(fim);
+}
+
 /** Desenha a tela do endereço atual, com transição suave. */
 function desenhar({ animar = true } = {}) {
   if (!estado.dados) return;
@@ -276,6 +306,7 @@ function desenhar({ animar = true } = {}) {
   const trocar = () => {
     conteudo.innerHTML = htmlDaRota(rota);
     iniciarAula();
+    observarLeitura();
     // No painel de indicadores, rola até o indicador tocado no Hoje
     const foco = rota.tela === 'indicadores' && rota.partes[1] && document.getElementById(`ind-${rota.partes[1]}`);
     if (foco) foco.scrollIntoView(); else window.scrollTo(0, 0);
@@ -1185,7 +1216,7 @@ addEventListener('scroll', () => {
 // ---------- Toques e cliques ----------
 
 document.addEventListener('click', (e) => {
-  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-quiz-prox], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
+  const alvo = e.target.closest('[data-fato], [data-gaveta], [data-modo], [data-sub], [data-mais], [data-voltar], [data-fechar-folha], [data-recarregar], [data-seguir], [data-compartilhar], [data-desafio-op], [data-globo-dia], [data-gosto], [data-perguntar], [data-lembrar], [data-olho], [data-trancar], [data-salvar-groq], [data-apagar-groq], [data-desafio-proxima], [data-aposta], [data-acompanhar], [data-nuvem], [data-copiar-prompt], [data-mes], [data-dia], [data-resposta], [data-quiz-prox], [data-lado], [data-pular], [data-config], [data-fila], [data-chave-robo], [data-periodo], [data-grupo-ind], [data-aba-meu], [data-avisos], [data-guardar], [data-tirar-guardada], [data-holo], [data-aula-ir], [data-virar], [data-marco], [data-vm], [data-ouvir], [data-video], [data-foto], .visor, #veu');
   if (!alvo) return;
   const idEditor = alvo.closest('.editor')?.dataset.item;
 
@@ -1272,6 +1303,12 @@ document.addEventListener('click', (e) => {
     quiz.querySelectorAll('.quiz-opcao').forEach((b) => { if (b.dataset.resposta === correta) b.classList.add('certa'); });
     if (alvo.dataset.resposta !== correta) alvo.classList.add('errada');
     quiz.querySelector('.quiz-explicacao').hidden = false;
+  } else if (alvo.dataset.lado) {
+    // Um lado por vez: o botão mostra o cartão dele
+    const caixa = alvo.closest('.parte');
+    caixa.querySelectorAll('[data-lado]').forEach((b) => b.setAttribute('aria-pressed', String(b === alvo)));
+    caixa.querySelectorAll('.lados article').forEach((a, i) => { a.hidden = i !== Number(alvo.dataset.lado); });
+    alvo.scrollIntoView({ block: 'nearest', inline: 'center', behavior: config.menosMovimento() ? 'auto' : 'smooth' });
   } else if (alvo.hasAttribute('data-quiz-prox')) {
     // A próxima pergunta entra no lugar desta
     const quiz = alvo.closest('.quiz');
