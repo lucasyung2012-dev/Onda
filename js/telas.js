@@ -589,6 +589,7 @@ const resumoLimpo = (s) => String(s || '')
 export function faixaCaderno(area, subtitulo = '') {
   return `
     <header class="topo-caderno" style="--cor:${caixaDe(area)[3]}">
+      <span class="cabeca-papel" style="${rasgado(17, 10)}" aria-hidden="true"></span>${RECORTES[caixaDe(area)[2]] ? `<span class="caderno-figura" aria-hidden="true">${recorte(RECORTES[caixaDe(area)[2]])}</span>` : ''}
       ${trocaCaderno(area)}
       <h1>${esc(nomeCaixa(area))}</h1>
       ${subtitulo ? `<p>${subtitulo}</p>` : ''}
@@ -616,8 +617,10 @@ function cabecalhoJornal(dados, mapa) {
   const janela = mundo ? `<a class="cabeca-janela janela" href="${esc(mapa[1])}" aria-label="${esc(`${en ? 'On the map today' : 'No mapa hoje'}: ${mapa[0].lugar}`)}">${camadaHolo(mundo, mapa[0].tamanho || 240)}<span class="holo-luz" aria-hidden="true"></span><span class="cabeca-lugar">${esc(lugarCurto(mapa[0].lugar))}</span></a>`
     : `<div class="cabeca-figura" aria-hidden="true">${recorte('newspaper')}</div>`;
   return `
-    <header class="cabeca-jornal">
+    <header class="cabeca-jornal ceu-${ceu()}">
+      <span class="cabeca-papel" style="${rasgado(21, 9)}" aria-hidden="true"></span>
       <h1>${saudacao()}</h1>${janela}
+      ${mundo ? `<span class="cabeca-recortes" aria-hidden="true">${recorte('newspaper', 'f0')}${recorte('ship', 'f1')}</span>` : ''}
       <p class="cabeca-data"><span>${esc(dataPorExtenso(dados.dataReferencia))}</span><span>${en ? 'Updated at' : 'Atualizado às'} ${hora(dados.geradoEm)}</span></p>
     </header>`;
 }

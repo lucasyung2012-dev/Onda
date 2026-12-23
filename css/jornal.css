@@ -58,23 +58,10 @@
 .pagina-destaque .parte .texto-lido p { font-size: 18.5px; line-height: 1.55; }
 .pagina-destaque .parte .texto-lido.abre > p:first-child { font-size: 21px; line-height: 1.45; font-weight: 500; }
 .texto-lido.abre > p:first-child::first-letter { float: left; margin: 5px 8px 0 0; font: 880 66px/0.74 var(--cartaz); font-stretch: 74%; }
-.cartazes { gap: 0; }
-.cartaz, .cartaz:nth-child(n) { rotate: none; padding: 0 16px 0 0; margin-right: 16px; background: none; color: var(--texto); box-shadow: none; border-right: 1px solid var(--fio); }
-.cartaz:last-child { border-right: 0; }
-.cartaz-texto { padding: 12px 0 4px; } .cartaz-texto strong { color: var(--texto); } .cartaz-texto small, .cartaz-texto > span { color: var(--texto-2); }
 .cartao-lado, .parte-inicio .cartao-lado { padding: 14px 0; border: 0; border-radius: 0 !important; background: none; box-shadow: none; }
 .heroi + .cartao-lado, .inicio-grade > div > .cartao-lado { border-bottom: 1px solid var(--fio); }
 .pagina-destaque .parte { padding-top: 14px; border-top: 4px solid var(--fio); }
 .trinta { padding: 16px 0 !important; border: solid var(--fio) !important; border-width: 1px 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
-
-/* Cadernos: a vinheta do caderno, com a cor dele no fio grosso */
-.topo-caderno:not(.topo-simples) { margin-bottom: 16px; padding: 12px var(--margem) 12px; color: var(--texto); background: none; }
-.topo-caderno:not(.topo-simples)::after { content: ''; display: block; height: 14px; margin-top: 12px; border-top: 10px solid var(--cor); border-bottom: 1.5px solid var(--fio); box-sizing: content-box; height: 3px; }
-.topo-caderno:not(.topo-simples) > .mar-ondas { display: none; }
-.topo-caderno:not(.topo-simples) h1 { font-size: clamp(50px, 15.5vw, 92px); line-height: 0.88; color: var(--texto); }
-.topo-caderno:not(.topo-simples) :is(p, .volta-primeira) { color: var(--texto-2); }
-.topo-caderno:not(.topo-simples) > p { font-family: var(--imprensa); }
-.topo-caderno:not(.topo-simples) .volta-primeira .icone { background: var(--texto-2); }
 
 /* ---------- Números: painel digital ---------- */
 .mares.janela { gap: 0; margin-top: 4px; padding: 26px var(--margem) 24px; }
@@ -91,16 +78,16 @@
 
 /* ---------- Como cada lado vê: um recorte de jornal por lado ---------- */
 .lados { display: grid; gap: 10px; }
-.lado { background: var(--papel-jornal); color: #15222E; border-top: 7px solid var(--l); box-shadow: 0 2px 3px rgba(10, 20, 30, 0.28); }
+.lado { background: var(--papel-jornal); color: #15222E; box-shadow: 0 2px 3px rgba(10, 20, 30, 0.28); }
 .lado-0 { --l: #1F8FC4; } .lado-1 { --l: #E3A712; } .lado-2 { --l: #D4506C; } .lado-3 { --l: #35A25A; }
-.lado > summary { display: grid; grid-template-columns: 46px 1fr 20px; gap: 12px; align-items: center; min-height: 72px; padding: 10px 14px; list-style: none; cursor: pointer; }
+.lado > summary { background: color-mix(in srgb, var(--l) 30%, #FFFDF6); display: grid; grid-template-columns: 46px 1fr 20px; gap: 12px; align-items: center; min-height: 72px; padding: 10px 14px; list-style: none; cursor: pointer; }
 .lado > summary::-webkit-details-marker { display: none; }
 .lado > summary::after { content: ''; width: 10px; height: 10px; border: solid #15222E; border-width: 0 3px 3px 0; rotate: 45deg; translate: 0 -3px; transition: rotate 0.2s; }
 .lado[open] > summary::after { rotate: 225deg; translate: 0 3px; }
 .lado > summary .recorte { width: 46px; height: 46px; }
 .lado > summary strong { display: block; font: 800 22px/1.08 var(--cartaz); font-stretch: 80%; overflow-wrap: anywhere; }
 .lado > summary small { font-size: 14px; color: #3A4A57; }
-.lado-corpo { display: grid; gap: 14px; margin: 0 14px; padding: 14px 0 8px; border-top: 1px solid #15222E; }
+.lado-corpo { display: grid; gap: 14px; margin: 0 14px; padding: 14px 0 8px; }
 .lado-corpo p { margin: 0; font-size: 18px; line-height: 1.5; color: #15222E; }
 .lado-corpo small { display: block; margin-bottom: 2px; font: 700 14px/1.4 var(--fonte-texto); color: #3A4A57; }
 .lado-corpo .lado-destaca { padding-left: 14px; border-left: 4px solid var(--l); font-style: italic; }
@@ -122,7 +109,6 @@
 
 @media (min-width: 768px) {
   .cabeca-jornal { grid-template-columns: minmax(0, 1fr) 42%; } .cabeca-janela { height: 230px; margin-right: 0; } .cabeca-janela .holo-camada { width: 290px; height: 290px; right: 8px; top: 4px; }
-  .cartaz, .cartaz:nth-child(n) { margin: 0; padding: 0 0 14px; border-right: 0; border-bottom: 1px solid var(--fio); } .cartazes { gap: 16px; }
   .holograma, .desafio-placar.janela { margin-left: 0; margin-right: 0; }
   .holograma { padding-left: 24px; padding-right: 24px; } .desafio-placar.janela { padding-left: 28px; padding-right: 28px; }
 }
@@ -138,3 +124,38 @@
 /* As linhas do painel ficam acesas também no tema claro */
 .mares.janela .mare-cartao > svg :is(polyline, path) { stroke: #6FF3E4 !important; }
 .mares.janela .mare-cartao.sobe > svg :is(polyline, path) { stroke: #FFB46B !important; }
+
+/* ---------- Papel: a folha colorida rasgada atrás do título, e os recortes colados por cima ---------- */
+.cabeca-jornal, .topo-caderno:not(.topo-simples) { position: relative; }
+.cabeca-papel { position: absolute; z-index: 0; background: var(--cor); }
+.cabeca-jornal { --tinta: #15222E; }
+.cabeca-jornal.ceu-amanhecer { --cor: #F2849A; } .cabeca-jornal.ceu-dia { --cor: #7CC6E8; } .cabeca-jornal.ceu-entardecer { --cor: #F28C4B; }
+.cabeca-jornal.ceu-noite { --cor: #2B4478; --tinta: #fff; }
+.cabeca-jornal > .cabeca-papel { inset: 0 calc(-1 * var(--margem)) 34px; }
+.cabeca-jornal > h1 { position: relative; z-index: 1; padding-bottom: 22px; color: var(--tinta); }
+.cabeca-jornal > .janela, .cabeca-jornal > .cabeca-figura { z-index: 1; margin-top: 10px; margin-bottom: 10px; }
+.cabeca-lugar { left: auto; right: 14px; }
+.cabeca-recortes { position: absolute; z-index: 2; left: 54%; top: 0; pointer-events: none; }
+.cabeca-recortes .recorte { position: absolute; }
+.cabeca-recortes .f0 { width: 66px; height: 66px; left: -40px; top: 8px; rotate: -10deg; }
+.cabeca-recortes .f1 { width: 62px; height: 62px; left: -24px; top: 122px; rotate: 6deg; }
+.cartaz { position: relative; }
+.cartaz::before { content: ''; position: absolute; z-index: 2; top: -9px; left: 50%; width: 74px; height: 21px; margin-left: -37px; rotate: -2deg; background: rgba(255, 209, 102, 0.86); clip-path: polygon(0 0, 4% 22%, 0 45%, 4% 70%, 0 100%, 100% 100%, 96% 72%, 100% 48%, 96% 24%, 100% 0); }
+.topo-caderno:not(.topo-simples) { margin-bottom: 12px; padding-bottom: 34px; background: none; }
+.topo-caderno:not(.topo-simples) > .cabeca-papel { inset: 0; background: color-mix(in srgb, var(--cor) 68%, #0B1A26); }
+.topo-caderno:not(.topo-simples) > .mar-ondas { display: none; }
+.topo-caderno:not(.topo-simples) > :is(h1, p) { position: relative; z-index: 2; }
+.topo-caderno:not(.topo-simples) h1 { font-size: clamp(48px, 14.5vw, 88px); line-height: 0.9; }
+.topo-caderno:not(.topo-simples) > p { font-family: var(--imprensa); }
+.caderno-figura { position: absolute; z-index: 1; right: 14px; bottom: -6px; width: 92px; height: 92px; rotate: 7deg; }
+.caderno-figura .recorte { width: 100%; height: 100%; }
+@media (min-width: 768px) {
+  .cabeca-jornal > .cabeca-papel { left: calc(50% - 50vw); right: calc(50% - 50vw); }
+  .cabeca-recortes { left: 58%; } .cabeca-recortes .f0 { width: 96px; height: 96px; left: -58px; top: 18px; } .cabeca-recortes .f1 { width: 84px; height: 84px; left: -34px; top: 158px; }
+  .caderno-figura { right: max(24px, calc(50vw - 480px)); width: 128px; height: 128px; }
+}
+.cabeca-recortes .recorte { max-width: none; }
+.cabeca-jornal > .cabeca-papel { grid-area: 1 / 1 / 2 / -1; inset: 0 calc(-1 * var(--margem)) -12px; }
+.caderno-figura { width: clamp(60px, 23vw, 92px); height: clamp(60px, 23vw, 92px); }
+@media (max-width: 360px) { .caderno-figura { width: 56px; height: 56px; bottom: -20px; } }
+@media (min-width: 768px) { .cabeca-jornal > .cabeca-papel { inset: 0 calc(50% - 50vw) -12px; } .caderno-figura { width: 128px; height: 128px; } }
