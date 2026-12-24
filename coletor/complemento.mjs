@@ -71,7 +71,7 @@ export async function complementar(d, { materias, anteriores = [], area = '', ho
   const usuario = `Hoje é ${hoje}. O texto abaixo já está pronto. Complete-o usando apenas as matérias.
 
 MATÉRIAS:
-${todas.map((m, i) => `[${i}] ${m.fonteNome}${ehAntes(i) ? ' — DE DIAS ANTERIORES' : ''} — ${String(m.publicadoEm || '').slice(0, 10)}\n${m.titulo}. ${trechoPara(m.resumo, nosso, { comeco: 300, extra: 300 })}`).join('\n')}
+${todas.map((m, i) => `[${i}] ${m.fonteNome}${ehAntes(i) ? ' — DE DIAS ANTERIORES' : ''} — ${String(m.publicadoEm || '').slice(0, 10)}\n${m.titulo}. ${trechoPara(m.resumo, nosso, { comeco: 300, extra: todas.length <= 3 ? 1800 : 300 })}`).join('\n')}
 
 TEXTO PRONTO:
 ${nosso}
@@ -124,7 +124,7 @@ Cuidados:
   }
 
   // Cada sinal melhora um item que já existia; o que a IA não melhorou fica como estava
-  const sinais = acompanhar.map((se) => ({ se, entao: '' }));
+  const sinais = acompanhar.map((x) => ({ se: x.replace(/^(?:acompanhar|observar|ver|verificar) se\s+/i, 'Se '), entao: '' }));
   let melhores = 0;
   for (const x of lista(r.sinais)) {
     const se = texto(x.se, 24); const entao = texto(x.entao, 26);
@@ -228,6 +228,8 @@ export function conferirComplemento(d, confirmacoes, { materias = [], anteriores
   // Confirmou e, na mesma resposta, apontou problema no item? Vale o problema.
   const toca = (id, x) => problemas.some((p) => { const o = String(p.onde || '').replace(/^\[(.*)\]$/, '$1'); const t = String(p.trecho || '').trim(); return o === id || o.startsWith(`${id}.`) || (x?.depois && o === x.onde && t.length > 8 && (x.depois.includes(t) || t.includes(x.depois))); });
   const de = Object.fromEntries((Array.isArray(confirmacoes) ? confirmacoes : []).filter((c) => c?.id).map((c) => [String(c.id).replace(/^\[(.*)\]$/, '$1'), c]));
+  const negados = Object.keys(itens).filter((id) => de[id] && de[id].confirma !== true).length;
+  const mudos = Object.keys(itens).filter((id) => !de[id]).length;
   const ok = (id, provar, x) => de[id]?.confirma === true && !toca(id, x) && (!provar || provaDe(x?.explica || itens[id], de[id].trecho, [...doDia, ...deAntes]));
   const sairam = [];
   const manter = (campo, provar) => {
@@ -252,5 +254,5 @@ export function conferirComplemento(d, confirmacoes, { materias = [], anteriores
   }
   manter('termos', pedeProva); manter('linhaDoTempo', true); manter('perguntas', true);
   if (d.linhaDoTempo?.length < 3) { delete d.linhaDoTempo; sairam.push('linhaDoTempo (menos de 3)'); }
-  if (sairam.length) console.log(`  Complemento, sem confirmação: ${sairam.join(', ')}`);
+  if (sairam.length) console.log(`  Complemento, sem confirmação: ${sairam.join(', ')} (${negados} negados, ${mudos} sem resposta, o resto sem prova)`);
 }

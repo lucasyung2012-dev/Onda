@@ -37,7 +37,7 @@ export function temIA() {
 }
 
 /** Faz um pedido a um provedor. Devolve o texto da resposta. */
-async function pedir(provedor, mensagens, maxTokens, modeloGroq) {
+async function pedir(provedor, mensagens, maxTokens, modeloGroq, pensarMenos) {
   const corpo = {
     model: (provedor.nome === 'Groq' && modeloGroq) || provedor.modelo,
     messages: mensagens,
@@ -45,6 +45,7 @@ async function pedir(provedor, mensagens, maxTokens, modeloGroq) {
     max_completion_tokens: maxTokens,
     response_format: { type: 'json_object' }, // pede a resposta em JSON
     ...provedor.extras,
+    ...(pensarMenos && provedor.extras.reasoning_effort ? { reasoning_effort: 'low' } : {}),
   };
   for (let tentativa = 1; tentativa <= 3; tentativa++) {
     const resposta = await fetch(provedor.url, {
@@ -91,16 +92,18 @@ export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar 
   const erros = [];
   for (const provedor of PROVEDORES) {
     if (!provedor.chave()) continue;
+    let pensarMenos = false; // a resposta não coube? A 2ª tentativa gasta menos com o raciocínio (24/12: ficou sem áudio)
     for (let tentativa = 1; tentativa <= 2; tentativa++) {
       try {
         const { texto, modelo } = await pedir(provedor, [
           { role: 'system', content: sistema },
           { role: 'user', content: usuario },
-        ], maxTokens, modeloGroq);
+        ], maxTokens, modeloGroq, pensarMenos);
         const resposta = lerJson(texto);
         validar(resposta);
         return { resposta, provedor: provedor.nome, modelo };
       } catch (erro) {
+        if (/max completion tokens|json_validate_failed|resposta vazia|JSON/i.test(erro.message)) pensarMenos = true;
         console.log(`  ${provedor.nome} (tentativa ${tentativa}): ${erro.message}`);
         erros.push(`${provedor.nome}: ${erro.message}`);
       }

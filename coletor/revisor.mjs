@@ -142,6 +142,7 @@ Confira com atenção especial (erros reais de 29/11):
 - PERGUNTA JÁ RESPONDIDA: se "oQueNaoSabemos" diz que falta saber algo que uma fonte (ou outra parte do texto) responde = "contradicao", com correção vazia.
 - DOIS FATOS MISTURADOS: frase sobre outro acontecimento, que não é o do título (ex.: título sobre chips, frase sobre uma reunião a respeito do Irã) = "outro_fato", com correção vazia.
 - RÓTULO DA AFIRMAÇÃO: o que vem entre parênteses em "afirmacoes" (fato, declaracao, alegacao, nao_confirmado, analise) está errado? = "rotulo_errado", com o certo em "rotulo". Relato de terceiros ("reportedly", "teria dito") não é "declaracao".
+- DUAS DATAS NA MESMA FRASE: o dia do anúncio e o dia de um encontro anterior são coisas diferentes. Não troque uma pela outra: escreva as duas separadas ("anunciaram no dia 23; a reunião foi no dia 15").
 - DATA DO FATO: "dataDoFato" e "fatosRapidos.quando" são o dia em que aconteceu, não o dia da publicação. Se uma fonte mostra outra data = "numero_errado" (em "dataDoFato", no formato AAAA-MM-DD); se nenhuma sustenta, correção vazia. Vale para TODAS as partes que citam a data.
 - GUERRA QUE JÁ EXISTE: "further" ou "new military action" quer dizer que já houve ataques; tratar a guerra como hipótese = "numero_errado".
 - ALCANCE INVENTADO: efeito em outros países ou no futuro que nenhuma fonte cita (ex.: "influencia protocolos na América Latina") = "exagero", com correção vazia.
@@ -161,6 +162,12 @@ const PROTEGIDAS = {
   'chegaEmVoce.texto': 'Por enquanto, as fontes não apontam efeito direto no Brasil.',
 };
 
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+/** Os dias escritos num texto, como "12-23" ("23 de dezembro", "23/12"). */
+const diasDe = (t) => [...String(t || '').matchAll(/\b(\d{1,2})(?:º)?(?:\s+de\s+([a-zç]+)|\/(\d{1,2}))/gi)]
+  .map((m) => [m[3] ? Number(m[3]) : MESES.indexOf(String(m[2]).toLowerCase()) + 1, Number(m[1])])
+  .filter(([mes]) => mes >= 1 && mes <= 12).map((x) => x.map((n) => String(n).padStart(2, '0')).join('-'));
+
 /**
  * Travas no código (revisão de 24/11, quando o revisor trocou "2026" por
  * "2023" usando a própria memória):
@@ -168,9 +175,25 @@ const PROTEGIDAS = {
  *    original é recusada;
  *  - partes protegidas não somem: viram um texto neutro.
  */
-function filtrarCorrecoes(problemas, fontes) {
-  return problemas.map((p) => {
-    const correcao = typeof p.correcao === 'string' ? p.correcao : '';
+export function filtrarCorrecoes(problemas, fontes, alvo = {}) {
+  return problemas.map((original) => {
+    let p = original;
+    let correcao = typeof p.correcao === 'string' ? p.correcao.trim() : '';
+    if (p.tipo === 'numero_errado' && correcao) {
+      const hoje = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+      const iso = correcao.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      // "Quando" é o dia do fato: prazo que ainda vai vencer não serve (24/12: virou "2026-12-30")
+      const br = correcao.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      const dia = iso ? correcao : br ? `${br[3]}-${br[2].padStart(2, '0')}-${br[1].padStart(2, '0')}` : '';
+      if (['dataDoFato', 'fatosRapidos.quando'].includes(p.onde) && dia > hoje) { console.log(`  Correção recusada (data que ainda não chegou): ${p.onde}`); return null; }
+      if (p.onde === 'fatosRapidos.quando' && iso) { correcao = `${iso[3]}/${iso[2]}/${iso[1]}`; p = { ...p, correcao }; }
+      // A data do fato não vira a data de outro encontro citado na mesma frase (24/12: anúncio do dia 23 virou dia 15)
+      const mudaFicha = problemas.some((x) => x.onde === 'dataDoFato' && x.correcao);
+      if (alvo.dataDoFato && !mudaFicha && p.onde !== 'fatosRapidos.quando' && diasDe(p.trecho).includes(alvo.dataDoFato.slice(5)) && diasDe(correcao).length && !diasDe(correcao).includes(alvo.dataDoFato.slice(5))) {
+        console.log(`  Correção recusada (contradiz a data do fato, ${alvo.dataDoFato}): ${p.onde}`);
+        return null;
+      }
+    }
     const novos = numerosSuspeitos(correcao, `${fontes}\n${p.trecho || ''}`);
     if (novos.length) {
       console.log(`  Correção recusada (número ${novos.join(', ')} não está nas fontes): ${p.onde}`);
@@ -229,9 +252,24 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
     maxTokens: materias && itensParaConfirmar(alvo).length ? 5500 : 4500, // com 3000 a resposta às vezes não cabia (25 e 27/11)
     validar: (r) => { if (!Array.isArray(r.problemas)) throw new Error('revisão sem "problemas"'); },
   });
-  const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes);
+  const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes, alvo);
   // Primeiro desfaz o que não foi confirmado; só depois corrige. Ao contrário, uma troca recusada
   // e corrigida pela metade ficava no ar (avaliação de 23/12).
+  const itens = materias ? itensParaConfirmar(alvo) : [];
+  const respondidos = (l) => (Array.isArray(l) ? l : []).filter((c) => c?.id).length;
+  if (itens.length && !respondidos(resposta.confirmacoes)) {
+    // Corrigiu o texto e esqueceu os itens (24/12: sinais, termos e linha do tempo saíram todos). Pergunta só por eles.
+    console.log(`  O revisor não respondeu sobre os ${itens.length} itens do complemento; perguntando só por eles…`);
+    try {
+      const { resposta: r } = await perguntarIA({
+        sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',
+        usuario: `Hoje é ${hojeBrasilia()}. Confira os itens abaixo usando só estas FONTES, nunca a sua memória.\n\nFONTES:\n${fontes}${PEDIDO_CONFIRMAR(itens).replace(' (não entram em "problemas")', '').replace('Acrescente ao JSON:', 'Responda em JSON, com uma lista só:')}`,
+        maxTokens: 3500,
+        validar: (x) => { if (!respondidos(x.confirmacoes)) throw new Error('sem "confirmacoes"'); },
+      });
+      resposta.confirmacoes = r.confirmacoes;
+    } catch (erro) { console.log(`  Os itens ficaram sem conferir: ${erro.message.slice(0, 160)}`); }
+  }
   if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias, problemas: resposta.problemas });
   const doTexto = materias ? problemas.filter((p) => !/^\[?(?:seta|sinais|termos|linhaDoTempo|perguntas|trocas)\b/.test(p.onde)) : problemas;
   const feitos = aplicar(alvo, doTexto, listas, materias);
@@ -294,7 +332,7 @@ export async function revisarDestaque(analise, usadas) {
  */
 export async function revisarCaderno(edicao, materias) {
   const nosso = [edicao.titulo, edicao.oQueAconteceu, edicao.contexto, edicao.porQueImporta, edicao.oQueNaoSabemos, ...(edicao.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...(edicao.afirmacoes || []).map((a) => a.texto)].join(' ');
-  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : diaDe(m)}): ${m.titulo}. ${trechoPara(m.resumo, nosso, { comeco: 800, extra: 700 })}`).join('\n');
+  const fontes = materias.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : diaDe(m)}): ${m.titulo}. ${trechoPara(m.resumo, nosso, { comeco: 800, extra: materias.length <= 3 ? 2200 : 700 })}`).join('\n');
   const veiculos = [...new Set(materias.map((m) => String(m.fonteNome || '').split(' · ')[0]))].filter(Boolean);
   const feitos = [];
   edicao.pontos = (edicao.pontos || []).filter((p) => {

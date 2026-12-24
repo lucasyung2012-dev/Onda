@@ -9,6 +9,9 @@
 const limparHtml = (t) => t.replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ').replace(/&quot;|&#34;|&ldquo;|&rdquo;/g, '"')
   .replace(/&#0?39;|&apos;|&rsquo;|&lsquo;/g, "'").replace(/&amp;/g, '&').replace(/&[a-z]+;|&#\d+;/gi, ' ').replace(/\s+/g, ' ').trim();
 
+// Com uma ou duas matérias, a IA lê mais de cada uma (24/12: o texto do abono não dizia quem tem direito nem o valor)
+const MAIOR = 4000;
+
 /** Devolve a foto principal (a do link compartilhado) e o começo do texto. */
 export async function abrirMateria(link) {
   try {
@@ -21,9 +24,11 @@ export async function abrirMateria(link) {
     const descricao = d ? limparHtml((d[0].match(/content="([^"]*)"/i) || d[0].match(/content='([^']*)'/i) || [])[1] || '') : '';
     const limpo = html.replace(/<(script|style|noscript|aside|nav|footer|header|form|figure)\b[\s\S]*?<\/\1>/gi, ' ');
     const corpo = (limpo.match(/<article\b[\s\S]*?<\/article>/i) || [limpo])[0];
-    const paragrafos = [...corpo.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map((m) => limparHtml(m[1]))
+    const paragrafos = [...corpo.matchAll(/<(p|li)\b[^>]*>([\s\S]*?)<\/\1>/gi)].map((m) => ({ lista: m[1].toLowerCase() === 'li', t: limparHtml(m[2]) }))
+      // Item de lista só se for frase ("ter trabalhado 30 dias em 2024;"): menu e "leia mais" ficam fora
+      .filter(({ lista, t }) => !lista || (t.length <= 400 && /[.;:]$/.test(t))).map(({ lista, t }) => (lista && t.length < 80 ? t.padEnd(80) : t))
       .filter((p) => p.length >= 80 && !/cookies|newsletter|assine|inscreva-se|todos os direitos|publicidade/i.test(p));
-    return { foto: url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '', texto: [...new Set(paragrafos)].join(' ').slice(0, 1400), descricao };
+    return { foto: url && /^https?:\/\//.test(url) ? url.replace(/&amp;/g, '&') : '', texto: [...new Set(paragrafos)].map((p) => p.trim()).join(' ').slice(0, MAIOR), descricao };
   } catch { return { foto: '', texto: '', descricao: '' }; }
 }
 
@@ -40,7 +45,7 @@ const juntar = (resumo, texto) => {
  */
 export async function lerMaterias(materias, { abrir = 6, total = 8500 } = {}) {
   const abertas = await Promise.all(materias.slice(0, abrir).map((m) => abrirMateria(m.link)));
-  const cota = Math.max(350, Math.min(1400, Math.floor(total / Math.max(1, materias.length))));
+  const cota = Math.max(350, Math.min(materias.length <= 3 ? MAIOR : 1400, Math.floor(total / Math.max(1, materias.length))));
   const lidas = materias.map((m, i) => ({ ...m, resumo: juntar(m.resumo, abertas[i]?.texto).slice(0, cota) }));
   return { lidas, abertas };
 }

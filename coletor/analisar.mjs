@@ -125,7 +125,7 @@ const CAMADAS = ['economia', 'precos', 'energia', 'politica', 'seguranca', 'tecn
 const TIPOS_AFIRMACAO = ['fato', 'declaracao', 'alegacao', 'nao_confirmado', 'analise'];
 const TIPOS_IMPACTO = ['direto', 'indireto', 'risco', 'nenhum'];
 
-async function analisar(fato, hojeData, palavras = []) {
+async function analisar(fato, hojeData, palavras = [], publicados = []) {
   // Prioriza matérias de fontes diferentes, para a IA ver vários olhares.
   const vistas = new Set();
   const materias = [];
@@ -155,6 +155,9 @@ ${texto}
 ${recentes.length ? `
 Outros títulos recentes sobre o assunto (não numere nem cite como fonte; servem para não errar a etapa da história e para "oQueNaoSabemos" e "oQueAcompanhar"):
 ${recentes.map((m) => `- ${m.titulo}`).join('\n')}
+` : ''}
+${publicados.length ? `O que o Onda já publicou nos últimos dias (não cite como fonte; serve para não voltar atrás na história: lei já aprovada não está "em discussão"):
+${publicados.map((x) => `- ${x}`).join('\n')}
 ` : ''}
 ${REGUA}
 
@@ -188,6 +191,8 @@ Cuidados (erros que já aconteceram):
 - "numeros": até 4, só os que ajudam a entender; "valor" sempre tem algarismo ("unanimidade" não é número); lista vazia se não houver.
 - Detalhe que ensina: diga o que exatamente muda, o que já valia antes, quem ganha ou perde e qual é o próximo passo, sempre que as matérias contarem.
 - "dataDoFato" e "quando" são o dia em que ACONTECEU, não o dia em que a matéria saiu; se as matérias não dizem, null e "sem data clara".
+- Duas datas: o dia do anúncio e o dia de um encontro anterior ficam em frases separadas, cada um com a sua data. "lugar" e "onde" são do fato do título, não do encontro anterior.
+- Acordo, trégua, sanção ou lei: diga quando acabaria sem a decisão, o que cada lado dá e o que recebe, e se os dois lados confirmaram. Se só um anunciou, isso vai em "oQueAconteceu".
 - UM fato só: se as matérias trazem dois acontecimentos diferentes, conte apenas o principal. O título nunca junta dois assuntos com ponto e vírgula.
 - "quemDisse": "disse" sempre em português; fala em outra língua é traduzida inteira, sem deixar pedaço em inglês nem aspas dentro.
 - "fato" só quando pelo menos DUAS matérias de fontes diferentes dizem a mesma coisa. Com uma fonte só, use "nao_confirmado".
@@ -196,6 +201,7 @@ Cuidados (erros que já aconteceram):
 - Em "porQueImporta" e na "cadeia", não diga que algo JÁ está acontecendo (ex.: "já afeta o mercado de energia") se as matérias não dizem isso.
 - Toda afirmação, inclusive "analise", precisa citar as matérias em que se apoia.
 - Se uma matéria diz que o Brasil está envolvido, isso ENTRA em "chegaEmVoce" e no texto. Se falta uma decisão (assinatura, votação, julgamento), diga em "oQueAconteceu" quem decide e o que falta.
+- Não diga que um preço "permanece estável" nem que o Brasil depende de algo se as matérias não dizem.
 - Não force uma ligação com o Brasil. Se as matérias não falam de energia, preços ou comércio, não invente um caminho até o seu bolso (ex.: "pode subir o preço da energia"): a cadeia pode terminar dizendo que, por enquanto, não há efeito claro no Brasil, e "chegaEmVoce" pode ser "nenhum".`;
 
   const { resposta, provedor, modelo } = await perguntarIA({
@@ -322,8 +328,11 @@ async function principal() {
   selecao.resposta.tambemImporta = selecao.resposta.tambemImporta.filter((t) => t.indice !== escolha.indice && t.checagem?.nivel !== 'contestado');
 
   await esperar(65000); // respeita o limite de uso por minuto do plano gratuito
+  const tresDias = dataBrasilia(new Date(agora - 3 * 24 * 3600e3));
+  const publicados = (await lerJson('data/app/edicoes.json', { edicoes: [] })).edicoes.filter((e) => e.data >= tresDias && e.data < hojeData)
+    .flatMap((e) => [e.titulo, ...(e.outros || [])].filter(Boolean).map((x) => `${e.data}: ${x}`)).slice(0, 18);
   console.log('3/4 Analisando o destaque…');
-  const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || []);
+  const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || [], publicados);
 
   // Complemento (opcional): seta do radar, sinais, termos, datas e frases repetidas
   let anteriores = [];

@@ -109,7 +109,7 @@ async function escreverRoteiro(tipo, material) {
   const { resposta } = await perguntarIA({
     sistema: REGRAS,
     usuario: `${material}\n\nEscreva o roteiro falado deste ${tipo === 'tema' ? 'tema do dia (uma mini-aula)' : 'destaque do dia'}, com ${tamanho}. ${abertura}\nJSON: {"roteiro": "<o texto corrido, com parágrafos separados por \\n\\n>"}`,
-    maxTokens: 3500,
+    maxTokens: 4500,
     validar: (r) => {
       if (typeof r.roteiro !== 'string' || r.roteiro.split(/\s+/).length < 120) throw new Error('roteiro curto demais');
       r.roteiro = r.roteiro.replace(/[*#_•]/g, '').replace(/\[[^\]]*\]/g, '').trim();

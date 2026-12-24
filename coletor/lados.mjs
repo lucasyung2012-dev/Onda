@@ -49,6 +49,7 @@ Regras:
 - Em "faltaOlhar": se o governo ou a imprensa de um país ENVOLVIDO no fato não aparece nas matérias (ex.: a imprensa oficial da Rússia num ataque à Rússia), diga qual falta. Imprensa de exílio ou de oposição não substitui a versão oficial.
 - Se todas as matérias contam do mesmo jeito, devolva "lados": [] e explique em "faltaOlhar" que não há outro olhar nas fontes.
 - "lado" é sempre QUEM vê (pessoa, grupo, instituição ou governo), curto: 'Família de Maradona', 'Defesa dos médicos', 'Justiça argentina'. Nunca um assunto ou tipo de texto ('Cobertura factual', 'Debate sobre X', 'Consequências', 'Opinião internacional').
+- "fontes" de um lado: só as matérias que trazem a fala, a decisão ou a posição DELE. A que só noticia o fato, sem ouvir ninguém daquele lado, não entra em lado nenhum. Se um governo envolvido ainda não se manifestou, diga em "faltaOlhar".
 - "comoConta" diz o que esse lado DEFENDE, teme ou quer, não o que os jornais noticiaram (nada de 'Reportam que', 'Descrevem', 'Analisa'). Quem discorda dentro do mesmo país são lados diferentes (ex.: o Congresso que aprovou e o presidente que critica).
 - Todas as matérias são sobre O DESTAQUE acima: ignore a que fala de outro acontecimento, mesmo com as mesmas pessoas.
 - No máximo 4 lados, os que têm interesse direto no fato. "Mercado financeiro" ou um país que só comenta de longe não é um lado.

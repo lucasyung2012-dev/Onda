@@ -17,6 +17,10 @@ const MEDICOS = new RegExp(`\\b(${NUM})\\s+médicos\\b`, 'gi');
 const EQUIPE = /\benfermeir[oa]s?\b|\bpsic[óo]log[oa]s?\b|\bequipe m[ée]dica\b|\bprofissionais (?:de|da) sa[úu]de\b|\benfermer[oa]s?\b|\bnurses?\b|\bmedical (?:team|staff)\b/i;
 const INGLES = /\b(?:the|and|with|from|that|which|have|has|were|was|their|this|would|will|they|we|if|see|very|not|is|are|it)\b/gi;
 
+// "Ou perde o valor" sem matéria que diga isso (24/12: o abono pode ser pedido por cinco anos depois do prazo)
+const PERDE = /,?\s+(?:ou|senão|sen[ãa]o)\s+(?:voc[êe]\s+)?(?:perde|perder[áa])\s+(?:o|a)\s+(?:valor|dinheiro|direito|benef[íi]cio)/gi;
+const FALA_EM_PERDER = /\bperd(?:e|em|er|er[áa]|er[ãa]o)\s+(?:o|a)\s+(?:valor|dinheiro|direito|benef[íi]cio)|\brenunci\w+/i;
+
 const semAcento = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const COMUNS = new Set('ainda sabe sabemos sera serao foram sido como quando onde quais qual para pelo pela sobre entre depois antes outras outros medidas mais esta estao'.split(' '));
 const fortes = (s) => [...new Set((semAcento(s).match(/[a-z]{4,}/g) || []).filter((p) => !COMUNS.has(p)).map((p) => p.slice(0, 5)))];
@@ -38,6 +42,7 @@ export function alertas(d, materias = []) {
   const lista = [];
   if (texto.match(MEDICOS) && EQUIPE.test(fontes)) lista.push('o texto diz "médicos", mas as fontes falam em equipe ou em outros profissionais: confira o grupo todo');
   if (DOLOSO.test(fontes) && CULPOSO.test(fontes) && (DOLOSO.test(texto) !== CULPOSO.test(texto))) lista.push('as fontes citam homicídio doloso E culposo, e o texto só um deles: use o da decisão final ou diga que as fontes divergem');
+  if (FALA_EM_PERDER.test(texto) && !FALA_EM_PERDER.test(fontes)) lista.push('o texto diz que a pessoa perde o dinheiro ou o direito, e nenhuma fonte diz isso: tire de todas as partes e deixe só o prazo');
   const falta = fortes(d.oQueNaoSabemos);
   if (falta.length >= 3) {
     const resposta = fontes.split(/(?<=[.!?])\s+|\n/).find((f) => { const x = new Set(fortes(f)); return falta.filter((p) => x.has(p)).length >= Math.max(3, falta.length * 0.6); });
@@ -51,12 +56,13 @@ export function alertas(d, materias = []) {
 export function travar(d, materias = []) {
   const fontes = textoDe(materias);
   const feitos = [];
+  const perde = FALA_EM_PERDER.test(fontes);
   const equipe = EQUIPE.test(fontes);
   // O crime só perde o qualificador quando as fontes divergem e o texto não conta isso
   const t = tudo(d);
   const divergem = DOLOSO.test(fontes) && CULPOSO.test(fontes) && DOLOSO.test(t) !== CULPOSO.test(t);
   andar(d, (v) => {
-    let s = v;
+    let s = perde ? v : v.replace(PERDE, '');
     if (equipe) s = s.replace(MEDICOS, (_, n) => `${n} profissionais de saúde`);
     if (divergem && (DOLOSO.test(s) || CULPOSO.test(s))) {
       const frases = s.split(/(?<=[.!?])(?=\s)/).filter((f) => !((DOLOSO.test(f) || CULPOSO.test(f)) && EXPLICA.test(f)));

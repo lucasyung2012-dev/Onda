@@ -115,7 +115,11 @@ Cuidados:
 - Pessoas: use o termo que vale para TODAS ("seis profissionais de saúde", e não "seis médicos", se há enfermeiros no grupo).
 - Crime, pena e decisão: o nome exato que as matérias dão à decisão final, não o da acusação. Se muda de uma pessoa para outra, ou se as matérias divergem, diga isso.
 - Detalhe que ensina: diga o que cada um fez, por que a decisão foi essa, o que diz o outro lado e qual é o próximo passo, sempre que as matérias contarem. O mais surpreendente vai em "oQueAconteceu", nunca só no fim.
-- "dataDoFato" e "quando" são o dia em que ACONTECEU, não o dia em que a matéria saiu.
+- Benefício, direito, inscrição ou serviço: diga TUDO o que a pessoa precisa para usar, se as matérias contarem: quem tem direito (cada condição), quanto recebe e como é calculado, onde e como pedir (cada banco ou site), até quando, e o que acontece depois do prazo. Isso vem antes dos números do governo. Nunca diga que a pessoa "perde" o dinheiro ou o direito se nenhuma matéria disser isso: escreva só até quando vai o prazo.
+- "contexto" explica por que a coisa existe e como funciona, com um exemplo em números se as matérias derem; não repita o passo a passo.
+- "oQueNaoSabemos": uma dúvida que mudaria algo para quem lê. Não invente uma dúvida só para preencher: vazio é melhor.
+- "cadeia": cada passo é causa do seguinte; instrução de uso não é passo.
+- "dataDoFato" e "quando" são o dia em que ACONTECEU, não o dia em que a matéria saiu nem o último dia de um prazo.
 - "disse" sempre inteiro em português, sem pedaço em outra língua.
 - Depois de citar alguns nomes com seus números, não os conte de novo em "os demais".
 - Efeito futuro ou em outros países só com "pode", e só se uma matéria falar nele.
@@ -215,7 +219,7 @@ async function principal() {
 
 ${texto}
 
-Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender hoje: pese a consequência e o quanto ele ensina, não só a fama. JSON:
+Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender hoje: pese a consequência e o quanto ele ensina, não só a fama. Aviso de prazo, benefício ou inscrição só é a escolha se não houver acontecimento maior. JSON:
 {"escolhido": <índice [n]>,
  "criterio": "<1 frase: por que este, sem citar quantidade de fontes>",
  "palavras": ["<4 a 8 nomes e termos específicos do assunto, para achar outras notícias, fotos e vídeos; nada genérico>"]}`,
@@ -246,9 +250,12 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
 
   // Fotos: as das próprias matérias (sem repetir), com o crédito do veículo
   const fotos = [...new Map(doFato.filter((m) => m.imagem).map((m) => [m.imagem, { url: m.imagem, credito: m.fonteNome }])).values()].slice(0, 4);
+  // A mesma foto em dois tamanhos conta uma vez só (24/12: o abono saiu com a foto do g1 repetida)
+  const arquivoDe = (u) => String(u).split('?')[0].split('/').pop();
+  for (let i = fotos.length - 1; i > 0; i--) if (fotos.findIndex((f) => arquivoDe(f.url) === arquivoDe(fotos[i].url)) < i) fotos.splice(i, 1);
   // Sem foto no feed? Usa a principal de cada matéria aberta (29/11: o foguete saiu sem foto)
   abertas.forEach(({ foto }, i) => {
-    if (foto && fotos.length < 3 && !fotos.some((f) => f.url === foto)) fotos.push({ url: foto, credito: lidas[i].fonteNome });
+    if (foto && fotos.length < 3 && !fotos.some((f) => arquivoDe(f.url) === arquivoDe(foto))) fotos.push({ url: foto, credito: lidas[i].fonteNome });
   });
 
   // 3. Análise completa; se falhar, a versão curta
