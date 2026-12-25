@@ -253,14 +253,14 @@ jobs:
           npm install --no-save --no-package-lock web-push@3
           node coletor/avisos.mjs
 
-      # TEMPORÁRIO: só em 25/12/2026, uma cópia dos três textos do dia, trancada com outra
+      # TEMPORÁRIO: só em 26/12/2026, uma cópia dos três textos do dia, trancada com outra
       # chave, para o avaliador ler. No dia seguinte o robô apaga o ramo. Depois, tirar este passo.
       - name: Cópia trancada para o avaliador
         if: always() && steps.cofre.outcome == 'success'
         continue-on-error: true
         run: |
           hoje=$(TZ=America/Sao_Paulo date +%F)
-          if [ "$hoje" != "2026-12-25" ]; then
+          if [ "$hoje" != "2026-12-26" ]; then
             if [ -n "$(git ls-remote origin refs/heads/copia-temporaria)" ]; then git push origin --delete copia-temporaria; fi
             exit 0
           fi
