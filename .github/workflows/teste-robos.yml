@@ -1,6 +1,6 @@
 # TEMPORÁRIO: testa os destaques com a IA de verdade, com as notícias de hoje já publicadas.
 # Só lê o repositório, não publica nem manda aviso; o resultado sai trancado no registro. Apagar depois.
-name: Teste dos robôs (não publica)
+name: Teste dos robôs (não publica)  # rodada 2
 
 on:
   push:

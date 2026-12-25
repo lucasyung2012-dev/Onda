@@ -127,7 +127,7 @@ const CAMADAS = ['economia', 'precos', 'energia', 'politica', 'seguranca', 'tecn
 const TIPOS_AFIRMACAO = ['fato', 'declaracao', 'alegacao', 'nao_confirmado', 'analise'];
 const TIPOS_IMPACTO = ['direto', 'indireto', 'risco', 'nenhum'];
 
-async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDoFato = '') {
+async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDoFato = '', comFatos = true) {
   // Prioriza matérias de fontes diferentes, para a IA ver vários olhares.
   const vistas = new Set();
   const materias = [];
@@ -158,16 +158,16 @@ async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDo
   }
   // Fatos primeiro (opcional): a lista conferida guia o texto
   let ficha = null;
-  try {
+  if (comFatos) try {
     ficha = await apurar([...usadas, ...anteriores], { titulo: tituloDoFato || usadas[0].titulo, sistema: REGRAS, hoje: hojeData });
     await esperar(65000);
   } catch (erro) { console.log(`  Fatos primeiro ficou de fora: ${erro.message}`); }
   const texto = usadas.map((m, i) =>
-    `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nTexto: ${(m.resumo || '(sem resumo)').slice(0, ficha ? 500 : undefined)}`).join('\n\n');
+    `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}${ficha ? '' : `\nTexto: ${m.resumo || '(sem resumo)'}`}`).join('\n\n');
 
   const usuario = `Hoje é ${hojeData} (horário de Brasília). Analise o acontecimento abaixo, usando apenas estas matérias:
 
-${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (começo de cada uma):\n` : ''}${texto}
+${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (só os títulos):\n` : ''}${texto}
 ${recentes.length ? `
 Outros títulos recentes sobre o assunto (não numere nem cite como fonte; servem para não errar a etapa da história e para "oQueNaoSabemos" e "oQueAcompanhar"):
 ${recentes.map((m) => `- ${m.titulo}`).join('\n')}
@@ -222,10 +222,10 @@ Cuidados (erros que já aconteceram):
 - Não diga que um preço "permanece estável" nem que o Brasil depende de algo se as matérias não dizem.
 - Não force uma ligação com o Brasil. Se as matérias não falam de energia, preços ou comércio, não invente um caminho até o seu bolso (ex.: "pode subir o preço da energia"): a cadeia pode terminar dizendo que, por enquanto, não há efeito claro no Brasil, e "chegaEmVoce" pode ser "nenhum".`;
 
-  const { resposta, provedor, modelo } = await perguntarIA({
+  const pedido = {
     sistema: REGRAS,
     usuario,
-    maxTokens: 6000,
+    maxTokens: ficha ? 5000 : 6000,
     validar: (r) => {
       for (const campo of ['titulo', 'emUmaFrase', 'oQueAconteceu', 'porQueImporta', 'oQueNaoSabemos']) {
         if (typeof r[campo] !== 'string' || !r[campo].trim()) throw new Error(`análise sem "${campo}"`);
@@ -271,7 +271,16 @@ Cuidados (erros que já aconteceram):
         .filter((q) => q.quem && q.disse && q.fontes.length) // sem matéria que confirme, não entra
         .slice(0, 4);
     },
-  });
+  };
+  let escrita;
+  try { escrita = await perguntarIA(pedido); } catch (erro) {
+    if (!ficha) throw erro;
+    // A lista nunca derruba a edição: sem conseguir escrever com ela, vai pelo caminho de antes
+    console.log(`  Escrever com a lista falhou (${erro.message.slice(0, 160)}); indo pelo caminho de antes.`);
+    await esperar(65000);
+    return analisar(fato, hojeData, palavras, publicados, tituloDoFato, false);
+  }
+  const { resposta, provedor, modelo } = escrita;
 
   // As fontes citadas vêm dos NOSSOS dados (nome, link, data), não da IA.
   const fontesUsadas = usadas.map((m) => ({

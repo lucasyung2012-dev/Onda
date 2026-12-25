@@ -88,7 +88,7 @@ async function escreverCompleto(area, hoje, lidas, doDia, ficha = null) {
     modeloGroq: MODELO_MAIOR,
     usuario: `Hoje é ${hoje}. Caderno de ${NOMES[area]}. Escreva a análise completa do acontecimento abaixo, usando apenas estas matérias:
 
-${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (começo de cada uma):\n${textoDas(lidas.map((m) => ({ ...m, resumo: String(m.resumo || '').slice(0, 500) })), doDia)}` : textoDas(lidas, doDia)}
+${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (só os títulos):\n${lidas.map((m, i) => `[${i}] ${m.fonteNome} (${m.pais})${i >= doDia ? ' — DE DIAS ANTERIORES' : ''}: ${m.titulo}`).join('\n')}` : textoDas(lidas, doDia)}
 
 Notas de 0 a 10: "geral" = importância dentro do caderno de ${NOMES[area]}; "mundo" = efeito fora do Brasil ou do meio em que aconteceu; "voce" = efeito no dia a dia de um estudante no Brasil. 0–2 mínimo; 3–4 limitado; 5–6 relevante; 7–8 grande; 9–10 raríssimo. São independentes: não infle.
 
@@ -273,7 +273,13 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     await esperar(PAUSA);
   } catch (erro) { console.log(`  Fatos primeiro ficou de fora: ${erro.message}`); }
   try {
-    escrita = await escreverCompleto(area, hoje, lidas, materias.length, ficha);
+    escrita = await escreverCompleto(area, hoje, lidas, materias.length, ficha).catch(async (erro) => {
+      if (!ficha) throw erro;
+      console.log(`  Escrever com a lista falhou (${erro.message.slice(0, 160)}); indo pelo caminho de antes.`);
+      ficha = null;
+      await esperar(PAUSA);
+      return escreverCompleto(area, hoje, lidas, materias.length);
+    });
     if (ficha) aplicarFicha(escrita.resposta, ficha);
   } catch (erro) {
     console.log(`  Análise completa falhou (${erro.message}); saindo com a versão curta.`);

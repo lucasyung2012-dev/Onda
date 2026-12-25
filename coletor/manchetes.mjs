@@ -80,7 +80,7 @@ const OPOSTOS = [
   ['open\\w*|reopen\\w*|lift\\w*|resum\\w*|start\\w*|launch\\w*', 'clos\\w*|shut\\w*|impos\\w*|halt\\w*|suspend\\w*|end(?:s|ed)|stop\\w*', 'abr\\w*|reabr\\w*|retom\\w*|comec\\w*|inici\\w*|lanc\\w*|suspend\\w*|retira\\w*', 'fech\\w*|impo\\w*|encerr\\w*|interromp\\w*|par(?:a|ou) de|termin\\w*'],
   ['advanc\\w*|captur\\w*|seiz\\w*|win\\w*|won|beat\\w*', 'withdr\\w*|retreat\\w*|los(?:e|es|t|ing)|pull\\w* out', 'avanc\\w*|captur\\w*|tom(?:a|ou)|venc\\w*|ganh\\w*', 'recu\\w*|retir\\w*|perd\\w*|sai\\w*|deix\\w*'],
 ].map((l) => l.map((r) => new RegExp(`\\b(?:${r})\\b`)));
-const trocouLado = (o, p) => OPOSTOS.some(([a, b, pa, pb]) => (a.test(o) && !b.test(o) && pb.test(p) && !pa.test(p)) || (b.test(o) && !a.test(o) && pa.test(p) && !pb.test(p)));
+export const trocouLado = (o, p) => OPOSTOS.some(([a, b, pa, pb]) => (a.test(o) && !b.test(o) && pb.test(p) && !pa.test(p)) || (b.test(o) && !a.test(o) && pa.test(p) && !pb.test(p)));
 
 /** Nomes que aparecem iguais nas duas (Biden, Zelensky): também na mesma ordem. */
 function ordemDosNomes(original, t) {

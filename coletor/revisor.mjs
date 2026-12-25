@@ -282,9 +282,13 @@ async function revisar({ fontes, partes, montar = null, suspeitos, extra = '', a
   if (avisos.length) extra = `- O robô achou estes pontos; confira CADA UM e corrija em todas as partes em que aparecer:\n${avisos.map((a) => `  * ${a}`).join('\n')}\n${extra}`;
   const { resposta } = await perguntarIA({
     sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',
-    usuario: PEDIDO(fontes, texto, suspeitos, extra) + (materias ? PEDIDO_CONFIRMAR(itensParaConfirmar(alvo)) : ''),
-    maxTokens: materias && itensParaConfirmar(alvo).length ? 5500 : 4500, // com 3000 a resposta às vezes não cabia (25 e 27/11)
-    validar: (r) => { if (!Array.isArray(r.problemas)) throw new Error('revisão sem "problemas"'); },
+    usuario: PEDIDO(fontes, texto, suspeitos, extra), // os itens do complemento vão num pedido à parte: juntos, a resposta não cabia
+    maxTokens: 4500, // com 3000 a resposta às vezes não cabia (25 e 27/11)
+    validar: (r) => {
+      if (!Array.isArray(r.problemas)) throw new Error('revisão sem "problemas"');
+      // "0 conferidas, nada errado" é revisor que não leu (teste de 25/12)
+      if (!Number(r.conferidas) && !r.problemas.length) throw new Error('o revisor não conferiu nada');
+    },
   });
   for (const p of resposta.problemas) { p.trecho = semValor(p.trecho); p.correcao = semValor(p.correcao); }
   const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes, alvo);
@@ -293,8 +297,6 @@ async function revisar({ fontes, partes, montar = null, suspeitos, extra = '', a
   const itens = materias ? itensParaConfirmar(alvo) : [];
   const respondidos = (l) => (Array.isArray(l) ? l : []).filter((c) => c?.id).length;
   if (itens.length && !respondidos(resposta.confirmacoes)) {
-    // Corrigiu o texto e esqueceu os itens (24/12: sinais, termos e linha do tempo saíram todos). Pergunta só por eles.
-    console.log(`  O revisor não respondeu sobre os ${itens.length} itens do complemento; perguntando só por eles…`);
     try {
       const { resposta: r } = await perguntarIA({
         sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',

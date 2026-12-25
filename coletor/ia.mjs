@@ -69,6 +69,8 @@ async function pedir(provedor, mensagens, maxTokens, modeloGroq, pensarMenos) {
     const dados = await resposta.json();
     const texto = dados.choices?.[0]?.message?.content;
     if (!texto) throw new Error(`${provedor.nome} devolveu uma resposta vazia`);
+    // Cortada no meio: o JSON pode até fechar, mas falta o fim (25/12: lista de fatos sem números nem datas)
+    if (dados.choices[0].finish_reason === 'length') throw new Error(`${provedor.nome}: resposta cortada (max completion tokens)`);
     return { texto, modelo: dados.model || corpo.model };
   }
   throw new Error(`${provedor.nome}: limite de uso atingido`);
@@ -88,21 +90,25 @@ function lerJson(texto) {
  * nesse caso tentamos de novo (uma vez) e depois o próximo provedor.
  * `modeloGroq` troca o modelo do Groq só neste pedido.
  */
-export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar = () => {}, modeloGroq = '' }) {
+export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar = () => {}, modeloGroq = '', pensarPouco = false }) {
   const erros = [];
   for (const provedor of PROVEDORES) {
     if (!provedor.chave()) continue;
-    let pensarMenos = false; // a resposta não coube? A 2ª tentativa gasta menos com o raciocínio (24/12: ficou sem áudio)
+    let limite = maxTokens;
+    let pensarMenos = pensarPouco; // a resposta não coube? A 2ª tentativa gasta menos com o raciocínio (24/12: ficou sem áudio)
     for (let tentativa = 1; tentativa <= 2; tentativa++) {
       try {
         const { texto, modelo } = await pedir(provedor, [
           { role: 'system', content: sistema },
           { role: 'user', content: usuario },
-        ], maxTokens, modeloGroq, pensarMenos);
+        ], limite, modeloGroq, pensarMenos);
         const resposta = lerJson(texto);
         validar(resposta);
         return { resposta, provedor: provedor.nome, modelo };
       } catch (erro) {
+        // Pedido maior que o limite por minuto: pede uma resposta menor (teste de 25/12: a geopolítica inteira caiu por isso)
+        const [, cabe, pediu] = erro.message.match(/Limit (\d+), Requested (\d+)/) || [];
+        if (/HTTP 413/.test(erro.message) && Number(pediu) > Number(cabe)) { limite = Math.max(2500, limite - (Number(pediu) - Number(cabe)) - 300); pensarMenos = true; if (tentativa === 1) await esperar(61000); }
         if (/max completion tokens|json_validate_failed|resposta vazia|JSON/i.test(erro.message)) pensarMenos = true;
         console.log(`  ${provedor.nome} (tentativa ${tentativa}): ${erro.message}`);
         erros.push(`${provedor.nome}: ${erro.message}`);

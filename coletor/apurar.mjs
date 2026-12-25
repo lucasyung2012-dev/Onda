@@ -15,7 +15,9 @@
 import { perguntarIA } from './ia.mjs';
 import { numerosSuspeitos } from './revisor.mjs';
 import { existe } from './complemento.mjs';
-import { semMarcas } from './cuidar.mjs';
+import { semMarcas, frasesDe } from './cuidar.mjs';
+import { ordemDosPaises, trocouLado } from './manchetes.mjs';
+import { semAcento } from './linhas.mjs';
 
 const TOTAL = 13000; // letras de matéria no pedido
 const MESES = 'jan fev mar abr mai jun jul ago set out nov dez'.split(' ');
@@ -31,6 +33,39 @@ export function casaTrocada(item, trecho) {
   const s = senado.test(item); const c = camara.test(item);
   const ts = senado.test(trecho); const tc = camara.test(trecho);
   return (s && !c && tc && !ts) || (c && !s && ts && !tc);
+}
+
+// O que sobra da página no meio do texto (joguinhos, pedido de doação, aviso de vídeo)
+const LIXO = [/CNA Games[\s\S]*?(?:Show More Show Less|$)/g, /Independent journalism has never mattered more\.[^.]*\./g, /To display this content from YouTube[^.]*\.(?: One of your browser[^.]*\.)?(?: To watch this content[^.]*\.)?/g];
+const corpo = (m) => LIXO.reduce((t, r) => t.replace(r, ' '), String(m.completo || m.resumo || '')).replace(/\s{2,}/g, ' ').trim();
+
+/** Divide o espaço: matéria curta gasta pouco, a igual a outra não gasta nada, e a sobra vai para as longas. */
+export function repartir(materias, total = TOTAL) {
+  const palavras = (t) => new Set(semAcento(t).split(/\W+/).filter((p) => p.length > 4));
+  const textos = materias.map(corpo);
+  const jogos = textos.map((t) => palavras(t.slice(0, 700)));
+  const igual = textos.map((t, i) => { const j = jogos.findIndex((x, k) => k < i && jogos[i].size > 15 && [...jogos[i]].filter((p) => x.has(p)).length > jogos[i].size * 0.7); return j; });
+  let sobra = total; const cota = textos.map(() => 0);
+  const ordem = textos.map((t, i) => i).filter((i) => igual[i] < 0).sort((a, b) => textos[a].length - textos[b].length);
+  ordem.forEach((i, k) => { cota[i] = Math.min(textos[i].length, Math.floor(sobra / (ordem.length - k)), 3600); sobra -= cota[i]; });
+  return textos.map((t, i) => (igual[i] >= 0 ? `(quase o mesmo texto da matéria [${igual[i]}])` : t.slice(0, cota[i])));
+}
+
+const COMUNS = /^(?:sobre|ainda|quando|depois|antes|entre|contra|desde|mesmo|outros?|outras?|todos?|todas?|segundo|pelos?|pelas?|foram|sendo|estao|estar|tambem|porque|apenas|afirm\w*|disse\w*|informa\w*|declar\w*)$/;
+/** O trecho existe, mas a matéria fala MESMO disso? (teste de 25/12: "bancos e hospitais no Brasil", com um trecho que só perguntava "como se proteger?") */
+export function semApoio(texto, trecho, m) {
+  const tudo = lida(m);
+  const la = ordemDosPaises(tudo).split('>');
+  const fora = ordemDosPaises(texto).split('>').filter((p) => p && !la.includes(p));
+  if (fora.length) return `a matéria não cita ${fora.join(', ')}`;
+  // Matéria em português: quase todas as palavras fortes do fato têm de estar nela
+  if (/\b(?:que|para|n[ãa]o|dos|das|pelo|pela)\b/i.test(trecho) || m.idioma === 'pt') {
+    const texto5 = new Set(semAcento(tudo).split(/\W+/).map((p) => p.slice(0, 5)));
+    const fortes = [...new Set(semAcento(texto).split(/\W+/).filter((p) => p.length > 4 && !COMUNS.test(p)))];
+    const faltam = fortes.filter((p) => !texto5.has(p.slice(0, 5)));
+    if (fortes.length >= 4 && faltam.length > fortes.length * 0.5) return `a matéria não fala de ${faltam.slice(0, 4).join(', ')}`;
+  } else if (trocouLado(semAcento(trecho), semAcento(texto))) return 'diz o contrário do trecho';
+  return '';
 }
 
 /** A data anotada combina com o que a matéria diz? `q` = AAAA, AAAA-MM ou AAAA-MM-DD. */
@@ -58,7 +93,8 @@ export function conferirFicha(r, materias, hoje) {
     const trecho = String(x.trecho || '').split(/\.{3}|…|\[[^\]]*\]/).sort((a, b) => b.length - a.length)[0];
     const motivo = !texto ? 'vazio' : !m ? 'sem matéria' : !existe(trecho, lida(m)) ? 'trecho não está na matéria'
       : casaTrocada(texto, x.trecho) ? 'trocou Câmara e Senado'
-        : numerosSuspeitos(texto, lida(m)).length ? `número que não está na matéria (${numerosSuspeitos(texto, lida(m)).join(', ')})` : '';
+        : numerosSuspeitos(texto, lida(m)).length ? `número que não está na matéria (${numerosSuspeitos(texto, lida(m)).join(', ')})`
+          : semApoio(texto, x.trecho, m);
     if (motivo) sairam.push(`${nome}: ${motivo}`);
     return !motivo;
   };
@@ -66,13 +102,13 @@ export function conferirFicha(r, materias, hoje) {
   const ficha = {
     situacao: limpo(r.situacao), acusacao: limpo(r.acusacao),
     onde: limpo(f.onde), quando: null,
-    fatos: lista(r.fatos).map((x) => ({ texto: limpo(x.texto), tipo: TIPOS.includes(x.tipo) ? x.tipo : 'fato', trecho: x.trecho, fonte: x.fonte })).filter((x, i) => passa(x, x.texto, `fato ${i + 1}`)),
+    fatos: lista(r.fatos).map((x) => ({ texto: limpo(x.texto), tipo: TIPOS.includes(x.tipo) ? x.tipo : /acusa/i.test(x.tipo || '') ? 'alegacao' : 'fato', trecho: x.trecho, fonte: x.fonte })).filter((x, i) => passa(x, x.texto, `fato ${i + 1}`)),
     numeros: lista(r.numeros).map((x) => ({ valor: limpo(String(x.valor ?? '')), significado: limpo(x.significado), trecho: x.trecho, fonte: x.fonte }))
       .filter((x, i) => /\d/.test(x.valor) && passa(x, x.significado && `${x.valor} ${x.significado}`, `número ${i + 1}`)).slice(0, 4),
     datas: lista(r.datas).map((x) => ({ quando: String(x.quando || '').slice(0, 10), oQue: limpo(x.oQue), trecho: x.trecho, fonte: x.fonte }))
       .filter((x, i) => passa(x, x.oQue, `data ${i + 1}`) && (dataCerta(x.quando, x.trecho, materias[x.fonte], hoje) || !sairam.push(`data ${i + 1}: ${x.quando} não combina com a matéria`)))
       .sort((a, b) => a.quando.localeCompare(b.quando)).filter((x, i, l) => l.findIndex((y) => y.quando === x.quando) === i),
-    falas: lista(r.falas).map((x) => ({ quem: limpo(x.quem), cargo: limpo(x.cargo), disse: limpo(x.disse), trecho: x.trecho, fonte: x.fonte })).filter((x, i) => x.quem && passa(x, x.disse, `fala ${i + 1}`)).slice(0, 4),
+    falas: lista(r.falas).map((x) => ({ quem: limpo(x.quem), cargo: limpo(x.cargo), disse: limpo(x.disse).replace(/^["“”'‘’]+|["“”'‘’]+$/g, ''), trecho: x.trecho, fonte: x.fonte })).filter((x, i) => x.quem && passa(x, x.disse, `fala ${i + 1}`)).slice(0, 4),
   };
   if (materias[f.fonte] && existe(f.trecho, lida(materias[f.fonte])) && dataCerta(String(f.quando || ''), f.trecho, materias[f.fonte], hoje)) ficha.quando = f.quando;
   return { ficha, sairam };
@@ -80,12 +116,12 @@ export function conferirFicha(r, materias, hoje) {
 
 /** Lê as matérias e devolve só o que se prova. Lança erro se sobrar pouco. */
 export async function apurar(materias, { titulo, sistema, hoje, modeloGroq = '' }) {
-  const cota = Math.max(700, Math.min(3600, Math.floor(TOTAL / Math.max(1, materias.length))));
-  const texto = materias.map((m, i) => `[${i}] ${m.fonteNome}${m.antes ? ' — DE DIAS ANTERIORES' : ''} — publicada em ${String(m.publicadoEm || '').slice(0, 10)}\nTítulo: ${m.titulo}\n${String(m.completo || m.resumo || '').slice(0, cota)}`).join('\n\n');
+  const textos = repartir(materias);
+  const texto = materias.map((m, i) => `[${i}] ${m.fonteNome}${m.antes ? ' — DE DIAS ANTERIORES' : ''} — publicada em ${String(m.publicadoEm || '').slice(0, 10)}\nTítulo: ${m.titulo}\n${textos[i]}`).join('\n\n');
   let sairam = [];
   let ficha = null;
   await perguntarIA({
-    sistema, modeloGroq, maxTokens: 5000,
+    sistema, modeloGroq, maxTokens: 4500, pensarPouco: true, // copiar pede pouco raciocínio (25/12: gastou o limite pensando)
     usuario: `Hoje é ${hoje}. Você é o APURADOR: ainda não escreve a notícia, só anota o que as matérias provam sobre este fato: ${titulo}
 
 MATÉRIAS:
@@ -102,6 +138,9 @@ JSON:
 Regras:
 - "trecho" é cópia, letra por letra, da matéria do índice "fonte": sem traduzir, sem juntar pedaços, sem reticências. O computador confere; o que não bater é jogado fora.
 - "fatos": de 12 a 16, cada um diferente. Cubra tudo o que as matérias respondem: o que exatamente muda; o que fica de fora; por que agora; quem ganha e quem perde; o que cada lado diz; o que veio antes; o que falta acontecer; como a pessoa se protege ou usa; efeito no Brasil.
+- Se há acusação, todo fato que acusa usa EXATAMENTE a expressão de "acusacao" ("ligados à China" não vira "chineses").
+- O trecho tem de provar o fato inteiro: se ele não diz aquilo, não anote. Efeito no Brasil só se uma matéria falar do Brasil.
+- "disse" traz o ponto principal da fala, até o fim da ideia.
 - UM acontecimento só. Matéria que trata de outro assunto: ignore.
 - "Senate" é o Senado, "House" é a Câmara. Projeto não é lei. "Vai assinar" não é "assinou".
 - Dia da semana numa matéria conta a partir do dia em que ela saiu. Não sabe a data? Não anote.
@@ -124,8 +163,8 @@ ${f.datas.map((x) => `- (data) ${dataCurta(x.quando)}: ${x.oQue} [${x.fonte}]`).
 ${f.falas.map((x) => `- (fala) ${x.quem}, ${x.cargo}: "${x.disse}" [${x.fonte}]`).join('\n')}
 
 Como usar a lista:
-- Nome, número, data e acusação só se estiverem nela, com o mesmo dono. As matérias abaixo servem só para entender.
-- Todo fato importante da lista aparece em alguma parte. O que é "declaracao" ou "alegacao" diz quem disse; "previsao" leva "pode".
+- Nome, número, data e acusação só se estiverem nela, com o mesmo dono. Os índices entre colchetes são os das matérias.
+- Todo fato importante da lista aparece em alguma parte. "oQueAconteceu" tem 3 ou 4 parágrafos. O que é "declaracao" ou "alegacao" diz quem disse; "previsao" leva "pode".
 - "oQueAconteceu" pode ter até 220 palavras, para caber o que muda, o que fica de fora e o que falta.
 - A etapa ("vai assinar", "aprovou") é a da Situação em TODAS as partes, inclusive título e cadeia.`;
 
@@ -133,7 +172,13 @@ Como usar a lista:
 export function aplicarFicha(d, f) {
   if (f.numeros.length) d.numeros = f.numeros.map((x) => ({ valor: x.valor, significado: x.significado, fontes: [x.fonte] }));
   if (f.falas.length) d.quemDisse = f.falas.map((x) => ({ quem: x.quem, cargo: x.cargo, disse: x.disse, literal: true, fontes: [x.fonte] })); // cuidarTexto tira o "literal" do que foi traduzido
-  if (/^\d{4}-\d{2}-\d{2}$/.test(f.quando || '')) {
+  // Texto num bloco só cansa: um parágrafo a cada duas frases
+  if (!/\n/.test(d.oQueAconteceu || '')) { const fr = frasesDe(String(d.oQueAconteceu || '')); if (fr.length > 3) d.oQueAconteceu = fr.reduce((l, x, i) => { if (i % 2) l[l.length - 1] += ` ${x}`; else l.push(x); return l; }, []).join('\n\n'); }
+  if (!f.quando) {
+    // Sem dia provado, a ficha não inventa um (uma onda de ataques não tem data)
+    d.dataDoFato = null;
+    if (/\d.*[–,;].*\d/.test(d.fatosRapidos?.quando || '')) d.fatosRapidos.quando = '';
+  } else if (/^\d{4}-\d{2}-\d{2}$/.test(f.quando)) {
     d.dataDoFato = f.quando;
     const [a, m, dia] = f.quando.split('-');
     if (d.fatosRapidos) d.fatosRapidos.quando = `${dia}/${m}/${a}`;
