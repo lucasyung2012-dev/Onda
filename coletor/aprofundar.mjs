@@ -21,7 +21,7 @@ export async function aprofundar(d, materias, { sistema, hoje, modeloGroq = '', 
   const texto = materias.map((m, i) => `[${i}] ${m.fonteNome}${m.antes ? ' — DE DIAS ANTERIORES' : ''} — ${String(m.publicadoEm || '').slice(0, 10)}\nTítulo: ${m.titulo}\n${String(m.completo || m.resumo || '').slice(0, cota)}`).join('\n\n');
   const fontes = materias.map((m) => `${m.publicadoEm || ''} ${m.titulo} ${m.completo || m.resumo || ''}`).join(' ');
   const { resposta: r } = await perguntarIA({
-    sistema, modeloGroq, maxTokens: 4000,
+    sistema, modeloGroq, maxTokens: 4000, pensarPouco: true, // com raciocínio médio a resposta era cortada nas duas rodadas de 25/12
     usuario: `Hoje é ${hoje}. O fato: ${d.titulo}. ${d.emUmaFrase}${d.dataDoFato ? ` Aconteceu em ${d.dataDoFato}.` : ''}
 
 MATÉRIAS:

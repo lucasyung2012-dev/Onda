@@ -19,6 +19,9 @@ import { semMarcas, frasesDe } from './cuidar.mjs';
 import { ordemDosPaises, trocouLado } from './manchetes.mjs';
 import { semAcento } from './linhas.mjs';
 
+/** Desligado até um teste completo com a IA de verdade dar certo (25/12: a escrita com a lista ainda não passou na geopolítica). */
+export const FATOS_PRIMEIRO = process.env.FATOS_PRIMEIRO === 'sim';
+
 const TOTAL = 13000; // letras de matéria no pedido
 const MESES = 'jan fev mar abr mai jun jul ago set out nov dez'.split(' ');
 const DIAS = [/\b(?:domingo|sunday)\b/i, /\b(?:segunda-feira|monday)\b/i, /\b(?:ter[çc]a-feira|tuesday)\b/i, /\b(?:quarta-feira|wednesday)\b/i, /\b(?:quinta-feira|thursday)\b/i, /\b(?:sexta-feira|friday)\b/i, /\b(?:s[áa]bado|saturday)\b/i];
@@ -51,6 +54,7 @@ export function repartir(materias, total = TOTAL) {
   return textos.map((t, i) => (igual[i] >= 0 ? `(quase o mesmo texto da matéria [${igual[i]}])` : t.slice(0, cota[i])));
 }
 
+const INGLES = /\b(?:the|and|with|that|will|is|are|to)\b/gi;
 const COMUNS = /^(?:sobre|ainda|quando|depois|antes|entre|contra|desde|mesmo|outros?|outras?|todos?|todas?|segundo|pelos?|pelas?|foram|sendo|estao|estar|tambem|porque|apenas|afirm\w*|disse\w*|informa\w*|declar\w*)$/;
 /** O trecho existe, mas a matéria fala MESMO disso? (teste de 25/12: "bancos e hospitais no Brasil", com um trecho que só perguntava "como se proteger?") */
 export function semApoio(texto, trecho, m) {
@@ -85,16 +89,18 @@ export function dataCerta(q, trecho, materia, hoje) {
 
 export const dataCurta = (q) => { const [a, m, d] = String(q).split('-'); return [d && Number(d), m && MESES[Number(m) - 1], a].filter(Boolean).join(' '); };
 
+const soNumeros = (t) => String(t || '').match(/\d+(?:[.,]\d+)*/g) || [];
 /** Tira da lista o que não se prova. Devolve a ficha limpa e o que saiu (para o registro). */
 export function conferirFicha(r, materias, hoje) {
   const sairam = [];
-  const passa = (x, texto, nome) => {
+  const passa = (x, texto, nome, ehNumero = false) => {
     const m = materias[x.fonte];
     const trecho = String(x.trecho || '').split(/\.{3}|…|\[[^\]]*\]/).sort((a, b) => b.length - a.length)[0];
     const motivo = !texto ? 'vazio' : !m ? 'sem matéria' : !existe(trecho, lida(m)) ? 'trecho não está na matéria'
       : casaTrocada(texto, x.trecho) ? 'trocou Câmara e Senado'
         : numerosSuspeitos(texto, lida(m)).length ? `número que não está na matéria (${numerosSuspeitos(texto, lida(m)).join(', ')})`
-          : semApoio(texto, x.trecho, m);
+          : ehNumero ? (soNumeros(x.trecho).includes(soNumeros(x.valor)[0]) ? '' : 'o trecho não traz esse número')
+            : semApoio(texto, x.trecho, m);
     if (motivo) sairam.push(`${nome}: ${motivo}`);
     return !motivo;
   };
@@ -104,11 +110,14 @@ export function conferirFicha(r, materias, hoje) {
     onde: limpo(f.onde), quando: null,
     fatos: lista(r.fatos).map((x) => ({ texto: limpo(x.texto), tipo: TIPOS.includes(x.tipo) ? x.tipo : /acusa/i.test(x.tipo || '') ? 'alegacao' : 'fato', trecho: x.trecho, fonte: x.fonte })).filter((x, i) => passa(x, x.texto, `fato ${i + 1}`)),
     numeros: lista(r.numeros).map((x) => ({ valor: limpo(String(x.valor ?? '')), significado: limpo(x.significado), trecho: x.trecho, fonte: x.fonte }))
-      .filter((x, i) => /\d/.test(x.valor) && passa(x, x.significado && `${x.valor} ${x.significado}`, `número ${i + 1}`)).slice(0, 4),
+      .filter((x, i) => /\d/.test(x.valor) && passa(x, x.significado && `${x.valor} ${x.significado}`, `número ${i + 1}`, true)).slice(0, 4),
     datas: lista(r.datas).map((x) => ({ quando: String(x.quando || '').slice(0, 10), oQue: limpo(x.oQue), trecho: x.trecho, fonte: x.fonte }))
+      .filter((x) => !/\bpublica(?:[çc][ãa]o|d[ao])\b.*\bmat[ée]ria\b/i.test(x.oQue)) // o dia em que o jornal saiu não é história
       .filter((x, i) => passa(x, x.oQue, `data ${i + 1}`) && (dataCerta(x.quando, x.trecho, materias[x.fonte], hoje) || !sairam.push(`data ${i + 1}: ${x.quando} não combina com a matéria`)))
       .sort((a, b) => a.quando.localeCompare(b.quando)).filter((x, i, l) => l.findIndex((y) => y.quando === x.quando) === i),
-    falas: lista(r.falas).map((x) => ({ quem: limpo(x.quem), cargo: limpo(x.cargo), disse: limpo(x.disse).replace(/^["“”'‘’]+|["“”'‘’]+$/g, ''), trecho: x.trecho, fonte: x.fonte })).filter((x, i) => x.quem && passa(x, x.disse, `fala ${i + 1}`)).slice(0, 4),
+    falas: lista(r.falas).map((x) => ({ quem: limpo(x.quem), cargo: limpo(x.cargo), disse: limpo(x.disse).replace(/^["“”'‘’]+|["“”'‘’]+$/g, ''), trecho: x.trecho, fonte: x.fonte }))
+      // Fala é o que a pessoa disse, em português: "comparou a onda a..." é relato, e fala em inglês não entra
+      .filter((x, i) => x.quem && !/^(?:comparou|afirm\w+|disse|pediu|pede|alert\w+|critic\w+|declar\w+|chamou|inform\w+)\b/i.test(x.disse) && (x.disse.match(INGLES) || []).length < 2 && passa(x, x.disse, `fala ${i + 1}`)).slice(0, 4),
   };
   if (materias[f.fonte] && existe(f.trecho, lida(materias[f.fonte])) && dataCerta(String(f.quando || ''), f.trecho, materias[f.fonte], hoje)) ficha.quando = f.quando;
   return { ficha, sairam };
@@ -121,7 +130,7 @@ export async function apurar(materias, { titulo, sistema, hoje, modeloGroq = '' 
   let sairam = [];
   let ficha = null;
   await perguntarIA({
-    sistema, modeloGroq, maxTokens: 4500, pensarPouco: true, // copiar pede pouco raciocínio (25/12: gastou o limite pensando)
+    sistema, modeloGroq, maxTokens: 3600, pensarPouco: true, // copiar pede pouco raciocínio (25/12: gastou o limite pensando)
     usuario: `Hoje é ${hoje}. Você é o APURADOR: ainda não escreve a notícia, só anota o que as matérias provam sobre este fato: ${titulo}
 
 MATÉRIAS:
@@ -140,6 +149,7 @@ Regras:
 - "fatos": de 12 a 16, cada um diferente. Cubra tudo o que as matérias respondem: o que exatamente muda; o que fica de fora; por que agora; quem ganha e quem perde; o que cada lado diz; o que veio antes; o que falta acontecer; como a pessoa se protege ou usa; efeito no Brasil.
 - Se há acusação, todo fato que acusa usa EXATAMENTE a expressão de "acusacao" ("ligados à China" não vira "chineses").
 - O trecho tem de provar o fato inteiro: se ele não diz aquilo, não anote. Efeito no Brasil só se uma matéria falar do Brasil.
+- "disse" é a fala em primeira pessoa, SEMPRE traduzida para o português (só "trecho" fica na língua da matéria). Relato ("comparou a onda a...") é fato, não fala.
 - "disse" traz o ponto principal da fala, até o fim da ideia.
 - UM acontecimento só. Matéria que trata de outro assunto: ignore.
 - "Senate" é o Senado, "House" é a Câmara. Projeto não é lei. "Vai assinar" não é "assinou".

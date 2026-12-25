@@ -29,6 +29,7 @@ const PROVEDORES = [
   },
 ];
 
+const MENOR = 'openai/gpt-oss-20b';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Há pelo menos uma chave configurada? */
@@ -61,6 +62,13 @@ async function pedir(provedor, mensagens, maxTokens, modeloGroq, pensarMenos) {
     if (resposta.status === 429) {
       // Limite por minuto: espera o tempo que o serviço pedir (ou 60 s) e tenta de novo.
       const segundos = Number(resposta.headers.get('retry-after')) || 60;
+      // Acabou a cota do DIA do modelo maior? O menor tem cota própria: melhor sair com ele do que não sair
+      if (segundos > 120 && provedor.nome === 'Groq' && corpo.model !== MENOR && /per day|TPD/i.test(await resposta.text())) {
+        console.log('  Groq: cota do dia do modelo maior no fim; usando o menor.');
+        corpo.model = MENOR;
+        tentativa--; // a troca não conta como tentativa (só acontece uma vez)
+        continue;
+      }
       console.log(`  ${provedor.nome}: limite por minuto, esperando ${segundos} s…`);
       await esperar(Math.min(segundos, 120) * 1000);
       continue;
@@ -108,7 +116,7 @@ export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar 
       } catch (erro) {
         // Pedido maior que o limite por minuto: pede uma resposta menor (teste de 25/12: a geopolítica inteira caiu por isso)
         const [, cabe, pediu] = erro.message.match(/Limit (\d+), Requested (\d+)/) || [];
-        if (/HTTP 413/.test(erro.message) && Number(pediu) > Number(cabe)) { limite = Math.max(2500, limite - (Number(pediu) - Number(cabe)) - 300); pensarMenos = true; if (tentativa === 1) await esperar(61000); }
+        if (/HTTP 413/.test(erro.message) && Number(pediu) > Number(cabe)) { limite = Math.max(2500, Math.min(limite, Number(cabe) - Math.ceil((sistema.length + usuario.length) / 3.6) - 200)); pensarMenos = true; if (tentativa === 1) await esperar(61000); }
         if (/max completion tokens|json_validate_failed|resposta vazia|JSON/i.test(erro.message)) pensarMenos = true;
         console.log(`  ${provedor.nome} (tentativa ${tentativa}): ${erro.message}`);
         erros.push(`${provedor.nome}: ${erro.message}`);

@@ -32,7 +32,7 @@ import { lerMaterias } from './abrir.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
 import { aprofundar } from './aprofundar.mjs';
-import { apurar, blocoDaFicha, aplicarFicha, linhaDaFicha } from './apurar.mjs';
+import { FATOS_PRIMEIRO, apurar, blocoDaFicha, aplicarFicha, linhaDaFicha } from './apurar.mjs';
 import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -84,7 +84,8 @@ async function escreverCompleto(area, hoje, lidas, doDia, ficha = null) {
   const certas = (l) => [...new Set((Array.isArray(l) ? l : []).filter((i) => inteiro(i, lidas.length)))];
   return perguntarIA({
     sistema: REGRAS,
-    maxTokens: 6000,
+    maxTokens: ficha ? 3800 : 6000,
+    pensarPouco: Boolean(ficha),
     modeloGroq: MODELO_MAIOR,
     usuario: `Hoje é ${hoje}. Caderno de ${NOMES[area]}. Escreva a análise completa do acontecimento abaixo, usando apenas estas matérias:
 
@@ -268,7 +269,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
   const paraLer = lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m));
   // Fatos primeiro (opcional): a lista conferida guia o texto
   let ficha = null;
-  try {
+  if (FATOS_PRIMEIRO) try {
     ficha = await apurar(paraLer, { titulo: fato.titulo || materias[0].titulo, sistema: REGRAS, hoje, modeloGroq: MODELO_MAIOR });
     await esperar(PAUSA);
   } catch (erro) { console.log(`  Fatos primeiro ficou de fora: ${erro.message}`); }

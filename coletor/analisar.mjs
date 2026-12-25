@@ -32,7 +32,7 @@ import { buscarOutrasLinhas, soDoFato } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
 import { aprofundar } from './aprofundar.mjs';
-import { apurar, blocoDaFicha, aplicarFicha, linhaDaFicha } from './apurar.mjs';
+import { FATOS_PRIMEIRO, apurar, blocoDaFicha, aplicarFicha, linhaDaFicha } from './apurar.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
@@ -127,7 +127,7 @@ const CAMADAS = ['economia', 'precos', 'energia', 'politica', 'seguranca', 'tecn
 const TIPOS_AFIRMACAO = ['fato', 'declaracao', 'alegacao', 'nao_confirmado', 'analise'];
 const TIPOS_IMPACTO = ['direto', 'indireto', 'risco', 'nenhum'];
 
-async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDoFato = '', comFatos = true) {
+async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDoFato = '', comFatos = FATOS_PRIMEIRO) {
   // Prioriza matérias de fontes diferentes, para a IA ver vários olhares.
   const vistas = new Set();
   const materias = [];
@@ -168,7 +168,7 @@ async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDo
   const usuario = `Hoje é ${hojeData} (horário de Brasília). Analise o acontecimento abaixo, usando apenas estas matérias:
 
 ${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (só os títulos):\n` : ''}${texto}
-${recentes.length ? `
+${recentes.length && !ficha ? `
 Outros títulos recentes sobre o assunto (não numere nem cite como fonte; servem para não errar a etapa da história e para "oQueNaoSabemos" e "oQueAcompanhar"):
 ${recentes.map((m) => `- ${m.titulo}`).join('\n')}
 ` : ''}
@@ -225,7 +225,8 @@ Cuidados (erros que já aconteceram):
   const pedido = {
     sistema: REGRAS,
     usuario,
-    maxTokens: ficha ? 5000 : 6000,
+    maxTokens: ficha ? 3800 : 6000, // com a lista pronta, sobra pouco para pensar
+    pensarPouco: Boolean(ficha),
     validar: (r) => {
       for (const campo of ['titulo', 'emUmaFrase', 'oQueAconteceu', 'porQueImporta', 'oQueNaoSabemos']) {
         if (typeof r[campo] !== 'string' || !r[campo].trim()) throw new Error(`análise sem "${campo}"`);
