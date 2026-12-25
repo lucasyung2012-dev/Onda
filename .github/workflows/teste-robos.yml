@@ -1,0 +1,102 @@
+# TEMPORÁRIO: testa os destaques com a IA de verdade, com as notícias de hoje já publicadas.
+# Só lê o repositório, não publica nem manda aviso; o resultado sai trancado no registro. Apagar depois.
+name: Teste dos robôs (não publica)
+
+on:
+  push:
+    branches: [claude/gallant-ride-pkra48]
+    paths: [.github/workflows/teste-robos.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  teste:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      REFAZER_DESTAQUE: sim
+      REFAZER: sim
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: bash .github/dados.sh baixar
+      - name: Abrir o cofre
+        env:
+          ONDA_SENHA: ${{ secrets.ONDA_SENHA }}
+          ONDA_SENHA_ANTIGA: ${{ secrets.ONDA_SENHA_ANTIGA }}
+        run: node coletor/cofre.mjs abrir
+      - name: Preparar as mesmas notícias dos destaques já publicados
+        env:
+          DIA: '2026-12-25'
+        run: |
+          mkdir -p "$RUNNER_TEMP/t"
+          cat > "$RUNNER_TEMP/t/preparar.mjs" <<'FIM'
+          import fs from 'fs';
+          const ler = (c) => JSON.parse(fs.readFileSync(c, 'utf8'));
+          const dia = process.env.DIA;
+          const todas = fs.readdirSync('data/noticias').filter((f) => /^\d{4}-/.test(f)).flatMap((f) => ler(`data/noticias/${f}`).noticias || []);
+          const porLink = new Map(todas.map((n) => [n.link, n]));
+          const fato = (d, area) => {
+            const ns = d.fontesUsadas.filter((f) => !f.antes).map((f) => porLink.get(f.link)).filter(Boolean);
+            return { ns, f: { id: d.fatoId, noticias: ns.map((n) => n.id), regioes: d.regioes, temas: d.temas, area, fontes: new Set(ns.map((n) => n.fonte)).size } };
+          };
+          const g = fato(ler(`data/analises/${dia}.json`).versoes.at(-1).destaque, 'geopolitica');
+          const cad = ler(`data/cadernos/${dia}.json`).versoes.at(-1);
+          const c = fato(cad, cad.area);
+          fs.writeFileSync('data/noticias/hoje.json', JSON.stringify({ noticias: [...g.ns, ...c.ns], fatos: [g.f, c.f] }));
+          console.log('Notícias:', g.ns.length, c.ns.length);
+          FIM
+          cat > "$RUNNER_TEMP/t/gravar.mjs" <<'FIM'
+          // Guarda cada pedido e resposta da IA (sem a chave) para conferir depois
+          import fs from 'fs';
+          const f0 = globalThis.fetch;
+          globalThis.fetch = async (u, o) => {
+            const r = await f0(u, o);
+            if (String(u).includes('chat/completions')) {
+              const texto = await r.clone().text().catch(() => '');
+              let uso = null; try { uso = JSON.parse(texto).usage; } catch {}
+              fs.appendFileSync(process.env.RUNNER_TEMP + '/t/pedidos.jsonl', JSON.stringify({ status: r.status, pedido: JSON.parse(o.body), resposta: texto }) + '\n');
+              console.log(`  [uso] ${r.status} ${uso ? `${uso.prompt_tokens}+${uso.completion_tokens}` : ''}`);
+            }
+            return r;
+          };
+          FIM
+          node "$RUNNER_TEMP/t/preparar.mjs"
+      - name: Geopolítica
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: node --import "$RUNNER_TEMP/t/gravar.mjs" coletor/analisar.mjs
+      - name: Destaque do caderno
+        continue-on-error: true
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          GROQ_MODELO: openai/gpt-oss-20b
+        run: sleep 65; node --import "$RUNNER_TEMP/t/gravar.mjs" coletor/destaque-caderno.mjs
+      - name: Trancar o resultado
+        if: always()
+        run: |
+          cd "$RUNNER_TEMP/t"
+          cat > pub.pem <<'FIM'
+          -----BEGIN PUBLIC KEY-----
+          MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEAntwnrER9Bx1lebzy+rAo
+          tzm+brCmBHLEw1hC8FBQ5FvN+cjyMBnRw7zM+RLqF/36zTjBcx3KBjd/z98kFOHN
+          Y7uSc8FXivGoDMwsqO1SyEubUYBLM3YAGnA6TvUFU06ac9TZNsM1hx/fFu1C4PPs
+          mj6dB2ZF+z1DhyIPsYy6Q4hXOiR+/apaqfwHOtorxkeSFi99PY9vhpRJUGm5E2PF
+          B5ZK2pVRHX4xdfOfQvMQfsPnf7kDo0OX95EBikujm4RcbbK02rIBgmc2eVX3PXST
+          JwMuvoiVsRNGQXtqjYONVeG2JA1vJJfykUuGyGr0NNs8JUNM9RLw0gbOoBBRogE6
+          TJA93gOQZXmig57zGf0tAydeBhueaNOsmxL1RymkNMnS2gGsqtsezlLaIwBgRKDm
+          9Z7QtnegffARx0W6Fh7aGTlofeX00353Pe8M1sePv/OR7wmnBBHD3Cciv50b40HN
+          uJ76ESJGE0XTq5zS+AmYB7QJXppOZgdAhK5XMqAOFkRnAgMBAAE=
+          -----END PUBLIC KEY-----
+          FIM
+          cp "$GITHUB_WORKSPACE"/data/analises/2026-12-25.json analises.json; cp "$GITHUB_WORKSPACE"/data/cadernos/2026-12-25.json cadernos.json
+          tar czf r.tgz analises.json cadernos.json pedidos.jsonl
+          openssl rand -hex 32 > k
+          openssl enc -aes-256-cbc -pbkdf2 -in r.tgz -out r.enc -pass file:k
+          openssl pkeyutl -encrypt -pubin -inkey pub.pem -in k -out k.enc
+          base64 -w 4000 k.enc | sed 's/^/K:/'
+          base64 -w 4000 r.enc | sed 's/^/R:/'
