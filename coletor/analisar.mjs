@@ -32,6 +32,7 @@ import { buscarOutrasLinhas, soDoFato } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
 import { aprofundar } from './aprofundar.mjs';
+import { apurar, blocoDaFicha, aplicarFicha, linhaDaFicha } from './apurar.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
@@ -126,7 +127,7 @@ const CAMADAS = ['economia', 'precos', 'energia', 'politica', 'seguranca', 'tecn
 const TIPOS_AFIRMACAO = ['fato', 'declaracao', 'alegacao', 'nao_confirmado', 'analise'];
 const TIPOS_IMPACTO = ['direto', 'indireto', 'risco', 'nenhum'];
 
-async function analisar(fato, hojeData, palavras = [], publicados = []) {
+async function analisar(fato, hojeData, palavras = [], publicados = [], tituloDoFato = '') {
   // Prioriza matérias de fontes diferentes, para a IA ver vários olhares.
   const vistas = new Set();
   const materias = [];
@@ -147,12 +148,26 @@ async function analisar(fato, hojeData, palavras = [], publicados = []) {
 
   // Em que pé a história está: só os títulos mais novos sobre o mesmo assunto
   const recentes = palavras.length >= 2 ? await buscarOutrasLinhas(palavras, { jaUsadas: usadas.map((m) => m.link), dias: 2, maximo: 8, minimo: 2, mesmoFato: true }).catch(() => []) : [];
+  // O que saiu em dias anteriores sobre o mesmo fato: mostra o que mudou
+  let anteriores = [];
+  if (palavras.length >= 2) {
+    const limite = Date.now() - 24 * 3600e3;
+    anteriores = (await buscarOutrasLinhas(palavras, { jaUsadas: [...fato.materias, ...usadas].map((m) => m.link), dias: 7, maximo: 20, minimo: 2, mesmoFato: true }).catch(() => []))
+      .filter((m) => Date.parse(m.publicadoEm) < limite).slice(0, 4).map((m) => ({ ...m, antes: true }));
+    if (anteriores.length) anteriores = (await lerMaterias(anteriores, { abrir: 4 }).catch(() => ({ lidas: anteriores }))).lidas;
+  }
+  // Fatos primeiro (opcional): a lista conferida guia o texto
+  let ficha = null;
+  try {
+    ficha = await apurar([...usadas, ...anteriores], { titulo: tituloDoFato || usadas[0].titulo, sistema: REGRAS, hoje: hojeData });
+    await esperar(65000);
+  } catch (erro) { console.log(`  Fatos primeiro ficou de fora: ${erro.message}`); }
   const texto = usadas.map((m, i) =>
-    `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nTexto: ${m.resumo || '(sem resumo)'}`).join('\n\n');
+    `[${i}] ${m.fonteNome} (${m.pais}; ${m.visao}${m.estatal ? '; VEÍCULO ESTATAL' : ''}) — publicada em ${m.publicadoEm}\nTítulo: ${m.titulo}\nTexto: ${(m.resumo || '(sem resumo)').slice(0, ficha ? 500 : undefined)}`).join('\n\n');
 
   const usuario = `Hoje é ${hojeData} (horário de Brasília). Analise o acontecimento abaixo, usando apenas estas matérias:
 
-${texto}
+${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (começo de cada uma):\n` : ''}${texto}
 ${recentes.length ? `
 Outros títulos recentes sobre o assunto (não numere nem cite como fonte; servem para não errar a etapa da história e para "oQueNaoSabemos" e "oQueAcompanhar"):
 ${recentes.map((m) => `- ${m.titulo}`).join('\n')}
@@ -263,7 +278,8 @@ Cuidados (erros que já aconteceram):
     id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal,
     titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm,
   }));
-  return { analise: resposta, fontesUsadas, usadas, provedor, modelo };
+  if (ficha) aplicarFicha(resposta, ficha);
+  return { analise: resposta, fontesUsadas, usadas, anteriores, ficha, provedor, modelo };
 }
 
 // ---------- Programa principal ----------
@@ -335,10 +351,10 @@ async function principal() {
   const publicados = (await lerJson('data/app/edicoes.json', { edicoes: [] })).edicoes.filter((e) => e.data >= tresDias && e.data < hojeData)
     .flatMap((e) => [e.titulo, ...(e.outros || [])].filter(Boolean).map((x) => `${e.data}: ${x}`)).slice(0, 18);
   console.log('3/4 Analisando o destaque…');
-  const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || [], publicados);
+  const { analise, fontesUsadas, usadas, anteriores, ficha, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || [], publicados, escolha.tituloPt);
 
-  // Texto mais fundo (opcional): lê mais de cada matéria e reescreve só o texto principal
-  try {
+  // Sem a lista de fatos, o caminho de antes: lê mais de cada matéria e reescreve só o texto principal
+  if (!ficha) try {
     await esperar(65000);
     const entrou = await aprofundar(analise, usadas, { sistema: REGRAS, hoje: hojeData, publicados });
     console.log(`  Aprofundar: ${entrou.join(', ') || 'nada mudou'}`);
@@ -346,13 +362,7 @@ async function principal() {
   for (const m of usadas) m.resumo = m.completo || m.resumo; // daqui em diante, quem confere lê o mesmo
 
   // Complemento (opcional): seta do radar, sinais, termos, datas e frases repetidas
-  let anteriores = [];
   try {
-    const limite = Date.now() - 24 * 3600e3;
-    if ((escolha.palavras || []).length >= 2) {
-      anteriores = (await buscarOutrasLinhas(escolha.palavras, { jaUsadas: [...destaque.materias, ...usadas].map((m) => m.link), dias: 7, maximo: 20, minimo: 2, mesmoFato: true }).catch(() => []))
-        .filter((m) => Date.parse(m.publicadoEm) < limite).slice(0, 4).map((m) => ({ ...m, antes: true }));
-    }
     await esperar(65000);
     const entrou = await complementar(analise, { materias: usadas, anteriores, hoje: hojeData, sistema: REGRAS });
     console.log(`  Complemento (${anteriores.length} matérias de antes): ${entrou.join(', ') || 'nada passou nas travas'}`);
@@ -387,10 +397,11 @@ async function principal() {
     diagnostico.revisao = erro.message.slice(0, 300); // fica anotado no destaque
   }
 
+  if (ficha) linhaDaFicha(analise, ficha);
   for (const x of cuidarTexto(analise, usadas)) console.log(`  Texto: ${x}`);
 
   // As matérias de outros dias só entram na lista de fontes se alguma parte as cita
-  if ([...((analise.seta || analise.setaEmTeste)?.antes || []), ...(analise.linhaDoTempo || []), ...(analise.termos || [])].some((x) => (Number.isInteger(x) ? [x] : x.fontes).some((i) => i >= usadas.length))) {
+  if ([...((analise.seta || analise.setaEmTeste)?.antes || []), ...(analise.linhaDoTempo || []), ...(analise.termos || []), ...(analise.numeros || []), ...(analise.quemDisse || [])].some((x) => (Number.isInteger(x) ? [x] : x.fontes).some((i) => i >= usadas.length))) {
     fontesUsadas.push(...anteriores.map((m) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, antes: true })));
   }
 

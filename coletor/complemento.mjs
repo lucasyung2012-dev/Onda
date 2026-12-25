@@ -163,7 +163,7 @@ const SETA_NO_AR = false;
 
 const normal = (t) => simples(t).replace(/[^a-z0-9]+/g, ' ').trim();
 /** O trecho que o revisor copiou existe mesmo nas matérias? (pelo menos 4 palavras) */
-const existe = (trecho, textos) => { const t = normal(trecho || ''); return t.split(' ').length >= 4 && ` ${normal(textos)} `.includes(` ${t} `); };
+export const existe = (trecho, textos) => { const t = normal(trecho || ''); return t.split(' ').length >= 4 && ` ${normal(textos)} `.includes(` ${t} `); };
 
 // Nomes próprios (o começo de frase não conta) e números: o que o trecho e o item precisam ter em comum
 const COMECOS = /^(?:os?|as?|um|uma|the|an?|quando|se|em|no|na|de|do|da|para|por|segundo|desde)$/;

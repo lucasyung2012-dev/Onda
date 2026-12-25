@@ -32,6 +32,7 @@ import { lerMaterias } from './abrir.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
 import { aprofundar } from './aprofundar.mjs';
+import { apurar, blocoDaFicha, aplicarFicha, linhaDaFicha } from './apurar.mjs';
 import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -79,7 +80,7 @@ const TIPOS_IMPACTO = ['direto', 'indireto', 'risco', 'nenhum'];
 const frases = (lista, max) => (Array.isArray(lista) ? lista : []).filter((p) => typeof p === 'string' && p.trim()).slice(0, max);
 
 /** A ficha completa, com as mesmas partes da geopolítica. */
-async function escreverCompleto(area, hoje, lidas, doDia) {
+async function escreverCompleto(area, hoje, lidas, doDia, ficha = null) {
   const certas = (l) => [...new Set((Array.isArray(l) ? l : []).filter((i) => inteiro(i, lidas.length)))];
   return perguntarIA({
     sistema: REGRAS,
@@ -87,7 +88,7 @@ async function escreverCompleto(area, hoje, lidas, doDia) {
     modeloGroq: MODELO_MAIOR,
     usuario: `Hoje é ${hoje}. Caderno de ${NOMES[area]}. Escreva a análise completa do acontecimento abaixo, usando apenas estas matérias:
 
-${textoDas(lidas, doDia)}
+${ficha ? `${blocoDaFicha(ficha)}\n\nMATÉRIAS (começo de cada uma):\n${textoDas(lidas.map((m) => ({ ...m, resumo: String(m.resumo || '').slice(0, 500) })), doDia)}` : textoDas(lidas, doDia)}
 
 Notas de 0 a 10: "geral" = importância dentro do caderno de ${NOMES[area]}; "mundo" = efeito fora do Brasil ou do meio em que aconteceu; "voce" = efeito no dia a dia de um estudante no Brasil. 0–2 mínimo; 3–4 limitado; 5–6 relevante; 7–8 grande; 9–10 raríssimo. São independentes: não infle.
 
@@ -264,8 +265,16 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
   // 3. Análise completa; se falhar, a versão curta
   let escrita; let completa = true;
   await esperar(PAUSA);
+  const paraLer = lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m));
+  // Fatos primeiro (opcional): a lista conferida guia o texto
+  let ficha = null;
   try {
-    escrita = await escreverCompleto(area, hoje, lidas, materias.length);
+    ficha = await apurar(paraLer, { titulo: fato.titulo || materias[0].titulo, sistema: REGRAS, hoje, modeloGroq: MODELO_MAIOR });
+    await esperar(PAUSA);
+  } catch (erro) { console.log(`  Fatos primeiro ficou de fora: ${erro.message}`); }
+  try {
+    escrita = await escreverCompleto(area, hoje, lidas, materias.length, ficha);
+    if (ficha) aplicarFicha(escrita.resposta, ficha);
   } catch (erro) {
     console.log(`  Análise completa falhou (${erro.message}); saindo com a versão curta.`);
     completa = false;
@@ -292,9 +301,8 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     fontesUsadas: lidas.map((m, i) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(i >= materias.length ? { antes: true } : {}) })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
-  const paraLer = lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m));
-  // Texto mais fundo (opcional): lê mais de cada matéria e reescreve só o texto principal
-  if (completa) {
+  // Sem a lista de fatos, o caminho de antes: lê mais de cada matéria e reescreve só o texto principal
+  if (completa && !ficha) {
     try {
       await esperar(PAUSA);
       const entrou = await aprofundar(edicao, paraLer, { sistema: REGRAS, hoje, modeloGroq: MODELO_MAIOR });
@@ -331,6 +339,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
     conferirComplemento(edicao, []); // sem revisor, nada do complemento sai
   }
+  if (completa && ficha) linhaDaFicha(edicao, ficha);
   for (const x of cuidarTexto(edicao, comAntes)) console.log(`  Texto: ${x}`);
   // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
   const soBrasil = doFato.every((m) => m.pais === 'Brasil');
