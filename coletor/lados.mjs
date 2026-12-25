@@ -45,6 +45,8 @@ Mostre COMO CADA LADO VÊ este acontecimento. JSON:
  "faltaOlhar": "<se um lado importante do fato não aparece nas matérias (ex.: o governo acusado), diga qual; string vazia se todos aparecem>"}
 Regras:
 - Agrupe por LADO POLÍTICO do fato (ex.: um lado do conflito, o outro lado, países neutros ou mediadores), não por país de cada jornal: jornais que contam do mesmo jeito ficam juntos num lado só, mesmo sendo de países diferentes. Mostre todos os lados que existem de verdade nas matérias, sem inventar: podem ser 2, podem ser 5. Nunca invente um lado sem matéria.
+- "ondeConcordam" só traz o que CADA lado diz nas matérias: se um deles não fala daquilo, não escreva "todos".
+- Órgão ligado ao governo de um país (câmara de comércio oficial, agência estatal) é identificado assim no nome do lado.
 - Com 2 ou mais lados, "ondeConcordam" e "ondeDivergem" são OBRIGATÓRIOS (uma frase cada).
 - Em "faltaOlhar": se o governo ou a imprensa de um país ENVOLVIDO no fato não aparece nas matérias (ex.: a imprensa oficial da Rússia num ataque à Rússia), diga qual falta. Imprensa de exílio ou de oposição não substitui a versão oficial.
 - Se todas as matérias contam do mesmo jeito, devolva "lados": [] e explique em "faltaOlhar" que não há outro olhar nas fontes.

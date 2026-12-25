@@ -31,6 +31,7 @@ const FALA = /\b(?:diss|diz|afirm|declar|neg|anunci|acus|defend|prome|amea|pedi|
 const VAZIAS = new Set('para pelo pela pelos pelas como mais menos sobre entre uma umas uns dos das nos nas por que com sem seu sua seus suas ser foi são está estão após ainda também quando onde este esta esse essa isso não'.split(' '));
 
 export const semMarcas = (s) => String(s || '')
+  .replace(/\s*\((?:\s*(?:fontes?|sources?)\s*[;,]?)+\s*\)/gi, '') // "(fonte; fonte)"
   .replace(/\s*\((?:fontes?|sources?|mat[eé]rias?)\s*\[?[\d,\se]+\]?\)/gi, '')
   .replace(/(?:\s+(?:em|in))?\s*\[\d+(?:\s*,\s*\d+)*\](?:\s*(?:,|e|and)\s*\[\d+(?:\s*,\s*\d+)*\])*/g, '') // "nos textos [3] e [4]", "críticas em [5] mostram"
   .replace(/,?\s*conforme (?:descrito|citado|mostrado) nos textos(?=[.,;]|$)/gi, '')
@@ -124,6 +125,21 @@ export function cuidarTexto(d, materias = []) {
     }
   };
   andar(d);
+
+  // "Literal" é a frase como saiu numa matéria em português; tradução e resumo não são (25/12: "China pede que..." como fala exata)
+  if (materias.length) {
+    const liso = (s) => palavrasDe(s).join(' ');
+    const tudoLido = liso(materias.map((m) => `${m.titulo} ${m.resumo || ''}`).join(' '));
+    for (const q of d.quemDisse || []) if (q.literal && !tudoLido.includes(liso(q.disse))) { q.literal = false; feitos.push(`fala de ${q.quem} não é literal`); }
+  }
+  // O fato do título na linha do tempo tem a mesma data da ficha (25/12: "25 dez" para um anúncio do dia 24)
+  if (/^\d{4}-\d{2}-\d{2}$/.test(d.dataDoFato || '') && d.linhaDoTempo?.length) {
+    const [a, m, dd] = d.dataDoFato.split('-').map(Number);
+    const certa = `${dd} ${'jan fev mar abr mai jun jul ago set out nov dez'.split(' ')[m - 1]} ${a}`;
+    const x = d.linhaDoTempo.at(-1);
+    const dia = Number(x.quando.match(/^(\d{1,2}) /)?.[1]);
+    if (x.quando.endsWith(certa.replace(/^\d+/, '')) && dia === dd + 1 && parecidas(x.oQue, `${d.titulo} ${d.emUmaFrase}`)) { x.quando = certa; feitos.push(`linha do tempo: o fato é de ${certa}`); }
+  }
 
   const jaDitas = [];
   for (const campo of ['oQueAconteceu', 'contexto', 'porQueImporta']) {

@@ -27,7 +27,7 @@ export const PERGUNTAS = {
   economia: ['Quem ganha e quem perde?', 'Mexe no preço das coisas?'],
   esporte: ['O que muda na disputa?', 'Quem foi decisivo?'],
   ciencia: ['Como funciona?', 'Quão certo é isso?'],
-  tecnologia: ['Como funciona?', 'Quem já pode usar?'],
+  tecnologia: ['Como funciona?', 'O que muda para quem usa?'],
   saude: ['Quem é afetado?', 'O que já se sabe?'], // nada de recomendar tratamento
   educacao: ['Quem é afetado?', 'Quais são os prazos?'],
   musica: ['Quem está por trás?', 'Onde dá para ouvir ou ver?'],
@@ -82,7 +82,7 @@ Responda em JSON:
  "sinais": [{"item": <número do item da lista "O que acompanhar">, "se": "<o mesmo item, concreto: quem pode fazer o quê, até 14 palavras, começando com 'Se'>", "entao": "<o que isso indicaria, até 16 palavras, sempre com 'pode' ou 'indicaria'>"}],
  "termos": [{"termo": "<palavra, sigla ou nome difícil, copiado EXATAMENTE como está no TEXTO PRONTO>", "explica": "<o que é, em até 18 palavras simples>", "fontes": [<índices; lista vazia se for só o significado da palavra>]}],
  "linhaDoTempo": [{"quando": "<data como está nas matérias, ex.: '21 dez 2026', 'mar 2025', '2014', sempre com o ano>", "oQue": "<o que aconteceu, até 14 palavras>", "fontes": [<índices>]}]${perguntas.length ? `,
- "respostas": [${perguntas.map((p, i) => `{"n": ${i}, "resposta": "<${p} Até 40 palavras; vazio se as matérias não dizem>", "fontes": [<índices>]}`).join(', ')}]` : ''}${iguais.length ? `,
+ "respostas": [${perguntas.map((p, i) => `{"n": ${i}, "resposta": "<${p} Até 40 palavras; vazio se as matérias não dizem ou se a pergunta não combina com este fato>", "fontes": [<índices>]}`).join(', ')}]` : ''}${iguais.length ? `,
  "trocas": [{"id": <número da frase repetida>, "frase": "<UMA frase nova, até 25 palavras, com informação das matérias que o TEXTO PRONTO ainda não traz; vazio se não houver>"}]` : ''}
 }
 

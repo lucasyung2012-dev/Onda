@@ -46,6 +46,7 @@ const juntar = (resumo, texto) => {
 export async function lerMaterias(materias, { abrir = 6, total = 8500 } = {}) {
   const abertas = await Promise.all(materias.slice(0, abrir).map((m) => abrirMateria(m.link)));
   const cota = Math.max(350, Math.min(materias.length <= 3 ? MAIOR : 1400, Math.floor(total / Math.max(1, materias.length))));
-  const lidas = materias.map((m, i) => ({ ...m, resumo: juntar(m.resumo, abertas[i]?.texto).slice(0, cota) }));
+  // `completo` vai só para quem aprofunda e quem revisa; o primeiro pedido lê a versão curta
+  const lidas = materias.map((m, i) => { const completo = juntar(m.resumo, abertas[i]?.texto).slice(0, MAIOR); return { ...m, resumo: completo.slice(0, cota), completo }; });
   return { lidas, abertas };
 }

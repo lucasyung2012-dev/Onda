@@ -383,7 +383,7 @@ Feche a aula. JSON:
  "pontos": ["<as 3 coisas para lembrar desta aula, uma frase curta cada, até 100 caracteres>"],
  "palpite": {"pergunta": "<uma pergunta curiosa para ABRIR a aula, antes de o leitor ler, cuja resposta a aula mostra (ex.: 'Quantos países fazem parte da OTAN?')>", "opcoes": ["<a>", "<b>", "<c>"], "correta": <0 a 2>, "explicacao": "<a resposta, em 1 ou 2 frases>"},
  "teste": [{"pergunta": "<pergunta sobre a aula>", "opcoes": ["<a>", "<b>", "<c>", "<d>"], "correta": <0 a 3>, "explicacao": "<por que essa é a certa>"}]}
-Cadeia: 3 a 5 passos. Não force uma ligação com o Brasil: só diga que o Brasil participa, compra, adota ou paga algo se os textos disserem isso; se não houver ligação clara, a cadeia termina no mundo e "chegaEmVoce" é "nenhum". Teste: 3 perguntas, cuja resposta esteja no texto da aula, diferentes do palpite.`, 3500, (r) => {
+Cadeia: 3 a 5 passos. Não force uma ligação com o Brasil: só diga que o Brasil participa, compra, adota ou paga algo se os textos disserem isso; se não houver ligação clara, a cadeia termina no mundo e "chegaEmVoce" é "nenhum". Mas se o tema está no uso diário (mensagem, banco, comida, música, remédio), diga onde a pessoa encontra. Teste: 3 perguntas, cuja resposta esteja no texto da aula, diferentes do palpite.`, 3500, (r) => {
     r.pontos = (Array.isArray(r.pontos) ? r.pontos : []).filter((p) => typeof p === 'string' && p.trim()).slice(0, 3);
     const p = r.palpite;
     r.palpite = p?.pergunta && Array.isArray(p.opcoes) && p.opcoes.length >= 2 && inteiro(p.correta, p.opcoes.length) ? p : null;
@@ -480,6 +480,12 @@ async function principal() {
     aula.historiaIdeia = semMarcas(String(aula.historia || '')).split(/(?<=[.!?])\s+/).find((f) => f.length <= 220 && /\b1\d{3}\b|\b20\d{2}\b/.test(f)) || aula.historiaIdeia || '';
   }
   aula.numeros = numerosVariados(aula.numeros);
+  // Da data mais antiga para a mais nova, e o mesmo ano não conta a mesma coisa duas vezes
+  const anoDe = (l) => Number(String(l.quando).match(/\d{3,4}/)?.[0]) * (/a\.?\s?C/.test(l.quando) ? -1 : 1);
+  if ((aula.linhaDoTempo || []).every((l) => anoDe(l))) {
+    aula.linhaDoTempo = aula.linhaDoTempo.map((l, i) => [l, i]).sort(([a, i], [b, j]) => anoDe(a) - anoDe(b) || i - j).map(([l]) => l)
+      .filter((l, i, t) => !t.slice(0, i).some((x) => anoDe(x) === anoDe(l) && parecidas(x.oQue, l.oQue)));
+  }
   aula.voceSabia = (aula.voceSabia || []).filter((v) => !anoEmConflito(v, aula.linhaDoTempo));
 
   // Revisor: confere números, datas e as partes mais arriscadas da aula com as fontes.

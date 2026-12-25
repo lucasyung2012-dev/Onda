@@ -31,6 +31,7 @@ import { lerMaterias } from './abrir.mjs';
 import { buscarOutrasLinhas, soDoFato } from './linhas.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
+import { aprofundar } from './aprofundar.mjs';
 
 const FUSO = 'America/Sao_Paulo';
 const MAX_CANDIDATOS = 60;   // quantos fatos a IA compara
@@ -201,6 +202,8 @@ Cuidados (erros que já aconteceram):
 - Em "porQueImporta" e na "cadeia", não diga que algo JÁ está acontecendo (ex.: "já afeta o mercado de energia") se as matérias não dizem isso.
 - Toda afirmação, inclusive "analise", precisa citar as matérias em que se apoia.
 - Se uma matéria diz que o Brasil está envolvido, isso ENTRA em "chegaEmVoce" e no texto. Se falta uma decisão (assinatura, votação, julgamento), diga em "oQueAconteceu" quem decide e o que falta.
+- Quem acusa e quem é acusado: a mesma expressão em todas as partes. Um grupo não é o governo do país dele.
+- Previsão só com "pode". "literal" só para fala em primeira pessoa copiada; resumo do que a instituição pediu não é literal.
 - Não diga que um preço "permanece estável" nem que o Brasil depende de algo se as matérias não dizem.
 - Não force uma ligação com o Brasil. Se as matérias não falam de energia, preços ou comércio, não invente um caminho até o seu bolso (ex.: "pode subir o preço da energia"): a cadeia pode terminar dizendo que, por enquanto, não há efeito claro no Brasil, e "chegaEmVoce" pode ser "nenhum".`;
 
@@ -333,6 +336,14 @@ async function principal() {
     .flatMap((e) => [e.titulo, ...(e.outros || [])].filter(Boolean).map((x) => `${e.data}: ${x}`)).slice(0, 18);
   console.log('3/4 Analisando o destaque…');
   const { analise, fontesUsadas, usadas, provedor, modelo } = await analisar(destaque, hojeData, escolha.palavras || [], publicados);
+
+  // Texto mais fundo (opcional): lê mais de cada matéria e reescreve só o texto principal
+  try {
+    await esperar(65000);
+    const entrou = await aprofundar(analise, usadas, { sistema: REGRAS, hoje: hojeData, publicados });
+    console.log(`  Aprofundar: ${entrou.join(', ') || 'nada mudou'}`);
+  } catch (erro) { console.log(`  Aprofundar ficou de fora: ${erro.message}`); }
+  for (const m of usadas) m.resumo = m.completo || m.resumo; // daqui em diante, quem confere lê o mesmo
 
   // Complemento (opcional): seta do radar, sinais, termos, datas e frases repetidas
   let anteriores = [];

@@ -99,7 +99,7 @@ function aplicar(obj, problemas, listas, materias = null) {
       if (typeof texto !== 'string' || !antes || !texto.includes(antes)) continue;
       // Tirou o fim de uma frase? O ponto fica ("331 a 0, China e...")
       const fecha = !depois && /[.!?]$/.test(antes) && !/(?:^|[.!?]\s*)$/.test(texto.slice(0, texto.indexOf(antes)));
-      const novo = texto.replace(antes, () => (fecha ? '.' : depois)).replace(/[,;\s]+(?:e\s*)?\.(?=\s|$)/g, '.').replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1')
+      const novo = texto.replace(antes, () => (fecha ? '.' : depois)).replace(/[,;\s]+(?:e\s*)?\.(?=\s|$)/g, '.').replace(/\s{2,}/g, ' ').replace(/\s+([.,;])/g, '$1').replace(/(?<!\.)\.\.(?!\.)/g, '.')
         // Tirou o começo da frase? A vírgula que sobrou sai e a frase volta a ter maiúscula (23/12: ", o Congresso dos EUA aprovou")
         .replace(/(^|[.!?]\s+|\n)[,;:]\s*(\p{L})/gu, (_, a, l) => a + l.toUpperCase())
         .trim();
@@ -148,6 +148,7 @@ Confira com atenção especial (erros reais de 29/11):
 - ALCANCE INVENTADO: efeito em outros países ou no futuro que nenhuma fonte cita (ex.: "influencia protocolos na América Latina") = "exagero", com correção vazia.
 - GRUPO DE PESSOAS: "seis médicos" quando há enfermeiros ou psicólogos no grupo = "numero_errado"; use o termo que vale para todos.
 - CRIME E PENA: o crime da acusação não é o da condenação, e pode mudar de pessoa para pessoa. Se as fontes não dizem que vale para todos, ou divergem, é "exagero" ou "contradicao".
+- ACUSAÇÃO: "hackers chineses", "ligados à China" e "a China" não são a mesma coisa. Se as partes dizem coisas diferentes, use a expressão das fontes em todas = "contradicao".
 - FAIXA QUE CONTA DUAS VEZES: "Fulano, 10 anos; os demais, de 3 a 10" quando os 10 são só do Fulano = "contradicao".
 - FUTURO INVENTADO: competição, vaga, edição, ano ou evento futuro que as fontes não citam (ex.: "classificado para o Mundial de 2029") = "sem_fonte", com correção vazia.
 ${extra}
@@ -242,7 +243,40 @@ async function comLados(alvo, revisao) {
   }
 }
 
-async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true, materias = null }) {
+/** Os números da ficha: só o significado pode mudar (25/12: "331 a 0" era da Câmara, e o quadro dizia Senado). */
+const partesDosNumeros = (x) => (x.numeros || []).map((n, i) => [`numeros[${i}].significado`, n.significado && `${n.significado} {número: ${n.valor}}`]);
+const semValor = (s) => (typeof s === 'string' ? s.replace(/\s*\{n[úu]mero:[^}]*\}/gi, '') : s);
+
+/**
+ * Corrigiu um fato? Uma segunda passada, curta, procura o mesmo erro no resto da
+ * ficha e relê as frases corrigidas (25/12: "vai assinar" no título e "assinam" na cadeia).
+ */
+async function segundaPassada({ fontes, alvo, listas, montar, feitos }) {
+  const { resposta } = await perguntarIA({
+    sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',
+    usuario: `Hoje é ${hojeBrasilia()}. O revisor corrigiu alguns fatos deste texto. Veja se sobrou o MESMO erro em outra parte e se a frase corrigida ficou boa.
+
+CORREÇÕES FEITAS:
+${feitos.map((f) => `- em ${f.onde}: "${f.antes}" virou "${f.depois}". Motivo: ${f.explicacao}`).join('\n')}
+
+FONTES (não use a sua memória):
+${fontes.slice(0, 6000)}
+
+TEXTO COMO ESTÁ AGORA:
+${montar().map(([onde, v]) => `[${onde}] ${v}`).join('\n')}
+
+Aponte só: a parte que ainda traz o erro já corrigido ("numero_errado"); a frase que diz a mesma coisa duas vezes ("repeticao"); partes que se contradizem sobre quem, quando ou em que situação ("contradicao").
+JSON: {"problemas": [{"onde": "<endereço exato>", "trecho": "<cópia EXATA do trecho>", "tipo": "<numero_errado, repeticao ou contradicao>", "explicacao": "<1 frase>", "correcao": "<o trecho corrigido>"}]}. Tudo certo? "problemas": []. Não acrescente fato novo nem mude o que já está certo.`,
+    maxTokens: 3000,
+    validar: (r) => { if (!Array.isArray(r.problemas)) throw new Error('segunda passada sem "problemas"'); },
+  });
+  const bons = resposta.problemas.map((p) => ({ ...p, trecho: semValor(p.trecho), correcao: semValor(p.correcao) }))
+    // Só troca: aqui nada sai inteiro, e a frase repetida só pode encurtar
+    .filter((p) => ['numero_errado', 'repeticao', 'contradicao'].includes(p.tipo) && p.onde && String(p.correcao || '').trim() && (p.tipo !== 'repeticao' || p.correcao.length < String(p.trecho || '').length));
+  return aplicar(alvo, filtrarCorrecoes(bons, fontes, alvo), listas);
+}
+
+async function revisar({ fontes, partes, montar = null, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true, materias = null }) {
   const texto = partes.map(([onde, valor]) => `[${onde}] ${valor}`).join('\n');
   const avisos = materias ? alertas(alvo, materias) : [];
   if (avisos.length) extra = `- O robô achou estes pontos; confira CADA UM e corrija em todas as partes em que aparecer:\n${avisos.map((a) => `  * ${a}`).join('\n')}\n${extra}`;
@@ -252,6 +286,7 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
     maxTokens: materias && itensParaConfirmar(alvo).length ? 5500 : 4500, // com 3000 a resposta às vezes não cabia (25 e 27/11)
     validar: (r) => { if (!Array.isArray(r.problemas)) throw new Error('revisão sem "problemas"'); },
   });
+  for (const p of resposta.problemas) { p.trecho = semValor(p.trecho); p.correcao = semValor(p.correcao); }
   const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes, alvo);
   // Primeiro desfaz o que não foi confirmado; só depois corrige. Ao contrário, uma troca recusada
   // e corrigida pela metade ficava no ar (avaliação de 23/12).
@@ -273,6 +308,14 @@ async function revisar({ fontes, partes, suspeitos, extra = '', alvo, listas, ig
   if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias, problemas: resposta.problemas });
   const doTexto = materias ? problemas.filter((p) => !/^\[?(?:seta|sinais|termos|linhaDoTempo|perguntas|trocas)\b/.test(p.onde)) : problemas;
   const feitos = aplicar(alvo, doTexto, listas, materias);
+  const deFato = feitos.filter((f) => ['numero_errado', 'exagero', 'contradicao'].includes(f.tipo));
+  if (montar && deFato.length) {
+    try {
+      const mais = await segundaPassada({ fontes, alvo, listas, montar, feitos: deFato });
+      feitos.push(...mais);
+      console.log(`  Segunda passada: ${mais.length} correções${mais.length ? ` (${mais.map((x) => x.onde).join(', ')})` : ''}`);
+    } catch (erro) { console.log(`  Segunda passada ficou de fora: ${erro.message.slice(0, 160)}`); }
+  }
   if ('dataDoFato' in alvo && !/^\d{4}-\d{2}-\d{2}$/.test(alvo.dataDoFato || '')) alvo.dataDoFato = null;
   const pendentes = numerosPendentes(alvo, feitos);
   return { conferidas: Number(resposta.conferidas) || partes.length, corrigidas: feitos.length, itens: feitos.slice(0, 12), ...(pendentes.length ? { pendentes } : {}), em: new Date().toISOString() };
@@ -300,7 +343,7 @@ export function trechoPara(resumo, texto, { comeco = 350, extra = 500 } = {}) {
 export async function revisarDestaque(analise, usadas) {
   const nosso = [analise.titulo, analise.oQueAconteceu, analise.contexto, analise.porQueImporta, ...(analise.quemDisse || []).map((q) => `${q.quem} ${q.disse}`), ...analise.afirmacoes.map((a) => a.texto), ...itensParaConfirmar(analise).map(([, v]) => v)].join(' ');
   const fontes = usadas.map((m, i) => `[${i}] ${m.fonteNome || m.fonte} (${m.pais}${m.antes ? `; DE DIAS ANTERIORES, ${String(m.publicadoEm || '').slice(0, 10)}` : diaDe(m)}): ${m.titulo}. ${trechoPara(m.resumo, nosso)}`).join('\n');
-  const partes = [
+  const montar = () => [
     ['titulo', analise.titulo],
     ['oQueAconteceu', analise.oQueAconteceu],
     ['porQueImporta', analise.porQueImporta],
@@ -312,14 +355,17 @@ export async function revisarDestaque(analise, usadas) {
     ...(analise.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
     ['contexto', analise.contexto],
     ['oQueNaoSabemos', analise.oQueNaoSabemos],
-    ...partesDosLados(analise.comoCadaLadoVe),
+    ...partesDosNumeros(analise),
+    ...partesDosLados(analise.lados ? { ...analise.comoCadaLadoVe, lados: analise.lados } : analise.comoCadaLadoVe),
     ...partesDaFicha(analise),
+    ...(analise.linhaDoTempo || []).map((x, i) => [`linhaDoTempo[${i}].oQue`, `${x.oQue} {número: ${x.quando}}`]),
   ].filter(([, v]) => v);
+  const partes = montar().filter(([onde]) => !onde.startsWith('linhaDoTempo')); // estas vão nos itens para confirmar
   const todoTexto = partes.map(([, v]) => v).join(' ');
   const suspeitos = numerosSuspeitos(todoTexto, fontes);
   // As listas guardam o texto em campos diferentes
   const listas = { afirmacoes: 'texto', cadeia: 'passo', quemDisse: 'disse', lados: 'comoConta' };
-  return comLados(analise, () => revisar({ fontes, partes, suspeitos, alvo: analise, listas, materias: usadas }));
+  return comLados(analise, () => revisar({ fontes, partes, montar, suspeitos, alvo: analise, listas, materias: usadas }));
 }
 
 // ---------- Destaque do caderno ----------
@@ -345,7 +391,7 @@ export async function revisarCaderno(edicao, materias) {
     if (!ok) feitos.push({ onde: 'numeros', tipo: 'numero_errado', explicacao: 'número não encontrado nas matérias', antes: `${n.valor}: ${n.significado}`, depois: '(removido)' });
     return ok;
   });
-  const partes = [
+  const montar = () => [
     ['titulo', edicao.titulo],
     ['emUmaFrase', edicao.emUmaFrase],
     ['oQueAconteceu', edicao.oQueAconteceu],
@@ -360,16 +406,19 @@ export async function revisarCaderno(edicao, materias) {
     ...(edicao.cadeia || []).map((c, i) => [`cadeia[${i}]`, c.passo]),
     ...(edicao.afirmacoes || []).map((a, i) => [`afirmacoes[${i}]`, `(${a.tipo}) ${a.texto}`]),
     ...(edicao.quemDisse || []).map((q, i) => [`quemDisse[${i}]`, `${q.quem}: ${q.disse}`]),
-    ...partesDosLados(edicao.comoCadaLadoVe),
+    ...partesDosNumeros(edicao),
+    ...partesDosLados(edicao.lados ? { ...edicao.comoCadaLadoVe, lados: edicao.lados } : edicao.comoCadaLadoVe),
     ...partesDaFicha(edicao),
+    ...(edicao.linhaDoTempo || []).map((x, i) => [`linhaDoTempo[${i}].oQue`, `${x.oQue} {número: ${x.quando}}`]),
   ].filter(([, v]) => v);
+  const partes = montar().filter(([onde]) => !onde.startsWith('linhaDoTempo'));
   const suspeitos = numerosSuspeitos(partes.map(([, v]) => v).join(' '), fontes);
   // 02/12: com só os resumos das matérias, o revisor apagou o objetivo de uma lei e trocou
   // "a cantina não vende mais refrigerante" por "sem efeito no Brasil". Agora:
   //  - "sem fonte" só tira trecho que traz número que não está nas matérias;
   //  - "segundo X" só quando UM veículo conta o fato.
   const r = await comLados(edicao, () => revisar({
-    fontes, partes, suspeitos, materias, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta' },
+    fontes, partes, montar, suspeitos, materias, alvo: edicao, listas: { pontos: 'texto', cadeia: 'passo', afirmacoes: 'texto', quemDisse: 'disse', lados: 'comoConta' },
     manter: (p) => p.tipo !== 'sem_fonte' || numerosSuspeitos(p.trecho, fontes).length > 0,
     extra: `- As FONTES acima são o COMEÇO ou o resumo das matérias: o texto completo diz mais. Não marque "sem_fonte" só porque um detalhe não aparece no resumo.
 - Este fato foi contado por ${veiculos.length} veículo(s): ${veiculos.join(', ')}. ${veiculos.length > 1 ? 'Como mais de um veículo conta, NÃO exija "segundo X" para o fato principal.' : 'Só um veículo conta: o fato principal precisa de "segundo X".'}

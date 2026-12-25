@@ -31,6 +31,7 @@ import { comoCadaLadoVe } from './lados.mjs';
 import { lerMaterias } from './abrir.mjs';
 import { cuidarTexto } from './cuidar.mjs';
 import { complementar, conferirComplemento } from './complemento.mjs';
+import { aprofundar } from './aprofundar.mjs';
 import { carregarChecadores, checarFato, refinarNivel, atribuirTitulo, veiculoDe, CHECAGEM_FALHOU, PEDIDO_ORIGEM } from './checagem.mjs';
 
 const FUSO = 'America/Sao_Paulo';
@@ -65,7 +66,8 @@ function escolherCaderno(indice, porArea) {
   for (const u of [...usados].reverse()) { if (volta.has(u.area) || volta.size >= RODIZIO.length) break; volta.add(u.area); }
   const faltam = RODIZIO.filter((a) => !volta.has(a));
   const ordem = [...(faltam.length ? faltam : RODIZIO), ...RODIZIO];
-  return ordem.find((a) => (porArea[a] || []).length) || null;
+  // Caderno sem nenhum fato contado por dois jornais espera a vez de amanhã (25/12: o destaque saiu de uma matéria só)
+  return faltam.find((a) => (porArea[a] || []).some((f) => f.fontes >= 2)) || ordem.find((a) => (porArea[a] || []).length) || null;
 }
 
 const textoDas = (lidas, doDia = lidas.length) => lidas.map((m, i) =>
@@ -122,6 +124,7 @@ Cuidados:
 - "dataDoFato" e "quando" são o dia em que ACONTECEU, não o dia em que a matéria saiu nem o último dia de um prazo.
 - "disse" sempre inteiro em português, sem pedaço em outra língua.
 - Depois de citar alguns nomes com seus números, não os conte de novo em "os demais".
+- Quem acusa e quem é acusado: a mesma expressão em todas as partes ("hackers chineses, segundo autoridades dos EUA"). Um grupo não é o governo do país dele.
 - Efeito futuro ou em outros países só com "pode", e só se uma matéria falar nele.
 - Fale com o leitor como "você", nunca "o estudante".
 - "numeros": até 4; "quemDisse": até 4; "cadeia": 3 a 5; "afirmacoes": 4 a 8. Sem dado nas matérias, devolva lista vazia em "numeros" e "quemDisse".
@@ -195,7 +198,7 @@ async function principal() {
   }
   for (const a of Object.keys(porArea)) {
     const fortes = porArea[a].filter((f) => f.fontes >= 2);
-    porArea[a] = (fortes.length >= 2 ? fortes : porArea[a]).sort((x, y) => y.fontes - x.fontes).slice(0, 8);
+    porArea[a] = (fortes.length ? fortes : porArea[a]).sort((x, y) => y.fontes - x.fontes).slice(0, 8);
   }
 
   const indice = await lerJson('data/cadernos/indice.json', { usados: [] });
@@ -289,7 +292,16 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     fontesUsadas: lidas.map((m, i) => ({ id: m.fonte, fonte: m.fonteNome, pais: m.pais, visao: m.visao, estatal: m.estatal, titulo: m.titulo, link: m.link, publicadoEm: m.publicadoEm, idioma: m.idioma, ...(i >= materias.length ? { antes: true } : {}) })),
     ia: { provedor, modelo, aviso: 'Destaque escrito por IA a partir das matérias listadas. Pode conter erros: confira nas fontes.' },
   };
-  const comAntes = lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m));
+  const paraLer = lidas.map((m, i) => (i >= materias.length ? { ...m, antes: true } : m));
+  // Texto mais fundo (opcional): lê mais de cada matéria e reescreve só o texto principal
+  if (completa) {
+    try {
+      await esperar(PAUSA);
+      const entrou = await aprofundar(edicao, paraLer, { sistema: REGRAS, hoje, modeloGroq: MODELO_MAIOR });
+      console.log(`  Aprofundar: ${entrou.join(', ') || 'nada mudou'}`);
+    } catch (erro) { console.log(`  Aprofundar ficou de fora: ${erro.message}`); }
+  }
+  const comAntes = paraLer.map((m) => ({ ...m, resumo: m.completo || m.resumo })); // quem confere lê o mesmo
   // Complemento (opcional): as perguntas deste caderno, termos, datas e sinais
   if (completa) {
     try {
@@ -319,7 +331,7 @@ Escolha o acontecimento MAIS IMPORTANTE para um estudante brasileiro entender ho
     console.log(`  Revisão do caderno ficou de fora: ${erro.message}`);
     conferirComplemento(edicao, []); // sem revisor, nada do complemento sai
   }
-  for (const x of cuidarTexto(edicao, lidas)) console.log(`  Texto: ${x}`);
+  for (const x of cuidarTexto(edicao, comAntes)) console.log(`  Texto: ${x}`);
   // 6. O selo. Notícia só do Brasil não precisa de outro país para contar como bem coberta
   const soBrasil = doFato.every((m) => m.pais === 'Brasil');
   const checagem = await checarFato({ materias: doFato, palavras: escolha.palavras, soBrasil }, await carregarChecadores().catch(() => []))
