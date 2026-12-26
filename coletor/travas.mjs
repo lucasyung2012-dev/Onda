@@ -8,6 +8,8 @@
 // no lugar do da condenação; "não sabemos" algo que uma matéria respondia.)
 // =============================================================
 
+import { treguaAcabou, semRomper, contarVeiculos } from './prova.mjs';
+
 const FORA = ['fontesUsadas', 'fontes', 'link', 'url', 'imagem', 'midia', 'fotos', 'palavras', 'origem', 'checagem', 'revisao', 'quemDisse', 'seta', 'setaEmTeste', 'antes', 'ia'];
 const DOLOSO = /\bhomic[ií]dios?\s+(?:simples\s+)?(?:com\s+dolo(?:\s+eventual)?|dolosos?(?:\s+eventua(?:l|is))?)/i;
 const CULPOSO = /\bhomic[ií]dios?\s+culposos?/i;
@@ -43,6 +45,7 @@ export function alertas(d, materias = []) {
   if (texto.match(MEDICOS) && EQUIPE.test(fontes)) lista.push('o texto diz "médicos", mas as fontes falam em equipe ou em outros profissionais: confira o grupo todo');
   if (DOLOSO.test(fontes) && CULPOSO.test(fontes) && (DOLOSO.test(texto) !== CULPOSO.test(texto))) lista.push('as fontes citam homicídio doloso E culposo, e o texto só um deles: use o da decisão final ou diga que as fontes divergem');
   if (FALA_EM_PERDER.test(texto) && !FALA_EM_PERDER.test(fontes)) lista.push('o texto diz que a pessoa perde o dinheiro ou o direito, e nenhuma fonte diz isso: tire de todas as partes e deixe só o prazo');
+  if (treguaAcabou(materias) && semRomper(texto) !== texto) lista.push('os títulos das fontes dizem que o ataque veio DEPOIS que a trégua acabou: "rompe", "viola" ou "não respeita a trégua" está errado; corrija em todas as partes');
   const falta = fortes(d.oQueNaoSabemos);
   if (falta.length >= 3) {
     const resposta = fontes.split(/(?<=[.!?])\s+|\n/).find((f) => { const x = new Set(fortes(f)); return falta.filter((p) => x.has(p)).length >= Math.max(3, falta.length * 0.6); });
@@ -58,11 +61,13 @@ export function travar(d, materias = []) {
   const feitos = [];
   const perde = FALA_EM_PERDER.test(fontes);
   const equipe = EQUIPE.test(fontes);
+  const acabou = treguaAcabou(materias);
   // O crime só perde o qualificador quando as fontes divergem e o texto não conta isso
   const t = tudo(d);
   const divergem = DOLOSO.test(fontes) && CULPOSO.test(fontes) && DOLOSO.test(t) !== CULPOSO.test(t);
   andar(d, (v) => {
     let s = perde ? v : v.replace(PERDE, '');
+    if (acabou) s = semRomper(s);
     if (equipe) s = s.replace(MEDICOS, (_, n) => `${n} profissionais de saúde`);
     if (divergem && (DOLOSO.test(s) || CULPOSO.test(s))) {
       const frases = s.split(/(?<=[.!?])(?=\s)/).filter((f) => !((DOLOSO.test(f) || CULPOSO.test(f)) && EXPLICA.test(f)));
@@ -70,8 +75,9 @@ export function travar(d, materias = []) {
       s = troca((frases.length ? frases.join('') : s).trim()).replace(/^homic/, 'Homic');
       if (!/^[A-ZÀ-Ú]/.test(v)) s = s.replace(/^Homic/, 'homic');
     }
-    if (s !== v) feitos.push(`"${v.slice(0, 60)}" ficou menos específico (as fontes divergem ou o grupo é maior)`);
+    if (s !== v) feitos.push(`"${v.slice(0, 60)}" foi corrigido pelo que as fontes dizem`);
     return s;
   });
+  feitos.push(...contarVeiculos(d, materias));
   return feitos;
 }

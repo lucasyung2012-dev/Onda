@@ -15,9 +15,10 @@
 
 import { perguntarIA } from './ia.mjs';
 import { alertas } from './travas.mjs';
+import { faltaDosTitulos, omissaoCerta, correcoesBoas, tirarDeTodos } from './prova.mjs';
 import { itensParaConfirmar, PEDIDO_CONFIRMAR, conferirComplemento } from './complemento.mjs';
 
-const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado', 'outro_fato', 'rotulo_errado', 'outra_lingua'];
+const TIPOS = ['sem_fonte', 'numero_errado', 'exagero', 'contradicao', 'implausivel', 'brasil_forcado', 'outro_fato', 'rotulo_errado', 'outra_lingua', 'omissao'];
 
 const NOME_ROTULO = { fato: 'fato', declaracao: 'declaração', alegacao: 'alegação', nao_confirmado: 'não confirmado', analise: 'análise' };
 const ROTULOS = Object.keys(NOME_ROTULO);
@@ -279,6 +280,8 @@ JSON: {"problemas": [{"onde": "<endereço exato>", "trecho": "<cópia EXATA do t
 async function revisar({ fontes, partes, montar = null, suspeitos, extra = '', alvo, listas, ignorar = [], manter = () => true, materias = null }) {
   const texto = partes.map(([onde, valor]) => `[${onde}] ${valor}`).join('\n');
   const avisos = materias ? alertas(alvo, materias) : [];
+  const faltas = materias ? faltaDosTitulos(alvo.titulo, texto, materias) : [];
+  for (const t of new Set(faltas.map((f) => f.titulo))) avisos.push(`mais de um veículo põe no título algo que o texto não conta: "${t}". Se faltar mesmo, use tipo "omissao", em "oQueAconteceu", com a frase inteira que já existe em "trecho" e, em "correcao", a mesma frase terminada com o que faltou`);
   if (avisos.length) extra = `- O robô achou estes pontos; confira CADA UM e corrija em todas as partes em que aparecer:\n${avisos.map((a) => `  * ${a}`).join('\n')}\n${extra}`;
   const { resposta } = await perguntarIA({
     sistema: 'Você é um revisor rigoroso e justo. Responda apenas com JSON válido.',
@@ -291,7 +294,7 @@ async function revisar({ fontes, partes, montar = null, suspeitos, extra = '', a
     },
   });
   for (const p of resposta.problemas) { p.trecho = semValor(p.trecho); p.correcao = semValor(p.correcao); }
-  const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && manter(p)), fontes, alvo);
+  const problemas = filtrarCorrecoes(resposta.problemas.filter((p) => TIPOS.includes(p.tipo) && p.onde && !ignorar.includes(p.tipo) && (p.tipo !== 'omissao' || omissaoCerta(p, faltas)) && manter(p)), fontes, alvo);
   // Primeiro desfaz o que não foi confirmado; só depois corrige. Ao contrário, uma troca recusada
   // e corrigida pela metade ficava no ar (avaliação de 23/12).
   const itens = materias ? itensParaConfirmar(alvo) : [];
@@ -309,7 +312,8 @@ async function revisar({ fontes, partes, montar = null, suspeitos, extra = '', a
   }
   if (materias) conferirComplemento(alvo, resposta.confirmacoes, { materias, problemas: resposta.problemas });
   const doTexto = materias ? problemas.filter((p) => !/^\[?(?:seta|sinais|termos|linhaDoTempo|perguntas|trocas)\b/.test(p.onde)) : problemas;
-  const feitos = aplicar(alvo, doTexto, listas, materias);
+  const feitos = aplicar(alvo, materias ? correcoesBoas(doTexto, alvo, materias) : doTexto, listas, materias);
+  if (materias) feitos.push(...tirarDeTodos(alvo, feitos, materias));
   const deFato = feitos.filter((f) => ['numero_errado', 'exagero', 'contradicao'].includes(f.tipo));
   if (montar && deFato.length) {
     try {
