@@ -23,6 +23,10 @@ const INGLES = /\b(?:the|and|with|from|that|which|have|has|were|was|their|this|w
 const PERDE = /,?\s+(?:ou|senão|sen[ãa]o)\s+(?:voc[êe]\s+)?(?:perde|perder[áa])\s+(?:o|a)\s+(?:valor|dinheiro|direito|benef[íi]cio)/gi;
 const FALA_EM_PERDER = /\bperd(?:e|em|er|er[áa]|er[ãa]o)\s+(?:o|a)\s+(?:valor|dinheiro|direito|benef[íi]cio)|\brenunci\w+/i;
 
+// Avião-tanque abastece outros aviões; "tanque" é outra arma (27/12: "a presença de tanques perto de Cuba")
+const AVIAO_TANQUE = /avi(?:ão|ões)[-\u2010\u2011\s]tanques?/iu;
+const SO_TANQUE = /(?<![\p{L}\-\u2010\u2011])(?<!avi(?:ão|ões)\s)tanques(?![\p{L}\-\u2010\u2011])/giu;
+
 const semAcento = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const COMUNS = new Set('ainda sabe sabemos sera serao foram sido como quando onde quais qual para pelo pela sobre entre depois antes outras outros medidas mais esta estao'.split(' '));
 const fortes = (s) => [...new Set((semAcento(s).match(/[a-z]{4,}/g) || []).filter((p) => !COMUNS.has(p)).map((p) => p.slice(0, 5)))];
@@ -62,11 +66,13 @@ export function travar(d, materias = []) {
   const perde = FALA_EM_PERDER.test(fontes);
   const equipe = EQUIPE.test(fontes);
   const acabou = treguaAcabou(materias);
+  const soAviao = AVIAO_TANQUE.test(tudo(d)) && !/\b(?:tanks?|tanques?)\b/i.test(fontes.replace(new RegExp(AVIAO_TANQUE, 'giu'), ''));
   // O crime só perde o qualificador quando as fontes divergem e o texto não conta isso
   const t = tudo(d);
   const divergem = DOLOSO.test(fontes) && CULPOSO.test(fontes) && DOLOSO.test(t) !== CULPOSO.test(t);
   andar(d, (v) => {
     let s = perde ? v : v.replace(PERDE, '');
+    if (soAviao) s = s.replace(SO_TANQUE, 'aviões-tanque');
     if (acabou) s = semRomper(s);
     if (equipe) s = s.replace(MEDICOS, (_, n) => `${n} profissionais de saúde`);
     if (divergem && (DOLOSO.test(s) || CULPOSO.test(s))) {

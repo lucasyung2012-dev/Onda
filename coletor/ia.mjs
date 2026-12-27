@@ -30,6 +30,7 @@ const PROVEDORES = [
 ];
 
 const MENOR = 'openai/gpt-oss-20b';
+const MAIOR = 'openai/gpt-oss-120b';
 const esperar = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** Há pelo menos uma chave configurada? */
@@ -38,13 +39,14 @@ export function temIA() {
 }
 
 /** Faz um pedido a um provedor. Devolve o texto da resposta. */
-async function pedir(provedor, mensagens, maxTokens, modeloGroq, pensarMenos) {
+async function pedir(provedor, mensagens, maxTokens, modeloGroq, pensarMenos, jsonLivre = false) {
   const corpo = {
     model: (provedor.nome === 'Groq' && modeloGroq) || provedor.modelo,
     messages: mensagens,
     temperature: 0.3,              // respostas mais estáveis, menos "criativas"
     max_completion_tokens: maxTokens,
-    response_format: { type: 'json_object' }, // pede a resposta em JSON
+    // Pede a resposta em JSON. No "jsonLivre" o serviço não confere: quem confere é o lerJson
+    ...(jsonLivre ? {} : { response_format: { type: 'json_object' } }),
     ...provedor.extras,
     ...(pensarMenos && provedor.extras.reasoning_effort ? { reasoning_effort: 'low' } : {}),
   };
@@ -104,12 +106,14 @@ export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar 
     if (!provedor.chave()) continue;
     let limite = maxTokens;
     let pensarMenos = pensarPouco; // a resposta não coube? A 2ª tentativa gasta menos com o raciocínio (24/12: ficou sem áudio)
-    for (let tentativa = 1; tentativa <= 2; tentativa++) {
+    let recusou = 0; // vezes em que o serviço recusou o JSON do próprio modelo
+    let modelo2 = modeloGroq;
+    for (let tentativa = 1; tentativa <= (recusou ? 3 : 2); tentativa++) {
       try {
         const { texto, modelo } = await pedir(provedor, [
           { role: 'system', content: sistema },
           { role: 'user', content: usuario },
-        ], limite, modeloGroq, pensarMenos);
+        ], limite, modelo2, pensarMenos, recusou > 0);
         const resposta = lerJson(texto);
         validar(resposta);
         return { resposta, provedor: provedor.nome, modelo };
@@ -118,6 +122,10 @@ export async function perguntarIA({ sistema, usuario, maxTokens = 4000, validar 
         const [, cabe, pediu] = erro.message.match(/Limit (\d+), Requested (\d+)/) || [];
         if (/HTTP 413/.test(erro.message) && Number(pediu) > Number(cabe)) { limite = Math.max(2500, Math.min(limite, Number(cabe) - Math.ceil((sistema.length + usuario.length) / 3.6) - 200)); pensarMenos = true; if (tentativa === 1) await esperar(61000); }
         if (/max completion tokens|json_validate_failed|resposta vazia|JSON/i.test(erro.message)) pensarMenos = true;
+        // O Destaque de 27/12 saiu sem revisão: o serviço recusou o JSON duas vezes seguidas.
+        // Agora a 2ª vez vai sem essa conferência, e a 3ª com o outro modelo
+        if (/json_validate_failed/.test(erro.message)) recusou++;
+        if (recusou && tentativa === 2 && provedor.nome === 'Groq') modelo2 = (modelo2 || provedor.modelo) === MENOR ? MAIOR : MENOR;
         console.log(`  ${provedor.nome} (tentativa ${tentativa}): ${erro.message}`);
         erros.push(`${provedor.nome}: ${erro.message}`);
       }
